@@ -84,6 +84,27 @@ export interface PlayerStats {
   set: SkillLine;
 }
 
+// Set attempts/assists only count when the setter clearly set the ball: the first attack
+// after our pass rated #, + or !. Out of system (− or /) and transition balls are left out.
+export function countedSetIds(state: GameState): Set<string> {
+  const ok = new Set<string>();
+  const passCode: Record<string, string> = {};
+  const attacked = new Set<string>();
+  let prev: StatEvent | null = null;
+  state.events.forEach(e => {
+    if (e.kind !== 'stat') return;
+    if (e.skill === 'pass' && e.rallyId) passCode[e.rallyId] = e.code ?? (e.grade === 'plus' ? '+' : e.grade === 'minus' ? '=' : '!');
+    if (e.skill === 'attack' && e.rallyId) {
+      const first = !attacked.has(e.rallyId);
+      attacked.add(e.rallyId);
+      const pc = passCode[e.rallyId];
+      if (first && prev && prev.skill === 'set' && prev.rallyId === e.rallyId && (pc === '#' || pc === '+' || pc === '!')) ok.add(prev.id);
+    }
+    prev = e;
+  });
+  return ok;
+}
+
 // set = null means whole match
 export function calculateStats(state: GameState, set: number | null) {
   const stats: Record<string, PlayerStats> = {};
@@ -92,6 +113,7 @@ export function calculateStats(state: GameState, set: number | null) {
   });
   const team = { serve: emptyLine(), attack: emptyLine(), pass: emptyLine(), set: emptyLine() };
   const opponent = { opp_attack_point: 0, opp_ace: 0, opp_attack_error: 0, opp_serve_error: 0, opp_blocked: 0, own_error: 0, other_us: 0, other_them: 0 };
+  const sets = countedSetIds(state);
 
   state.events.forEach(e => {
     if (set !== null && e.set !== set) return;
@@ -102,6 +124,7 @@ export function calculateStats(state: GameState, set: number | null) {
       return;
     }
     if (e.kind !== 'stat') return;
+    if (e.skill === 'set' && !sets.has(e.id)) return;
     const ps = stats[e.playerId];
     if (!ps) return;
     ps[e.skill][e.grade]++;

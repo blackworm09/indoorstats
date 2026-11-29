@@ -1,7 +1,7 @@
 // Stage 4: numbers for the Analysis tab
 import { GameState, ScaleCode, StatEvent } from './types';
 import { attackInfo, effOf, EffLine, N_MIN, Phase } from './alerts';
-import { playerLabel, rotationTable } from './utils';
+import { countedSetIds, playerLabel, rotationTable } from './utils';
 import { t } from './i18n';
 
 export const inSet = (state: GameState, set: number | null): GameState =>
@@ -75,7 +75,8 @@ export const serveRows = (s: GameState, set: number | null) => scaleRows(s, set,
 
 // ---------- Setter ----------
 export function setterRows(state: GameState, set: number | null) {
-  const list = stats(inSet(state, set)).filter(e => e.skill === 'set');
+  const counted = countedSetIds(state);
+  const list = stats(inSet(state, set)).filter(e => e.skill === 'set' && counted.has(e.id));
   return Array.from(new Set(list.map(e => e.playerId))).map(id => {
     const l = effOf(list.filter(e => e.playerId === id));
     return { id, name: nameOf(state, id), att: l.att, assists: l.kills, eff: l.eff };

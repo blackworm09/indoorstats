@@ -258,7 +258,7 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
         </Card>
 
         {/* Setter */}
-        <Card title={t("Setter")} info={t("Every teammate attack counts as a set. Assist = the attack was a kill. Eff = attack efficiency of the hitters she set.")}>
+        <Card title={t("Setter")} info={t("Counts only the first attack after our pass #, + or !. Out of system and transition are left out. Assist = the attack was a kill. Eff = attack efficiency of the hitters she set.")}>
           {setters.length === 0 ? <Empty /> : (
             <div className="grid grid-cols-[110px_repeat(3,72px)] gap-x-2 gap-y-2 items-center">
               <span /><span className={`${th} text-right`}>{t("Sets")}</span><span className={`${th} text-right`}>{t("Assists")}</span><span className={`${th} text-right`}>{t("Eff")}</span>

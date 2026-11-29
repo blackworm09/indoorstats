@@ -128,7 +128,7 @@ export const DE: Record<string, string> = {
   "Err": "Fehl",
   "Error": "Fehler",
   "Every point in order with the score after it, plus subs and timeouts. Orange = our point, purple = theirs.": "Jeder Punkt der Reihe nach mit Spielstand, dazu Wechsel und Auszeiten. Orange = unser Punkt, lila = Gegner.",
-  "Every teammate attack counts as a set. Assist = the attack was a kill. Eff = attack efficiency of the hitters she set.": "Jeder Angriff einer Mitspielerin zählt als Zuspiel. Assist = der Angriff war ein Punkt. Eff = Angriffseffizienz der angespielten Angreiferinnen.",
+  "Counts only the first attack after our pass #, + or !. Out of system and transition are left out. Assist = the attack was a kill. Eff = attack efficiency of the hitters she set.": "Zählt nur den ersten Angriff nach Annahme #, + oder !. Out of System und Transition zählen nicht. Assist = der Angriff war ein Punkt. Eff = Angriffseffizienz der Angreiferinnen, die sie angespielt hat.",
   "Export (email)": "Export (E-Mail)",
   "Far off the net or so low the setter must bump. High ball only.": "Weit weg vom Netz oder so tief, dass gebaggert werden muss. Nur hoher Ball.",
   "Finish match": "Spiel beenden",
