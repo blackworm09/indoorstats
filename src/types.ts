@@ -24,6 +24,7 @@ export interface StatEvent {
   recycle?: boolean; // attack kept in play on our side (counts as a 0 attempt)
   pos?: number; // player's court position (1-6) when the stat happened
   rot?: number; // team rotation (setter's position) when the stat happened
+  oppPass?: ScaleCode; // our serve: how the opponent passed it (#, +, !, −, /, = from their side)
   point: TeamSide | null; // auto-awarded point, if any
   timestamp: number;
 }

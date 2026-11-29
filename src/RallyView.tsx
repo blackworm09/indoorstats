@@ -44,7 +44,7 @@ export const TONE_BORDER: Record<Tone, string> = {
   neu: 'border-2 border-[#4A515C]', good: 'border-2 border-[#A7F3D0]', mid: 'border-2 border-[#34D399]', top: 'border-2 border-[#10B981]',
 };
 
-interface ScaleItem<C extends RatingCode> { code: C; sym: string; label: string; tone: Tone; info: string }
+interface ScaleItem<C extends RatingCode> { code: C; sym: string; label: string; tone: Tone; info: string; dataCode?: string }
 
 export const SERVE_SCALE: ScaleItem<ScaleCode>[] = [
   { code: '=', sym: '=', label: 'Error', tone: 'poor', info: 'Serve error. +1 them.' },
@@ -62,6 +62,17 @@ export const PASS_SCALE: ScaleItem<ScaleCode>[] = [
   { code: '!', sym: '!', label: 'OK', tone: 'neu', info: 'High ball inside 3 m. No quick.' },
   { code: '+', sym: '+', label: 'Positive', tone: 'good', info: 'Setter moves a little. Quick still possible.' },
   { code: '#', sym: '#', label: 'Perfect', tone: 'top', info: 'Setter has every option.' },
+];
+// Our serve is rated by THEIR pass, on the same scale and colours as our own pass.
+// Stored as a serve stat: THEIR_PASS_TO_SERVE maps their pass to our serve code; oppPass keeps the exact pass.
+export const THEIR_PASS_TO_SERVE: Record<string, ScaleCode> = { '=': '#', '/': '/', '-': '+', '!': '!', '+': '-', '#': '-' };
+export const THEIR_PASS_SCALE: ScaleItem<ScaleCode>[] = [
+  { code: '=', sym: '=', label: 'Error', tone: 'poor', info: 'They are aced or make a reception error. +1 us.', dataCode: '#' },
+  { code: '/', sym: '/', label: 'Overpass', tone: 'rose', info: 'Straight back to us. Free ball: our attack next.', dataCode: '/' },
+  { code: '-', sym: '−', label: 'Negative', tone: 'low', info: 'Far off the net. High ball only for them.', dataCode: '+' },
+  { code: '!', sym: '!', label: 'OK', tone: 'neu', info: 'High ball inside 3 m. No quick for them.', dataCode: '!' },
+  { code: '+', sym: '+', label: 'Positive', tone: 'good', info: 'Setter moves a little. Quick still possible.', dataCode: '-' },
+  { code: '#', sym: '#', label: 'Perfect', tone: 'top', info: 'Their setter has every option.', dataCode: '-' },
 ];
 
 export const ATTACK_SCALE: ScaleItem<AttackCode>[] = [
@@ -91,7 +102,7 @@ const CODE_TEXT: Record<string, string> = { err: 'error', blk: 'blocked', play: 
 const codeText = (c: RatingCode) => (CODE_TEXT[c] ? t(CODE_TEXT[c]) : c);
 
 const STEP_TITLE: Record<RallyStep, string> = {
-  our_serve: 'Our serve', opp_serve: 'Our pass', our_attack: 'Our attack', opp_attack: 'Their attack',
+  our_serve: 'Their pass', opp_serve: 'Our pass', our_attack: 'Our attack', opp_attack: 'Their attack',
 };
 
 export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe }: RallyViewProps) {
@@ -142,6 +153,15 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     if (code === '=') return commitFrom([...rally.actions, stat(rally, selected, 'serve', code, 'opponent')], `${who} serve error · +1 them`);
     // Overpass = free ball: our attack next. Everything else: they attack.
     advance(rally, code === '/' ? 'our_attack' : 'opp_attack', [...rally.actions, stat(rally, selected, 'serve', code, null)], t('{who} serve {c}', { who, c: codeText(code) }));
+  };
+
+  const rateTheirPass = (pass: ScaleCode) => {
+    if (!rally || !selected) return;
+    const who = nameOf(selected);
+    const code = THEIR_PASS_TO_SERVE[pass];
+    const ev: StatEvent = { ...stat(rally, selected, 'serve', code, code === '#' ? 'own' : null), oppPass: pass };
+    if (code === '#') return commitFrom([...rally.actions, ev], `${who} ace · +1 us`);
+    advance(rally, code === '/' ? 'our_attack' : 'opp_attack', [...rally.actions, ev], t('Their pass {c}', { c: codeText(pass) }));
   };
 
   const ratePass = (code: ScaleCode) => {
@@ -275,7 +295,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
             <div className="lg:flex-1 flex flex-col justify-center py-2 lg:py-0">
               {/* No exit animation: old buttons must never stay tappable after a step change */}
               <motion.div key={stepKey} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 0.1 }}>
-                {rally.step === 'our_serve' && <Scale items={SERVE_SCALE} cols={3} disabled={!selected} onPick={rateServe} />}
+                {rally.step === 'our_serve' && <Scale items={THEIR_PASS_SCALE} cols={3} disabled={!selected} onPick={rateTheirPass} />}
                 {rally.step === 'opp_serve' && <Scale items={PASS_SCALE} cols={3} disabled={!selected} onPick={ratePass} />}
                 {rally.step === 'our_attack' && <Scale items={ATTACK_SCALE} cols={5} disabled={!selected} onPick={rateAttack} />}
                 {rally.step === 'opp_attack' && <Scale items={OPP_ATTACK_SCALE} cols={5} disabled={false} onPick={rateOpp} />}
@@ -293,6 +313,9 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
                     className={`w-full h-11 rounded-lg border-[1.5px] font-display font-bold tracking-[0.1em] uppercase text-sm ${rally.step === 'our_attack' ? 'border-primary text-primary' : 'border-secondary text-secondary'}`}>{t('Freeball')}</button>
                   <span className="absolute top-1 right-1 flex leading-none"><InfoDot light text={rally.step === 'our_attack' ? t('We send a freeball over. Neutral, no player stats. Their attack next. If it drops: Their fault.') : t('They send a freeball over. Neutral. Our attack next. If it drops: Our fault.')} /></span>
                 </div>
+              ) : rally.step === 'our_serve' ? (
+                <button onClick={() => rateServe('=')} disabled={!selected} data-code="=" data-serve-error
+                  className="h-11 rounded-lg border-[1.5px] border-[#C81E4E] text-[#FDA4AF] font-display font-bold tracking-[0.06em] uppercase text-sm px-1 leading-tight disabled:opacity-30">{t('Serve error')}</button>
               ) : <div />}
             </div>
           </>
@@ -561,7 +584,7 @@ function Scale<C extends RatingCode>({ items, cols, disabled, onPick }: { items:
         const light = it.tone === 'poor' || it.tone === 'neu' || it.tone === 'top';
         return (
           <div key={it.code} className="relative">
-            <button onClick={() => onPick(it.code)} disabled={disabled} data-code={it.code}
+            <button onClick={() => onPick(it.code)} disabled={disabled} data-code={it.dataCode ?? it.code}
               className={`w-full ${cols === 3 ? 'h-20 lg:h-[88px] xl:h-28' : 'h-24 lg:h-28 xl:h-32'} rounded-xl flex flex-col items-center justify-center gap-1.5 transition-transform active:scale-95 disabled:opacity-30 ${TONE_CLASS[it.tone]} ${TONE_BORDER[it.tone]}`}>
               <span className={`font-display font-bold leading-[0.9] ${cols === 3 ? 'text-5xl' : 'text-[44px]'}`}>{it.sym}</span>
               <span className={`font-display font-bold uppercase text-center leading-tight px-1 ${cols === 3 ? 'text-[15px] tracking-[0.12em]' : 'text-[12px] lg:text-[13px] tracking-[0.02em]'}`}>{t(it.label)}</span>
