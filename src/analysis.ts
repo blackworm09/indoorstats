@@ -73,6 +73,25 @@ function scaleRows(state: GameState, set: number | null, skill: 'pass' | 'serve'
 export const passRows = (s: GameState, set: number | null) => scaleRows(s, set, 'pass');
 export const serveRows = (s: GameState, set: number | null) => scaleRows(s, set, 'serve');
 
+// ---------- W-L per player ----------
+// W = kills + aces. L = attack errors + blocked + serve errors + aced + unforced errors. Blocks are not credited to a player.
+export function winLoss(state: GameState, set: number | null): Record<string, number> {
+  const s = inSet(state, set);
+  const out: Record<string, number> = {};
+  const add = (id: string, v: number) => { out[id] = (out[id] ?? 0) + v; };
+  stats(s).forEach(e => {
+    if (e.skill === 'attack') {
+      const c = e.code ?? (e.grade === 'plus' ? 'kill' : e.grade === 'minus' ? 'err' : 'play');
+      if (c === 'kill') add(e.playerId, 1); else if (c === 'err' || c === 'blk') add(e.playerId, -1);
+    } else if (e.skill === 'serve') {
+      const c = serveCode(e);
+      if (c === '#') add(e.playerId, 1); else if (c === '=') add(e.playerId, -1);
+    } else if (e.skill === 'pass' && passCode(e) === '=') add(e.playerId, -1);
+  });
+  s.events.forEach(e => { if (e.kind === 'point' && e.reason === 'own_error' && e.playerId) add(e.playerId, -1); });
+  return out;
+}
+
 // ---------- Setter ----------
 export function setterRows(state: GameState, set: number | null) {
   const counted = countedSetIds(state);

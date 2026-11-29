@@ -8,7 +8,7 @@ import {
 } from './types';
 import { currentSetNumber, legalSubsIn, playerLabel, setterFor, subsUsed } from './utils';
 import { computeAlerts, N_MIN } from './alerts';
-import { attackBreakdown, passRows, serveRows } from './analysis';
+import { attackBreakdown, passRows, serveRows, winLoss } from './analysis';
 import { CourtState, positionOf } from './court';
 
 interface RallyViewProps {
@@ -391,6 +391,12 @@ const toneOfStat = (e: StatEvent): Tone => {
   return hit ? hit.tone : e.grade === 'plus' ? 'top' : e.grade === 'minus' ? 'poor' : 'neu';
 };
 
+// W-L next to the jersey number: grey, coloured from ±3
+function WL({ v }: { v: number }) {
+  const tone = v >= 3 ? 'text-good' : v <= -3 ? 'text-bad' : 'text-mute';
+  return <span data-wl={v} className={`ml-1.5 font-display text-[11px] font-bold align-[1px] ${tone}`}>{v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '±0'}</span>;
+}
+
 function Dots({ list }: { list: StatEvent[] }) {
   const last = list.slice(-FORM_N);
   return (
@@ -408,6 +414,7 @@ function StatsTable({ gameState, display, setNum }: { gameState: GameState; disp
   const atk = useMemo(() => attackBreakdown(gameState, setNum), [gameState, setNum]);
   const pass = useMemo(() => passRows(gameState, setNum), [gameState, setNum]);
   const serve = useMemo(() => serveRows(gameState, setNum), [gameState, setNum]);
+  const wl = useMemo(() => winLoss(gameState, setNum), [gameState, setNum]);
   const num = (p: Player) => parseInt(p.number, 10) || 999;
   const onCourt = gameState.players.filter(p => display.includes(p.id)).sort((a, b) => num(a) - num(b));
   const bench = gameState.players.filter(p => !display.includes(p.id)).sort((a, b) => num(a) - num(b));
@@ -428,7 +435,7 @@ function StatsTable({ gameState, display, setNum }: { gameState: GameState; disp
     const err = c ? c.err + c.blk : 0;
     return (
       <tr key={p.id} data-stat={p.name.trim() || p.number} className={`border-t border-line ${dim ? 'opacity-45' : ''}`}>
-        <td className="px-1.5 py-[5px] font-display text-base font-bold w-10">{label(p)}</td>
+        <td className="px-1.5 py-[5px] font-display text-base font-bold whitespace-nowrap w-14">{label(p)}<WL v={wl[p.id] ?? 0} /></td>
         <td className={`${td} border-l border-line ${effTone}`}>{eff === null ? '–' : `${eff < 0 ? '−' : ''}${Math.abs(Math.round(eff * 100))}%`}</td>
         <td className={`${td} ${c?.kill ? 'text-good' : 'text-mute'}`}>{c ? c.kill : 0}</td>
         <td className={`${td} ${c && c.play + c.rec ? '' : 'text-mute'}`}>{c ? c.play + c.rec : 0}</td>
@@ -470,7 +477,7 @@ function StatsTable({ gameState, display, setNum }: { gameState: GameState; disp
             <thead>
               <tr><th /><th colSpan={5} className={grp}>{t('Attack')}</th><th colSpan={2} className={grp}>{t('Pass')}</th><th colSpan={2} className={grp}>{t('Serve')}</th></tr>
               <tr>
-                <th className={`${th} text-left`}>#</th>
+                <th className={`${th} text-left`}># W-L</th>
                 <th className={`${th} border-l border-line`}>{t('EFF')}</th><th className={th}>K</th><th className={th}>N</th><th className={th}>{t('ERR')}</th><th className={th}>{t('TOT')}</th>
                 <th className={`${th} border-l border-line`}>{t('POS')}</th><th className={th}>{t('NEG')}</th>
                 <th className={`${th} border-l border-line`}>{t('POS')}</th><th className={th}>{t('NEG')}</th>

@@ -341,7 +341,7 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
               )}
               {impact.players.length > 0 && (
                 <div className="grid grid-cols-[minmax(80px,1fr)_repeat(3,minmax(64px,auto))_48px] gap-x-2 gap-y-2 items-center">
-                  <span className={th}>{t('Player')}</span><span className={th}>{t('Attack')}</span><span className={th}>{t('Pass')}</span><span className={th}>{t('Serve')}</span><span className={`${th} text-right`}>{t('Net')}</span>
+                  <span className={th}>{t('Player')}</span><span className={th}>{t('Attack')}</span><span className={th}>{t('Pass')}</span><span className={th}>{t('Serve')}</span><span className={`${th} text-right`}>W-L</span>
                   {impact.players.map(pl => (
                     <div key={pl.id} className="contents" data-impact-player={pl.name}>
                       <span className={name}>{pl.name}</span>

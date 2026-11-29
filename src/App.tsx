@@ -11,7 +11,7 @@ import ReportView from './ReportView';
 import { courtState, defaultLineup } from './court';
 import { LineupSheet } from './Lineup';
 import { InfoDot } from './RallyView';
-import { attackByPhase, attackByRotation, historyLog, passRows, serveRows } from './analysis';
+import { attackByPhase, attackByRotation, historyLog, passRows, serveRows, winLoss } from './analysis';
 import { computeAlerts } from './alerts';
 import { hasData, loadCurrentTeamId, loadMatches, loadTeams, newId, SavedMatch, saveCurrentTeamId, saveMatches, saveTeams, Team } from './storage';
 import { getLang, Lang, setLang, t } from './i18n';
@@ -366,17 +366,18 @@ export default function App() {
     if (gameState.setHistory.length) {
       csv += `Set Scores: ${gameState.setHistory.map((s, i) => `Set${i + 1} ${s.own}-${s.opponent}`).join(', ')}\n`;
     }
-    csv += `\nPlayer,Role,Serve -,Serve 0,Serve #,Serve Eff,Attack -,Attack 0,Attack #,Attack Recycles,Attack Eff,Pass -,Pass 0,Pass #,Pass Eff,Set Attempts,Assists,Assist %\n`;
-    const line = (label: string, role: string, s: typeof st.team) =>
+    csv += `\nPlayer,Role,Serve -,Serve 0,Serve #,Serve Eff,Attack -,Attack 0,Attack #,Attack Recycles,Attack Eff,Pass -,Pass 0,Pass #,Pass Eff,Set Attempts,Assists,Assist %,W-L\n`;
+    const wlMap = winLoss(gameState, null);
+    const line = (label: string, role: string, s: typeof st.team, wlv: string) =>
       `${label},${role},${s.serve.minus},${s.serve.zero},${s.serve.plus},${formatValue('serve', s.serve.value)},` +
       `${s.attack.minus},${s.attack.zero - s.attack.recycle},${s.attack.plus},${s.attack.recycle},${formatValue('attack', s.attack.value)},` +
       `${s.pass.minus},${s.pass.zero},${s.pass.plus},${formatValue('pass', s.pass.value)},` +
-      `${s.set.total},${s.set.plus},${formatValue('set', s.set.value)}\n`;
+      `${s.set.total},${s.set.plus},${formatValue('set', s.set.value)},${wlv}\n`;
     st.players.forEach(ps => {
       const idx = gameState.players.findIndex(p => p.id === ps.player.id);
-      csv += line(playerLabel(ps.player, idx), ROLE_LABEL[ps.player.role], ps);
+      csv += line(playerLabel(ps.player, idx), ROLE_LABEL[ps.player.role], ps, String(wlMap[ps.player.id] ?? 0));
     });
-    csv += line('TEAM', '', st.team);
+    csv += line('TEAM', '', st.team, '');
     csv += `\nBY ROTATION\nRotation,Won,Lost,Side-out won,Side-out total,Break won,Break total\n`;
     rotationTable(gameState, null).forEach(r => { csv += `R${r.rotation},${r.won},${r.lost},${r.soWon},${r.soTotal},${r.bpWon},${r.bpTotal}\n`; });
     csv += `\nBY POSITION\nPlayer,Position,Serve Eff,Serve n,Attack Eff,Attack n,Pass Eff,Pass n\n`;
@@ -432,21 +433,21 @@ export default function App() {
   return (
     <div className="h-[100dvh] flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black">
       {/* HEADER */}
-      <header className="flex items-center gap-2 sm:gap-4 lg:gap-6 px-3 sm:px-6 h-14 sm:h-16 border-b border-line bg-surface sticky top-0 z-50">
-        <span className="font-display font-bold tracking-[0.16em] text-sm sm:text-base hidden lg:inline">{t("INDOORSTATS")}</span>
-        <nav className="flex gap-3 sm:gap-4 h-full">
+      <header className="flex items-center gap-2 sm:gap-3 xl:gap-6 px-3 sm:px-4 xl:px-6 h-14 sm:h-16 border-b border-line bg-surface sticky top-0 z-50">
+        <span className="font-display font-bold tracking-[0.16em] text-sm sm:text-base hidden xl:inline">{t("INDOORSTATS")}</span>
+        <nav className="flex items-center gap-2">
           {([['track', 'Live'], ['report', 'Analysis']] as const).map(([v, label]) => (
-            <button key={v} onClick={() => setView(v)}
-              className={`h-full font-display font-bold tracking-[0.12em] uppercase text-xs sm:text-sm border-b-2 ${view === v ? 'border-primary text-ink' : 'border-transparent text-mute'}`}>{t(label)}</button>
+            <button key={v} onClick={() => setView(v)} data-nav={v}
+              className={`h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] ${view === v ? 'border-primary text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
           ))}
-          <button onClick={() => setShowConfig(true)} className="h-full font-display font-bold tracking-[0.12em] uppercase text-xs sm:text-sm border-b-2 border-transparent text-mute">{t("Team")}</button>
+          <button onClick={() => setShowConfig(true)} data-nav="team" className="h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border border-line font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] text-mute">{t("Team")}</button>
         </nav>
         <div className="flex-1 flex items-center justify-center gap-2 sm:gap-3">
-          <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary hidden sm:inline">{t("US")}</span>
+          <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary hidden xl:inline">{t("US")}</span>
           <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums leading-none">{score.own}</span>
           <span className="font-display text-2xl text-mute leading-none">:</span>
           <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums leading-none">{score.opponent}</span>
-          <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary hidden sm:inline">{t("THEM")}</span>
+          <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary hidden xl:inline">{t("THEM")}</span>
           <span className="font-display text-[11px] font-semibold tracking-[0.12em] text-mute ml-2 hidden xl:inline whitespace-nowrap">{t('SET')} {matchOver ? '–' : setNum} · {gameState.sets.own}–{gameState.sets.opponent} · {t('TO {n}', { n: setLimit })}</span>
         </div>
         {view === 'track' && !matchOver && (
