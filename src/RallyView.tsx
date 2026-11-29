@@ -334,7 +334,7 @@ function AlertsPanel({ gameState, rotation, display }: { gameState: GameState; r
       <div className="flex items-center gap-2 mb-2">
         <span className="font-display text-sm font-bold tracking-[0.14em] uppercase">{t("Alerts")}</span>
         <span className="font-display text-xs font-bold tracking-[0.1em] uppercase text-mute">· {now.length}</span>
-        <InfoDot light text={t('Max 3, most important first. Shown while true. No rate before {n} actions.', { n: N_MIN })} />
+        <InfoDot light text={t('Max 3, most important first. Shown while true. No rate before {n} actions. Starts fresh every set.', { n: N_MIN })} />
         <div className="flex-1" />
         <div className="relative">
           <button onClick={() => setMenu(m => !m)} data-alert-filter

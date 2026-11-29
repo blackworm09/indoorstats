@@ -1,7 +1,7 @@
 // Stage 3: attack board + version-1 alerts (see the Alert Catalog Review doc).
-// Thresholds are relative: "Δ below the team's own match average, after N_min actions".
+// Thresholds are relative: "Δ below the team's own average in this set, after N_min actions". Alerts reset every set.
 import { GameState, MatchEvent, StatEvent } from './types';
-import { getSetLimit, playerLabel, rotationTable } from './utils';
+import { currentSetNumber, getSetLimit, playerLabel, rotationTable } from './utils';
 import { t } from './i18n';
 
 export const N_MIN = 5;      // no rate before this many actions
@@ -82,7 +82,10 @@ export interface Alert { id: string; severity: number; text: string; tone: 'bad'
 const pct = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`;
 
 // Player alerts only for players on court right now (onCourt); team alerts always
-export function computeAlerts(state: GameState, rotation: number | null, onCourt?: (string | null)[]): Alert[] {
+export function computeAlerts(full: GameState, rotation: number | null, onCourt?: (string | null)[]): Alert[] {
+  // Alerts start fresh every set: only this set's actions count, compared with this set's team numbers
+  const setNow = currentSetNumber(full);
+  const state: GameState = { ...full, events: full.events.filter(e => e.set === setNow) };
   const playing = (id: string) => !onCourt || onCourt.includes(id);
   const alerts: Alert[] = [];
   const info = attackInfo(state);
@@ -121,7 +124,7 @@ export function computeAlerts(state: GameState, rotation: number | null, onCourt
     if (rotation && m.eff !== null) {
       const r = effOf(mine.filter(e => e.rot === rotation));
       if (r.att >= N_MIN && r.eff! <= m.eff - DELTA) {
-        alerts.push({ id: `A3-${id}`, severity: 90 + Math.round((m.eff - r.eff!) * 100) / 10, tone: 'bad', text: t('{who} {a} in R{r} ({n} swings, match {b}).', { who: name(id), a: pct(r.eff!), r: rotation, n: r.att, b: pct(m.eff) }) });
+        alerts.push({ id: `A3-${id}`, severity: 90 + Math.round((m.eff - r.eff!) * 100) / 10, tone: 'bad', text: t('{who} {a} in R{r} ({n} swings, set {b}).', { who: name(id), a: pct(r.eff!), r: rotation, n: r.att, b: pct(m.eff) }) });
       }
     }
   });
@@ -153,14 +156,14 @@ export function computeAlerts(state: GameState, rotation: number | null, onCourt
     if (n >= Math.ceil(WINDOW / 2)) alerts.push({ id: 'A6', severity: 40 + n, tone: 'neutral', text: t('{who} took {n} of the last {m} attacks. Predictable?', { who: name(top), n, m: WINDOW }) });
   }
 
-  // A7 Crunch time attack (match)
+  // A7 Crunch time attack (this set)
   // Crunch = 20+ (10+ in set 5) with max 2 points apart. Only fires with real mistakes:
   // at least 2 errors/blocked, so balls kept in play alone never trigger it.
   const crunchEvs = info.filter(a => a.crunch).map(a => a.ev);
   const crunch = effOf(crunchEvs);
   const crunchErrors = crunchEvs.filter(e => { const c = e.code ?? (e.grade === 'minus' ? 'err' : ''); return c === 'err' || c === 'blk'; }).length;
   if (crunch.att >= N_MIN && crunchErrors >= 2 && team.eff !== null && crunch.eff! <= team.eff - DELTA) {
-    alerts.push({ id: 'A7', severity: 70, tone: 'bad', text: t('Crunch time: team attack {a} (match {b}).', { a: pct(crunch.eff!), b: pct(team.eff) }) });
+    alerts.push({ id: 'A7', severity: 70, tone: 'bad', text: t('Crunch time: team attack {a} (set {b}).', { a: pct(crunch.eff!), b: pct(team.eff) }) });
   }
 
   // A8 Pass quality drops: Positive % per player (last W) and in the current rotation
