@@ -1,7 +1,7 @@
 import { t } from './i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Repeat, RotateCcw, RotateCw, X } from 'lucide-react';
+import { RotateCcw, RotateCw, X } from 'lucide-react';
 import {
   AttackCode, GameState, Grade, MatchEvent, PendingRally, Player, PointReason, RallyStep, RatingCode, ScaleCode, Skill, StatEvent, TeamSide,
   ROLE_LABEL, ROLE_SHORT, COURT_LAYOUT,
@@ -202,10 +202,10 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     advance(rally, code === 'rec' ? 'opp_attack' : 'our_attack', rally.actions, code === 'rec' ? t('Their recycle') : t('We dig'));
   };
 
-  const theirFault = () => rally && endWithPoint(rally, 'own', rally.step === 'opp_serve' && rally.actions.length === 0 ? 'opp_serve_error' : 'other',
-    [], rally.step === 'opp_serve' && rally.actions.length === 0 ? 'Their serve error · +1 us' : 'Their fault · +1 us');
+  const theirFault = () => rally && endWithPoint(rally, 'own', 'other', [], 'Their fault · +1 us');
+  // Their service error, from the our-pass screen
+  const theirServiceError = () => rally && endWithPoint(rally, 'own', 'opp_serve_error', [], 'Their service error · +1 us');
   const ourFault = () => rally && endWithPoint(rally, 'opponent', 'other', [], 'Our fault · +1 them');
-  const replay = () => { setPending(null); };
 
   const unforcedError = (playerId: string) => {
     if (!rally) return;
@@ -283,8 +283,6 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
           <>
             <div className="flex items-center gap-3 mt-1">
               <h2 className={`flex-1 font-display text-2xl xl:text-3xl font-bold tracking-[0.06em] uppercase leading-none ${own ? 'text-primary' : 'text-secondary'}`}>{t(STEP_TITLE[rally.step])}</h2>
-              <button onClick={replay} data-replay
-                className="h-9 px-3 rounded-lg border border-line font-display font-bold tracking-[0.1em] uppercase text-xs flex items-center gap-1.5 text-mute"><Repeat className="w-4 h-4" /> {t("Replay")}</button>
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 -mt-1 font-display text-[13px] font-semibold tracking-[0.1em] uppercase text-mute">
               {/* Back = last action. Right after a point it reopens that rally at its final rating */}
@@ -315,7 +313,10 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
                 </div>
               ) : rally.step === 'our_serve' ? (
                 <button onClick={() => rateServe('=')} disabled={!selected} data-code="=" data-serve-error
-                  className="h-11 rounded-lg border-[1.5px] border-[#C81E4E] text-[#FDA4AF] font-display font-bold tracking-[0.06em] uppercase text-sm px-1 leading-tight disabled:opacity-30">{t('Serve error')}</button>
+                  className="h-11 rounded-lg border-[1.5px] border-[#C81E4E] text-[#FDA4AF] font-display font-bold tracking-[0.06em] uppercase text-sm px-1 leading-tight disabled:opacity-30">{t('Service error')}</button>
+              ) : rally.step === 'opp_serve' && rally.actions.length === 0 ? (
+                <button onClick={theirServiceError} data-their-serve-error
+                  className="h-11 rounded-lg border-[1.5px] border-secondary text-secondary font-display font-bold tracking-[0.06em] uppercase text-sm px-1 leading-tight">{t('Service error')}</button>
               ) : <div />}
             </div>
           </>

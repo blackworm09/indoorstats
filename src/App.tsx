@@ -245,6 +245,14 @@ export default function App() {
   // Undo (header) = the whole last rally (or the last sub/rotate/timeout); a rally in progress is dropped too
   const undoRallyOf = (prev: GameState): GameState => {
     const s = currentSetNumber(prev);
+    // Mid-rally, Undo first drops the rally in progress (replaces the old Replay button),
+    // unless a timeout/sub/rotate came after the rally started: that comes off first, alone.
+    const pend = prev.pending && prev.pending.set === s && prev.pending.actions.length > 0 ? prev.pending : null;
+    if (pend) {
+      const lastEv = [...prev.events].reverse().find(e => e.set === s);
+      const sideAfter = lastEv && (lastEv.kind === 'sub' || lastEv.kind === 'rotate' || lastEv.kind === 'timeout') && lastEv.timestamp >= pend.actions[0].timestamp;
+      if (!sideAfter) return { ...prev, pending: null };
+    }
     let lastIdx = -1;
     for (let i = prev.events.length - 1; i >= 0; i--) {
       if (prev.events[i].set === s) { lastIdx = i; break; }

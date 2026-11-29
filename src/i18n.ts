@@ -198,7 +198,7 @@ export const DE: Record<string, string> = {
   "Them": "Gegner",
   "Their pass": "Gegnerische Annahme",
   "Their pass {c}": "Annahme Gegner {c}",
-  "Serve error": "Aufschlagfehler",
+  "Service error": "Aufschlagfehler",
   "They are aced or make a reception error. +1 us.": "Ass oder Annahmefehler des Gegners. +1 für uns.",
   "Straight back to us. Free ball: our attack next.": "Direkt zu uns zurück. Freier Ball: unser Angriff folgt.",
   "Far off the net. High ball only for them.": "Weit weg vom Netz. Nur hoher Ball für sie.",
