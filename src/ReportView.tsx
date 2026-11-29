@@ -243,18 +243,33 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
           )}
         </Card>
 
-        {/* Points */}
-        <Card title={t("Points")} info={t("Where our points came from, and how we gave points away.")}>
-          <div className="grid grid-cols-2 gap-6">
-            {([['Won', points.won, 'text-good'], ['Lost', points.lost, 'text-bad']] as const).map(([label, list, tone]) => (
-              <div key={label} className="flex flex-col gap-1.5">
-                <span className={`${th} ${tone}`}>{t(label)} · {list.reduce((a, [, n]) => a + n, 0)}</span>
-                {list.filter(([, n]) => n > 0).map(([l, n]) => (
-                  <div key={l} className="flex justify-between text-base lg:text-lg border-t border-line pt-2"><span>{t(l)}</span><span className="font-display font-bold tabular-nums">{n}</span></div>
-                ))}
-              </div>
-            ))}
-          </div>
+        {/* Points distribution: us left, them right */}
+        <Card title={t("Points distribution")} info={t("What each team scored its points from. Errors = points from the other team's errors. Bright bar = that team won the row, right column = difference for us.")}>
+          {points.distribution.every(([, u, th2]) => u + th2 === 0) ? <Empty /> : (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5" data-points>
+              <span className="font-display text-[13px] font-bold tracking-[0.12em] uppercase text-right text-primary">{t('Us')}</span><span /><span className="font-display text-[13px] font-bold tracking-[0.12em] uppercase text-secondary">{t('Them')}</span><span />
+              {(() => {
+                const max = Math.max(1, ...points.distribution.flatMap(([, u, o]) => [u, o]));
+                return points.distribution.map(([label, us, them]) => {
+                  const d = us - them;
+                  return (
+                    <div key={label} className="contents" data-point-row={label}>
+                      <div className="flex items-center justify-end gap-2">
+                        <span className={`font-display text-lg font-bold tabular-nums ${us >= them ? '' : 'text-mute'}`}>{us}</span>
+                        <div className="h-5 rounded-l bg-primary" style={{ width: `${(us / max) * 82}%`, opacity: us >= them ? 1 : 0.38 }} />
+                      </div>
+                      <span className="font-display text-sm lg:text-[15px] font-bold tracking-[0.06em] uppercase text-center whitespace-nowrap px-1">{t(label)}</span>
+                      <div className="flex items-center gap-2">
+                        <div className="h-5 rounded-r bg-secondary" style={{ width: `${(them / max) * 82}%`, opacity: them >= us ? 1 : 0.38 }} />
+                        <span className={`font-display text-lg font-bold tabular-nums ${them >= us ? '' : 'text-mute'}`}>{them}</span>
+                      </div>
+                      <span className={`font-display text-base font-bold tabular-nums text-right ${d > 0 ? 'text-good' : d < 0 ? 'text-bad' : 'text-mute'}`}>{d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0'}</span>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          )}
         </Card>
 
         {/* Setter */}

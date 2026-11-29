@@ -154,8 +154,12 @@ export function computeAlerts(state: GameState, rotation: number | null, onCourt
   }
 
   // A7 Crunch time attack (match)
-  const crunch = effOf(info.filter(a => a.crunch).map(a => a.ev));
-  if (crunch.att >= N_MIN && team.eff !== null && crunch.eff! <= team.eff - DELTA) {
+  // Crunch = 20+ (10+ in set 5) with max 2 points apart. Only fires with real mistakes:
+  // at least 2 errors/blocked, so balls kept in play alone never trigger it.
+  const crunchEvs = info.filter(a => a.crunch).map(a => a.ev);
+  const crunch = effOf(crunchEvs);
+  const crunchErrors = crunchEvs.filter(e => { const c = e.code ?? (e.grade === 'minus' ? 'err' : ''); return c === 'err' || c === 'blk'; }).length;
+  if (crunch.att >= N_MIN && crunchErrors >= 2 && team.eff !== null && crunch.eff! <= team.eff - DELTA) {
     alerts.push({ id: 'A7', severity: 70, tone: 'bad', text: t('Crunch time: team attack {a} (match {b}).', { a: pct(crunch.eff!), b: pct(team.eff) }) });
   }
 
