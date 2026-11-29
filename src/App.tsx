@@ -599,11 +599,11 @@ export default function App() {
                 {/* Team switcher */}
                 <div className="flex flex-wrap gap-2 items-center flex-1 min-w-0">
                 {teams.map(x => (
-                  <div key={x.id} className="relative">
+                  <div key={x.id} className={`h-10 flex items-center rounded-lg ${x.id === teamId ? 'border-[1.5px] border-primary' : 'border border-line'} ${x.id !== teamId && matchStarted ? 'opacity-35' : ''}`}>
                     <button onClick={() => switchTeam(x.id)} disabled={x.id !== teamId && matchStarted}
-                      className={`h-10 pl-3.5 ${x.id !== teamId && !matchStarted ? 'pr-9' : 'pr-3.5'} rounded-lg font-display font-bold uppercase tracking-[0.06em] disabled:opacity-35 ${x.id === teamId ? 'border-[1.5px] border-primary text-primary' : 'border border-line'}`}>{x.name || t('Team')}</button>
+                      className={`h-full px-3.5 font-display font-bold uppercase tracking-[0.06em] ${x.id === teamId ? 'text-primary' : ''}`}>{x.name || t('Team')}</button>
                     {x.id !== teamId && !matchStarted && (
-                      <button onClick={() => deleteTeam(x.id)} aria-label={t('Delete')} className="absolute right-1.5 top-2 w-6 h-6 rounded-md border border-line flex items-center justify-center text-mute hover:text-bad"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => deleteTeam(x.id)} aria-label={t('Delete')} className="mr-1.5 w-7 h-7 shrink-0 rounded-md border border-line flex items-center justify-center text-mute hover:text-bad"><Trash2 className="w-3.5 h-3.5" /></button>
                     )}
                   </div>
                 ))}

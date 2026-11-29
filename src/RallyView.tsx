@@ -626,9 +626,9 @@ function CourtSlot({ pos, player, label, selected, dimmed, onTap, onLong }: {
         selected ? 'border-[1.5px] border-primary bg-primary/10' : libero ? 'border border-dashed border-mute' : 'border border-line'
       } ${dimmed ? 'opacity-35' : ''}`}>
       <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
-      {/* Narrow court column (iPad landscape): smaller name, no jersey number */}
-      <span className={`font-display text-lg xl:text-xl font-bold uppercase leading-none truncate max-w-full ${selected ? 'text-primary' : ''}`}>{label}</span>
-      {player && <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute whitespace-nowrap">{player.name.trim() && player.number.trim() ? <span>#{player.number.trim()} · </span> : null}{t(ROLE_SHORT[player.role])}</span>}
+      {/* Our court shows jersey numbers only; the name is a fallback when no number is set */}
+      <span data-jersey className={`font-display ${player?.number.trim() ? 'text-[34px] xl:text-[40px]' : 'text-lg xl:text-xl uppercase'} font-bold leading-none truncate max-w-full ${selected ? 'text-primary' : ''}`}>{player ? (player.number.trim() || label) : label}</span>
+      {player && <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute whitespace-nowrap">{t(ROLE_SHORT[player.role])}</span>}
     </button>
   );
 }
