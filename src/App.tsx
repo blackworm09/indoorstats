@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { XCircle, Trophy, Plus, Trash2, Minus, Maximize, Undo2, Redo2 } from 'lucide-react';
+import { XCircle, Trophy, Plus, Trash2, Minus, Maximize, Undo2, Redo2, Home as HomeIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { GameState, MatchEvent, PendingRally, Player, Role, TeamSide, ROLE_LABEL, ROLE_SHORT, ROLES, SetLineup, TIMEOUTS_PER_SET } from './types';
 import {
@@ -15,6 +15,10 @@ import { attackByPhase, attackByRotation, historyLog, passRows, serveRows, winLo
 import { computeAlerts } from './alerts';
 import { hasData, loadCurrentTeamId, loadMatches, loadTeams, newId, SavedMatch, saveCurrentTeamId, saveMatches, saveTeams, Team } from './storage';
 import { getLang, Lang, setLang, t } from './i18n';
+import { Home, Setup } from './Home';
+import { OppLineupSheet } from './OppViews';
+import { defaultOppLineup } from './opp';
+import { OppLineup } from './types';
 
 const MATCH_KEY = 'indoorstats_match';
 const ROSTER_KEY = 'indoorstats_roster';
@@ -72,12 +76,16 @@ function loadState(): GameState {
   return freshState(defaultRoster());
 }
 
+// Events between rallies: Undo takes them off alone
+const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'rotate', 'timeout', 'oppSub', 'oppRotate', 'oppLibero'];
+
 type ConfirmState = { message: string; confirmLabel: string; onConfirm: () => void } | null;
 
 export default function App() {
   const [gameState, setGameState] = useState<GameState>(loadState);
-  const [view, setView] = useState<'track' | 'report'>('track');
-  const [showConfig, setShowConfig] = useState(() => gameState.events.length === 0);
+  const [view, setView] = useState<'home' | 'setup' | 'track' | 'report'>('home');
+  const [showConfig, setShowConfig] = useState(false);
+  const [showOppLineup, setShowOppLineup] = useState(false);
   const [setEndWinner, setSetEndWinner] = useState<TeamSide | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [showLineup, setShowLineup] = useState(false);
@@ -175,11 +183,23 @@ export default function App() {
     if (needsLineup && !showConfig && view === 'track') setShowLineup(true);
   }, [needsLineup, showConfig, view]);
 
-  const saveLineup = (lineup: SetLineup) => {
+  const saveLineup = (lineup: SetLineup, scoutOpp: boolean) => {
     setGameState(prev => ({ ...prev, lineups: { ...prev.lineups, [setNum]: lineup }, templateLineup: lineup, pending: null }));
+    setTeams(prev => { const next = prev.map(x => (x.id === teamId ? { ...x, lastLineup: lineup } : x)); saveTeams(next); return next; });
     setShowLineup(false);
+    if (scoutOpp) setShowOppLineup(true);
     flash(`Set ${setNum} lineup saved`);
   };
+  const saveOppLineup = (lu: OppLineup) => {
+    setGameState(prev => ({ ...prev, oppScout: true, oppLineups: { ...(prev.oppLineups ?? {}), [setNum]: lu } }));
+    setShowOppLineup(false);
+  };
+  // Their sub / rotation fix / libero change. A number that was '?' also fixes this set's earlier attacks of that player
+  const handleOppEvent = (e: MatchEvent) => setGameState(prev => {
+    let events = prev.events;
+    if (e.kind === 'oppSub' && e.fix) events = events.map(x => (x.kind === 'oppAttack' && x.set === e.set && x.slot === e.slot && x.num === '?' ? { ...x, num: e.num } : x));
+    return { ...prev, events: [...events, e] };
+  });
 
   const timeoutsUsed = (team: TeamSide) => currentSetEvents.filter(e => e.kind === 'timeout' && e.team === team).length;
   const callTimeout = (team: TeamSide) => {
@@ -250,7 +270,7 @@ export default function App() {
     const pend = prev.pending && prev.pending.set === s && prev.pending.actions.length > 0 ? prev.pending : null;
     if (pend) {
       const lastEv = [...prev.events].reverse().find(e => e.set === s);
-      const sideAfter = lastEv && (lastEv.kind === 'sub' || lastEv.kind === 'rotate' || lastEv.kind === 'timeout') && lastEv.timestamp >= pend.actions[0].timestamp;
+      const sideAfter = lastEv && (SIDE_KINDS.includes(lastEv.kind)) && lastEv.timestamp >= pend.actions[0].timestamp;
       if (!sideAfter) return { ...prev, pending: null };
     }
     let lastIdx = -1;
@@ -268,7 +288,7 @@ export default function App() {
       ? prev.events.filter(e => e.rallyId !== last.rallyId)
       : prev.events.filter((_, i) => i !== lastIdx);
     // A timeout/sub comes off alone; the rally in progress stays
-    const side = last.kind === 'sub' || last.kind === 'rotate' || last.kind === 'timeout';
+    const side = SIDE_KINDS.includes(last.kind);
     return { ...prev, events, pending: side ? prev.pending : null, lastRally: side ? prev.lastRally : null };
   };
   // Redo brings back what Undo removed, as long as nothing else happened in between
@@ -337,33 +357,41 @@ export default function App() {
     });
   };
 
+  // New match: confirm if one is running, then the setup screen. The old match is archived when the new one starts.
   const newMatch = () => {
-    setConfirmState({
-      message: matchStarted ? t('Start a new match? This match is saved on this device and stays in Analysis.') : t('Start a new match?'),
-      confirmLabel: t('New match'),
-      onConfirm: () => {
-        if (matchStarted) {
-          const saved: SavedMatch = { id: newId('m'), teamId, teamName: team.name, savedAt: Date.now(), state: { ...gameState, pending: null, teamId } };
-          const next = [saved, ...matches];
-          // Browser storage is full: keep the match in the app, warn, and don't clear it
-          if (!saveMatches(next)) {
-            setConfirmState({ message: t('Storage on this device is full. Delete old matches in Analysis, then try again.'), confirmLabel: t('OK'), onConfirm: () => {} });
-            return;
-          }
-          setMatches(next);
-        }
-        setGameState(prev => ({
-          ...freshState(prev.players),
-          autoScore: prev.autoScore,
-          subLimit: prev.subLimit,
-          teamId,
-          templateLineup: prev.lineups[1] ?? prev.templateLineup ?? null,
-        }));
-        setReportMatchId(null);
-        setView('track');
-        setShowConfig(true);
-      },
-    });
+    setShowConfig(false);
+    if (matchStarted && !matchOver) {
+      setConfirmState({
+        message: t('Start a new match? This match is saved on this device and stays in Analysis.'),
+        confirmLabel: t('New match'),
+        onConfirm: () => setView('setup'),
+      });
+    } else setView('setup');
+  };
+  const startMatch = (id: string, opponent: string) => {
+    if (matchStarted) {
+      const saved: SavedMatch = { id: newId('m'), teamId, teamName: team.name, savedAt: Date.now(), state: { ...gameState, pending: null, teamId } };
+      const next = [saved, ...matches];
+      // Browser storage is full: keep the match in the app, warn, and don't clear it
+      if (!saveMatches(next)) {
+        setConfirmState({ message: t('Storage on this device is full. Delete old matches in Analysis, then try again.'), confirmLabel: t('OK'), onConfirm: () => {} });
+        return;
+      }
+      setMatches(next);
+    }
+    const tm = teams.find(x => x.id === id) ?? team;
+    const template = tm.lastLineup ?? (tm.id === teamId ? gameState.lineups[1] ?? gameState.templateLineup ?? null : null);
+    setTeamId(tm.id);
+    setGameState(prev => ({
+      ...freshState(padRoster(tm.id === teamId ? prev.players : tm.players)),
+      autoScore: prev.autoScore,
+      subLimit: tm.subLimit,
+      teamId: tm.id,
+      opponentName: opponent,
+      templateLineup: template,
+    }));
+    setReportMatchId(null);
+    setView('track');
   };
 
   const handleExport = (gameState: GameState) => {
@@ -438,143 +466,9 @@ export default function App() {
   };
 
 
-  return (
-    <div className="h-[100dvh] flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black">
-      {/* HEADER */}
-      <header className="flex items-center gap-2 sm:gap-3 xl:gap-6 px-3 sm:px-4 xl:px-6 h-14 sm:h-16 border-b border-line bg-surface sticky top-0 z-50">
-        <span className="font-display font-bold tracking-[0.16em] text-sm sm:text-base hidden xl:inline">{t("INDOORSTATS")}</span>
-        <nav className="flex items-center gap-2">
-          {([['track', 'Live'], ['report', 'Analysis']] as const).map(([v, label]) => (
-            <button key={v} onClick={() => setView(v)} data-nav={v}
-              className={`h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] ${view === v ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
-          ))}
-          <button onClick={() => setShowConfig(true)} data-nav="team" className="h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border border-line font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] text-mute">{t("Team")}</button>
-        </nav>
-        <div className="flex-1 flex items-center justify-center gap-2 sm:gap-3">
-          <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary hidden xl:inline">{t("US")}</span>
-          <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums leading-none">{score.own}</span>
-          <span className="font-display text-2xl text-mute leading-none">:</span>
-          <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums leading-none">{score.opponent}</span>
-          <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary hidden xl:inline">{t("THEM")}</span>
-          <span className="font-display text-[11px] font-semibold tracking-[0.12em] text-mute ml-2 hidden xl:inline whitespace-nowrap">{t('SET')} {matchOver ? '–' : setNum} · {gameState.sets.own}–{gameState.sets.opponent} · {t('TO {n}', { n: setLimit })}</span>
-        </div>
-        {view === 'track' && !matchOver && (
-          <div className="flex gap-1.5">
-            <button onClick={handleUndo} disabled={!canUndo} data-undo-rally aria-label={t('Undo last rally')} title={t('Undo last rally')}
-              className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Undo2 className="w-4 h-4" /></button>
-            <button onClick={handleRedo} disabled={!redoStack.length} data-redo-rally aria-label={t('Redo')} title={t('Redo')}
-              className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Redo2 className="w-4 h-4" /></button>
-          </div>
-        )}
-        {(['own', 'opponent'] as TeamSide[]).map(team => {
-          const n = timeoutsUsed(team);
-          return (
-            <button key={team} onClick={() => callTimeout(team)} disabled={matchOver || n >= TIMEOUTS_PER_SET}
-              aria-label={team === 'own' ? 'Our timeout' : 'Their timeout'}
-              className={`h-9 px-2.5 rounded-md border font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-35 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}>
-              {t('TO')} {n}/{TIMEOUTS_PER_SET}
-            </button>
-          );
-        })}
-        <button onClick={manualEndSet} disabled={matchOver}
-          className="h-9 px-3 rounded-md border border-line font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-30">{t("End set")}</button>
-        <button onClick={() => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch { /* not supported */ } }}
-          aria-label="Fullscreen" className="h-9 w-9 rounded-md border border-line hidden lg:flex items-center justify-center text-mute"><Maximize className="w-4 h-4" /></button>
-      </header>
-
-      {/* MAIN */}
-      <main key={lang} className="flex-1 flex flex-col overflow-y-auto lg:overflow-hidden min-h-0">
-        {view === 'track' ? (
-          <div className="flex-1 flex flex-col bg-background min-h-0 w-full">
-            {matchOver ? (
-              <div className="flex-1 flex flex-col items-center justify-center gap-6 p-6 text-center">
-                <span className="font-display text-sm font-bold tracking-[0.14em] uppercase text-mute">{t('Match over')}</span>
-                <span className={`font-display text-7xl font-bold tabular-nums ${gameState.sets.own > gameState.sets.opponent ? 'text-primary' : 'text-secondary'}`}>{gameState.sets.own}–{gameState.sets.opponent}</span>
-                <span className="font-display text-lg font-semibold tracking-[0.08em] text-mute">{gameState.setHistory.map(x => `${x.own}:${x.opponent}`).join('  ·  ')}</span>
-                <div className="flex flex-wrap justify-center gap-2 mt-2">
-                  <button onClick={() => setView('report')} className="h-14 px-6 rounded-lg bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg">{t('Analysis')}</button>
-                  <button onClick={newMatch} className="h-14 px-6 rounded-lg border border-line font-display font-bold uppercase tracking-[0.12em]">{t('New match')}</button>
-                  <button onClick={reopenLastSet} className="h-14 px-6 rounded-lg border border-line text-mute font-display font-bold uppercase tracking-[0.12em]">{t('Reopen set {n}', { n: gameState.setHistory.length })}</button>
-                </div>
-              </div>
-            ) : (
-            <RallyView
-              gameState={gameState}
-              setPending={setPending}
-              commitRally={commitRally}
-              onSub={handleSub}
-              onBack={handleBack}
-              canBack={canBack}
-              onRotate={rotateCourt}
-              court={court}
-              onOpenLineup={() => setShowLineup(true)}
-              onFirstServe={team => setGameState(prev => prev.lineups?.[setNum] ? ({ ...prev, lineups: { ...prev.lineups, [setNum]: { ...prev.lineups[setNum], firstServe: team } } }) : prev)}
-            />
-            )}
-          </div>
-        ) : (
-          <div className="flex-1 bg-background overflow-y-auto">
-            <ReportView
-              gameState={viewedState}
-              onExport={() => handleExport(viewedState)}
-              onReset={reportMatchId ? () => deleteMatch(reportMatchId) : newMatch}
-              past={!!reportMatchId}
-              selector={matches.length > 0 ? (
-                <select value={reportMatchId ?? ''} onChange={e => setReportMatchId(e.target.value || null)} aria-label={t('Match')}
-                  className="h-10 max-w-full bg-card border border-line rounded-lg px-3 font-display font-bold uppercase tracking-[0.06em] text-sm outline-none focus:border-ink">
-                  <option value="">{t('This match')} · {gameState.sets.own}–{gameState.sets.opponent}</option>
-                  {matches.map(m => (
-                    <option key={m.id} value={m.id}>
-                      {formatMatchDate(m.state.matchDate)} · {m.teamName}{m.state.opponentName ? ` vs ${m.state.opponentName}` : ''} · {m.state.sets.own}–{m.state.sets.opponent}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-            />
-          </div>
-        )}
-      </main>
-
-      {/* SET END MODAL */}
-      <AnimatePresence>
-        {setEndWinner && (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-black/80">
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-surface border border-line p-7 rounded-2xl w-full max-w-sm text-center space-y-5">
-              <Trophy className={`w-10 h-10 mx-auto ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`} />
-              <div>
-                <h3 className="font-display text-3xl font-bold uppercase tracking-[0.04em]">{t('Set {n}', { n: setNum })} · {score.own}:{score.opponent}</h3>
-                <p className={`font-display text-lg font-bold uppercase tracking-[0.08em] mt-1 ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`}>
-                  {setEndWinner === 'own' ? t('We win the set') : t('{name} wins the set', { name: gameState.opponentName || t('Opponent') })}
-                </p>
-              </div>
-              <div className="space-y-2">
-                <button onClick={() => closeSet(setEndWinner)}
-                  className="w-full h-14 bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg rounded-lg">
-                  {gameState.sets[setEndWinner] + 1 >= SETS_TO_WIN ? t('Finish match') : t('Next set')}
-                </button>
-                <button onClick={handleUndo}
-                  className="w-full h-12 border border-line font-display font-bold uppercase tracking-[0.1em] text-sm rounded-lg">{t('Undo last point')}</button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* LINEUP SHEET */}
-      <AnimatePresence>
-        {showLineup && !matchOver && (
-          <LineupSheet
-            key={`lineup-${setNum}`}
-            players={gameState.players}
-            setNum={setNum}
-            initial={gameState.lineups[setNum] ?? defaultLineup(gameState, setNum)}
-            onSave={saveLineup}
-            onClose={() => setShowLineup(false)}
-          />
-        )}
-      </AnimatePresence>
-
+  function renderConfirm() {
+    return (
+      <>
       {/* CONFIRM MODAL */}
       <AnimatePresence>
         {confirmState && (
@@ -596,6 +490,12 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      </>
+    );
+  }
+  function renderTeamWindow() {
+    return (
+      <>
       {/* TEAM WINDOW */}
       <AnimatePresence>
         {showConfig && (
@@ -682,6 +582,170 @@ export default function App() {
           </div>
         )}
       </AnimatePresence>
+      </>
+    );
+  }
+  const openMatch = (id: string | null) => { setReportMatchId(id); setView('report'); };
+  const teamWindow = renderTeamWindow();
+  const confirmModal = renderConfirm();
+  if (view === 'home' || view === 'setup') {
+    return (
+      <>
+        {view === 'home'
+          ? <Home team={team} state={gameState} running={(matchStarted || Object.keys(gameState.lineups ?? {}).length > 0) && !matchOver} over={matchStarted && matchOver} matches={matches}
+              onResume={() => setView('track')} onNew={newMatch} onOpen={openMatch} onTeam={() => setShowConfig(true)} />
+          : <Setup teams={teams} teamId={teamId} onStart={startMatch} onClose={() => setView('home')} />}
+        {teamWindow}
+        {confirmModal}
+      </>
+    );
+  }
+
+  return (
+    <div className="h-[100dvh] flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black">
+      {/* HEADER */}
+      <header className="flex items-center gap-2 sm:gap-3 xl:gap-6 px-3 sm:px-4 xl:px-6 h-14 sm:h-16 border-b border-line bg-surface sticky top-0 z-50">
+        <button onClick={() => setView('home')} data-nav="home" aria-label={t('Home')} className="h-10 sm:h-11 w-10 sm:w-11 shrink-0 rounded-lg border border-line flex items-center justify-center text-mute"><HomeIcon className="w-5 h-5" /></button>
+        <nav className="flex items-center gap-2">
+          {([['track', 'Live'], ['report', 'Analysis']] as const).map(([v, label]) => (
+            <button key={v} onClick={() => setView(v)} data-nav={v}
+              className={`h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] ${view === v ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
+          ))}
+          <button onClick={() => setShowConfig(true)} data-nav="team" className="h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border border-line font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] text-mute">{t("Team")}</button>
+        </nav>
+        <div className="flex-1 flex items-center justify-center gap-2 sm:gap-3">
+          <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary hidden xl:inline">{t("US")}</span>
+          <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums leading-none">{score.own}</span>
+          <span className="font-display text-2xl text-mute leading-none">:</span>
+          <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums leading-none">{score.opponent}</span>
+          <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary hidden xl:inline">{t("THEM")}</span>
+          <span className="font-display text-[11px] font-semibold tracking-[0.12em] text-mute ml-2 hidden xl:inline whitespace-nowrap">{t('SET')} {matchOver ? '–' : setNum} · {gameState.sets.own}–{gameState.sets.opponent} · {t('TO {n}', { n: setLimit })}</span>
+        </div>
+        {view === 'track' && !matchOver && (
+          <div className="flex gap-1.5">
+            <button onClick={handleUndo} disabled={!canUndo} data-undo-rally aria-label={t('Undo last rally')} title={t('Undo last rally')}
+              className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Undo2 className="w-4 h-4" /></button>
+            <button onClick={handleRedo} disabled={!redoStack.length} data-redo-rally aria-label={t('Redo')} title={t('Redo')}
+              className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Redo2 className="w-4 h-4" /></button>
+          </div>
+        )}
+        {(['own', 'opponent'] as TeamSide[]).map(team => {
+          const n = timeoutsUsed(team);
+          return (
+            <button key={team} onClick={() => callTimeout(team)} disabled={matchOver || n >= TIMEOUTS_PER_SET}
+              aria-label={team === 'own' ? 'Our timeout' : 'Their timeout'}
+              className={`h-9 px-2.5 rounded-md border font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-35 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}>
+              {t('TO')} {n}/{TIMEOUTS_PER_SET}
+            </button>
+          );
+        })}
+        <button onClick={manualEndSet} disabled={matchOver}
+          className="h-9 px-3 rounded-md border border-line font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-30">{t("End set")}</button>
+        <button onClick={() => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch { /* not supported */ } }}
+          aria-label="Fullscreen" className="h-9 w-9 rounded-md border border-line hidden lg:flex items-center justify-center text-mute"><Maximize className="w-4 h-4" /></button>
+      </header>
+
+      {/* MAIN */}
+      <main key={lang} className="flex-1 flex flex-col overflow-y-auto lg:overflow-hidden min-h-0">
+        {view === 'track' ? (
+          <div className="flex-1 flex flex-col bg-background min-h-0 w-full">
+            {matchOver ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-6 p-6 text-center">
+                <span className="font-display text-sm font-bold tracking-[0.14em] uppercase text-mute">{t('Match over')}</span>
+                <span className={`font-display text-7xl font-bold tabular-nums ${gameState.sets.own > gameState.sets.opponent ? 'text-primary' : 'text-secondary'}`}>{gameState.sets.own}–{gameState.sets.opponent}</span>
+                <span className="font-display text-lg font-semibold tracking-[0.08em] text-mute">{gameState.setHistory.map(x => `${x.own}:${x.opponent}`).join('  ·  ')}</span>
+                <div className="flex flex-wrap justify-center gap-2 mt-2">
+                  <button onClick={() => setView('report')} className="h-14 px-6 rounded-lg bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg">{t('Analysis')}</button>
+                  <button onClick={newMatch} className="h-14 px-6 rounded-lg border border-line font-display font-bold uppercase tracking-[0.12em]">{t('New match')}</button>
+                  <button onClick={reopenLastSet} className="h-14 px-6 rounded-lg border border-line text-mute font-display font-bold uppercase tracking-[0.12em]">{t('Reopen set {n}', { n: gameState.setHistory.length })}</button>
+                </div>
+              </div>
+            ) : (
+            <RallyView
+              gameState={gameState}
+              setPending={setPending}
+              commitRally={commitRally}
+              onSub={handleSub}
+              onBack={handleBack}
+              canBack={canBack}
+              onRotate={rotateCourt}
+              court={court}
+              onOpenLineup={() => setShowLineup(true)}
+              onFirstServe={team => setGameState(prev => prev.lineups?.[setNum] ? ({ ...prev, lineups: { ...prev.lineups, [setNum]: { ...prev.lineups[setNum], firstServe: team } } }) : prev)}
+              onOppEvent={handleOppEvent}
+              onOpenOppLineup={() => setShowOppLineup(true)}
+            />
+            )}
+          </div>
+        ) : (
+          <div className="flex-1 bg-background overflow-y-auto">
+            <ReportView
+              gameState={viewedState}
+              onExport={() => handleExport(viewedState)}
+              onReset={reportMatchId ? () => deleteMatch(reportMatchId) : newMatch}
+              past={!!reportMatchId}
+              selector={matches.length > 0 ? (
+                <select value={reportMatchId ?? ''} onChange={e => setReportMatchId(e.target.value || null)} aria-label={t('Match')}
+                  className="h-10 max-w-full bg-card border border-line rounded-lg px-3 font-display font-bold uppercase tracking-[0.06em] text-sm outline-none focus:border-ink">
+                  <option value="">{t('This match')} · {gameState.sets.own}–{gameState.sets.opponent}</option>
+                  {matches.map(m => (
+                    <option key={m.id} value={m.id}>
+                      {formatMatchDate(m.state.matchDate)} · {m.teamName}{m.state.opponentName ? ` vs ${m.state.opponentName}` : ''} · {m.state.sets.own}–{m.state.sets.opponent}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+            />
+          </div>
+        )}
+      </main>
+
+      {/* SET END MODAL */}
+      <AnimatePresence>
+        {setEndWinner && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-black/80">
+            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-surface border border-line p-7 rounded-2xl w-full max-w-sm text-center space-y-5">
+              <Trophy className={`w-10 h-10 mx-auto ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`} />
+              <div>
+                <h3 className="font-display text-3xl font-bold uppercase tracking-[0.04em]">{t('Set {n}', { n: setNum })} · {score.own}:{score.opponent}</h3>
+                <p className={`font-display text-lg font-bold uppercase tracking-[0.08em] mt-1 ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`}>
+                  {setEndWinner === 'own' ? t('We win the set') : t('{name} wins the set', { name: gameState.opponentName || t('Opponent') })}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <button onClick={() => closeSet(setEndWinner)}
+                  className="w-full h-14 bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg rounded-lg">
+                  {gameState.sets[setEndWinner] + 1 >= SETS_TO_WIN ? t('Finish match') : t('Next set')}
+                </button>
+                <button onClick={handleUndo}
+                  className="w-full h-12 border border-line font-display font-bold uppercase tracking-[0.1em] text-sm rounded-lg">{t('Undo last point')}</button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* LINEUP SHEET */}
+      <AnimatePresence>
+        {showLineup && !matchOver && (
+          <LineupSheet
+            key={`lineup-${setNum}`}
+            players={gameState.players}
+            setNum={setNum}
+            initial={gameState.lineups[setNum] ?? defaultLineup(gameState, setNum)}
+            onSave={saveLineup}
+            onClose={() => setShowLineup(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {showOppLineup && !matchOver && (
+        <OppLineupSheet key={`opp-${setNum}`} setNum={setNum} initial={defaultOppLineup(gameState, setNum)} onSave={saveOppLineup} onClose={() => setShowOppLineup(false)} />
+      )}
+
+      {confirmModal}
+      {teamWindow}
     </div>
   );
 }

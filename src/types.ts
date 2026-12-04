@@ -87,7 +87,29 @@ export interface TimeoutEvent {
 
 export const TIMEOUTS_PER_SET = 2;
 
-export type MatchEvent = StatEvent | PointEvent | SubEvent | RotateEvent | TimeoutEvent;
+// ---------- Opponent scouting ----------
+export type OppRole = 'S' | 'OH' | 'MB' | 'OPP';
+export type OppCat = 'OH' | 'OPP' | 'MB' | 'PIPE' | 'S'; // who attacked: front OH, OPP, MB, back-row OH (pipe), setter dump
+export const OPP_DEFAULT_ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP', 'OH', 'MB']; // P1..P6
+// Libero: one for the whole set, or two by phase (rec = when they receive, i.e. we serve; def = when they serve)
+export interface OppLibero { mode: 'none' | 'one' | 'two'; rec: string; def: string; replaces: number[] } // replaces = starting slots (0-5)
+// Starting lineup per set: slot i starts at P(i+1). nums '' = not entered, '?' = unknown
+export interface OppLineup { nums: string[]; roles: OppRole[]; libero: OppLibero }
+
+export interface OppAttackEvent {
+  kind: 'oppAttack'; id: string; rallyId?: string; set: number;
+  slot: number | null; num: string; cat: OppCat | null; // null = attacker not tapped
+  rot: number | null;          // their rotation (setter's position)
+  code: AttackCode;            // their attack result
+  pass?: ScaleCode | null;     // their reception, if this is the first attack after it
+  timestamp: number;
+}
+// Their sub: slot gets a new number (fix = the number was unknown, not a real sub)
+export interface OppSubEvent { kind: 'oppSub'; id: string; rallyId?: string; set: number; slot: number; num: string; role: OppRole; fix?: boolean; timestamp: number }
+export interface OppRotateEvent { kind: 'oppRotate'; id: string; rallyId?: string; set: number; delta: number; timestamp: number }
+export interface OppLiberoEvent { kind: 'oppLibero'; id: string; rallyId?: string; set: number; libero: OppLibero; timestamp: number }
+
+export type MatchEvent = StatEvent | PointEvent | SubEvent | RotateEvent | TimeoutEvent | OppAttackEvent | OppSubEvent | OppRotateEvent | OppLiberoEvent;
 
 // Starting lineup for one set. positions[0] = P1 ... positions[5] = P6
 export interface SetLineup {
@@ -105,7 +127,7 @@ export interface PendingRally {
   set: number;
   servingTeam: TeamSide;
   step: RallyStep;
-  actions: StatEvent[]; // not yet committed (e.g. a pass before the attack)
+  actions: (StatEvent | OppAttackEvent)[]; // not yet committed (e.g. a pass before the attack)
   trail?: string[]; // breadcrumb, incl. opponent actions
   lastAt?: number; // time of the last step (Undo order vs timeouts/subs)
   history: { step: RallyStep; actionCount: number; trailCount?: number }[];
@@ -128,6 +150,8 @@ export interface GameState {
   templateLineup?: SetLineup | null; // last used lineup, prefilled for the next set/match
   teamId?: string;
   alertLog?: AlertLogEntry[]; // every time an alert showed up on the live screen
+  oppScout?: boolean;                       // opponent scouting is on for this match
+  oppLineups?: Record<number, OppLineup>;    // their starting lineup per set
   lastRally?: { set: number; rallyId: string; pending: PendingRally } | null; // state before the final tap of the last rally (Back reopens it)
 }
 

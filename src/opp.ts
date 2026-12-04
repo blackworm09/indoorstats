@@ -1,0 +1,124 @@
+// Opponent scouting: their lineup, rotation replay and set distribution
+import { GameState, MatchEvent, OppAttackEvent, OppCat, OppLibero, OppLineup, OppRole, OPP_DEFAULT_ROLES, TeamSide } from './types';
+
+export const emptyOppLibero = (): OppLibero => ({ mode: 'none', rec: '', def: '', replaces: [] });
+export const emptyOppLineup = (): OppLineup => ({ nums: ['', '', '', '', '', ''], roles: [...OPP_DEFAULT_ROLES], libero: { ...emptyOppLibero(), replaces: [2, 5] } });
+
+// Prefill: this set's lineup, else the previous set's, else the standard roles
+export function defaultOppLineup(state: GameState, set: number): OppLineup {
+  const own = state.oppLineups?.[set];
+  if (own) return structuredClone(own);
+  for (let s = set - 1; s >= 1; s--) {
+    const prev = state.oppLineups?.[s];
+    if (prev) return structuredClone(prev);
+  }
+  return emptyOppLineup();
+}
+
+export const oppActive = (state: GameState, set: number) => !!state.oppScout && !!state.oppLineups?.[set];
+
+export interface OppCourt {
+  has: boolean;
+  posSlot: number[];      // P(i+1) -> slot index
+  nums: string[];         // by slot (after subs)
+  roles: OppRole[];       // by slot
+  libero: OppLibero;
+  liberoNum: string;      // active libero ('' = none)
+  liberoPos: number | null; // 1-6 where the libero currently plays
+  serving: TeamSide | null;
+  rotation: number | null; // setter's position
+}
+
+const scorer = (e: MatchEvent): TeamSide | null => (e.kind === 'point' ? e.team : e.kind === 'stat' ? e.point : null);
+const rot1 = (a: number[], d: number) => { const n = ((d % 6) + 6) % 6; return a.map((_, i) => a[(i + n) % 6]); };
+
+export function oppCourt(state: GameState, set: number, uptoExclusive?: number): OppCourt {
+  const lu = state.oppLineups?.[set];
+  const firstServe = state.lineups?.[set]?.firstServe ?? null;
+  if (!lu) return { has: false, posSlot: [0, 1, 2, 3, 4, 5], nums: ['', '', '', '', '', ''], roles: [...OPP_DEFAULT_ROLES], libero: emptyOppLibero(), liberoNum: '', liberoPos: null, serving: firstServe, rotation: null };
+  let posSlot = [0, 1, 2, 3, 4, 5];
+  const nums = [...lu.nums];
+  const roles = [...lu.roles];
+  let libero = { ...lu.libero, replaces: [...lu.libero.replaces] };
+  let serving: TeamSide | null = firstServe;
+  const end = uptoExclusive ?? state.events.length;
+  for (let i = 0; i < end; i++) {
+    const e = state.events[i];
+    if (e.set !== set) continue;
+    if (e.kind === 'oppSub') { nums[e.slot] = e.num; roles[e.slot] = e.role; continue; }
+    if (e.kind === 'oppRotate') { posSlot = rot1(posSlot, e.delta); continue; }
+    if (e.kind === 'oppLibero') { libero = { ...e.libero, replaces: [...e.libero.replaces] }; continue; }
+    const w = scorer(e);
+    if (w) {
+      if (serving === 'own' && w === 'opponent') posSlot = rot1(posSlot, 1); // their side-out
+      serving = w;
+    }
+  }
+  const liberoNum = libero.mode === 'none' ? '' : libero.mode === 'two' && serving === 'opponent' ? libero.def : libero.rec;
+  let liberoPos: number | null = null;
+  if (libero.mode !== 'none') {
+    for (const idx of [0, 5, 4]) { // back row P1, P6, P5; the replaced player serves herself
+      if (!libero.replaces.includes(posSlot[idx])) continue;
+      if (idx === 0 && serving === 'opponent') continue;
+      liberoPos = idx + 1; break;
+    }
+  }
+  const sIdx = posSlot.findIndex(s => roles[s] === 'S');
+  return { has: true, posSlot, nums, roles, libero, liberoNum, liberoPos, serving, rotation: sIdx >= 0 ? sIdx + 1 : null };
+}
+
+export const FRONT = [1, 2, 3]; // position indexes of P2, P3, P4
+export function catAt(role: OppRole, posIdx: number): OppCat {
+  if (role === 'OH') return FRONT.includes(posIdx) ? 'OH' : 'PIPE';
+  return role;
+}
+
+// Who plays where in rotation r (setter at P r), with the current numbers
+export function oppAtRotation(c: OppCourt, r: number): number[] {
+  const sSlot = c.roles.findIndex(x => x === 'S');
+  if (sSlot < 0) return c.posSlot;
+  const base = [0, 1, 2, 3, 4, 5]; // starting order around the court
+  const sStart = base.indexOf(sSlot);
+  // shift so the setter's slot lands at index r-1
+  const shift = sStart - (r - 1);
+  return rot1(base, shift);
+}
+
+export const OPP_CATS: OppCat[] = ['OH', 'OPP', 'MB', 'PIPE'];
+export type OppPhase = 'all' | 'good' | 'bad';
+const inPhase = (e: OppAttackEvent, ph: OppPhase) =>
+  ph === 'all' ? true : ph === 'good' ? e.pass === '#' || e.pass === '+' : e.pass === '-' || e.pass === '!';
+
+export interface Line { n: number; kill: number; err: number }
+const eff = (l: Line) => (l.n ? (l.kill - l.err) / l.n : null);
+export const effOf = eff;
+
+const attacks = (state: GameState, set: number | null, ph: OppPhase) =>
+  state.events.filter((e): e is OppAttackEvent => e.kind === 'oppAttack' && (set === null || e.set === set) && inPhase(e, ph));
+
+// Per rotation: share by attacker type (only tapped attackers count)
+export function oppDistribution(state: GameState, set: number | null, ph: OppPhase) {
+  const out: Record<number, { total: number; cats: Record<OppCat, Line> }> = {};
+  for (let r = 1; r <= 6; r++) out[r] = { total: 0, cats: { OH: z(), OPP: z(), MB: z(), PIPE: z(), S: z() } };
+  for (const e of attacks(state, set, ph)) {
+    if (!e.rot || !e.cat) continue;
+    const b = out[e.rot]; b.total++;
+    add(b.cats[e.cat], e);
+  }
+  return out;
+}
+
+// Live tiles: per slot in this rotation, this set, after their # / + pass only
+export function oppSlotShares(state: GameState, set: number, rot: number | null) {
+  const by: Record<number, Line> = {};
+  let total = 0;
+  for (const e of attacks(state, set, 'good')) {
+    if (e.rot !== rot || e.slot === null) continue;
+    total++;
+    add(by[e.slot] ??= z(), e);
+  }
+  return { total, by };
+}
+
+function z(): Line { return { n: 0, kill: 0, err: 0 }; }
+function add(l: Line, e: OppAttackEvent) { l.n++; if (e.code === 'kill') l.kill++; if (e.code === 'err' || e.code === 'blk') l.err++; }

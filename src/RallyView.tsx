@@ -10,6 +10,9 @@ import { currentSetNumber, legalSubsIn, playerLabel, setterFor, subsUsed } from 
 import { computeAlerts, N_MIN } from './alerts';
 import { attackBreakdown, passRows, serveRows, winLoss } from './analysis';
 import { CourtState, positionOf } from './court';
+import { catAt, oppActive, oppCourt, OppCourt } from './opp';
+import { OppCourtTiles, OppLiberoSheet, OppPanel, OppSubSheet } from './OppViews';
+import { OppAttackEvent, OppLibero, OppRole } from './types';
 
 interface RallyViewProps {
   gameState: GameState;
@@ -22,6 +25,8 @@ interface RallyViewProps {
   court: CourtState;
   onOpenLineup: () => void;
   onFirstServe: (team: TeamSide) => void;
+  onOppEvent: (e: MatchEvent) => void;      // their sub / rotation fix / libero change
+  onOpenOppLineup: () => void;
 }
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -105,7 +110,7 @@ const STEP_TITLE: Record<RallyStep, string> = {
   our_serve: 'Their pass', opp_serve: 'Our pass', our_attack: 'Our attack', opp_attack: 'Their attack',
 };
 
-export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe }: RallyViewProps) {
+export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup }: RallyViewProps) {
   const setNum = currentSetNumber(gameState);
   const stored = gameState.pending && gameState.pending.set === setNum ? gameState.pending : null;
   const rally: PendingRally | null = stored ?? (court.serving ? { ...freshRally(court.serving, setNum), id: `r-${setNum}-${gameState.events.length}` } : null);
@@ -113,11 +118,17 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   // Selection belongs to one step: a new step starts clean in the same render (no leftover highlight)
   const [pick, setPick] = useState<{ key: string; id: string | null }>({ key: '', id: null });
   const [quickFor, setQuickFor] = useState<string | null>(null);
+  const [oppPick, setOppPick] = useState<{ key: string; slot: number | null }>({ key: '', slot: null });
+  const [oppSubFor, setOppSubFor] = useState<number | null>(null);
+  const [oppLibOpen, setOppLibOpen] = useState(false);
+  const oppOn = oppActive(gameState, setNum);
+  const oc: OppCourt = useMemo(() => oppCourt(gameState, setNum), [gameState, setNum]);
 
   const serverSuggestion = rally?.step === 'our_serve' ? court.display[0] : null;
   const stepKey = rally ? `${rally.id}-${rally.step}-${rally.actions.length}-${rally.history.length}` : 'none';
   const selected = pick.key === stepKey ? pick.id : (serverSuggestion ?? null);
   const setSelected = (id: string | null) => setPick({ key: stepKey, id });
+  const oppSel = oppPick.key === stepKey ? oppPick.slot : null;
 
   const roleOf = (id: string) => gameState.players.find(p => p.id === id)?.role;
   const nameOf = (id: string) => {
@@ -128,7 +139,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   // Commit and remember the state before the final tap, so Back can reopen the rally
   const commitFrom = (events: MatchEvent[], msg: string) => commitRally(events, msg, rally ?? undefined);
   const trailOf = (r: PendingRally) => r.trail ?? [];
-  const advance = (r: PendingRally, step: RallyStep, actions: StatEvent[], crumb: string) => {
+  const advance = (r: PendingRally, step: RallyStep, actions: PendingRally["actions"], crumb: string) => {
     setPending({
       ...r, step, actions, trail: [...trailOf(r), crumb], lastAt: Date.now(),
       history: [...r.history, { step: r.step, actionCount: r.actions.length, trailCount: trailOf(r).length }],
@@ -141,7 +152,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     ...(code === 'rec' ? { recycle: true } : {}),
   });
 
-  const endWithPoint = (r: PendingRally, team: TeamSide, reason: PointReason, extra: StatEvent[] = [], msg = '', playerId?: string) => {
+  const endWithPoint = (r: PendingRally, team: TeamSide, reason: PointReason, extra: PendingRally['actions'] = [], msg = '', playerId?: string) => {
     const pointEvent: MatchEvent = { kind: 'point', id: uid('e'), rallyId: r.id, set: setNum, team, reason, timestamp: Date.now(), ...(playerId ? { playerId } : {}) };
     commitRally([...r.actions, ...extra, pointEvent], msg || (team === 'own' ? '+1 us' : '+1 them'), r);
   };
@@ -194,12 +205,26 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     else if (rally.step === 'opp_attack') advance(rally, 'our_attack', rally.actions, t('Their freeball'));
   };
 
+  // With opponent scouting: who attacked (optional tap) and, for the first attack after their reception, how they passed
+  const oppAttackEv = (r: PendingRally, code: AttackCode): OppAttackEvent[] => {
+    if (!oppOn) return [];
+    const last = r.history[r.history.length - 1];
+    const afterReception = r.servingTeam === 'own' && last?.step === 'our_serve';
+    const serve = afterReception ? r.actions.find((a): a is StatEvent => a.kind === 'stat' && a.skill === 'serve' && !!a.oppPass) : undefined;
+    const slot = oppSel;
+    const posIdx = slot === null ? -1 : oc.posSlot.indexOf(slot);
+    return [{ kind: 'oppAttack', id: uid('e'), rallyId: r.id, set: setNum, slot, num: slot === null ? '' : oc.nums[slot],
+      cat: slot === null ? null : catAt(oc.roles[slot], posIdx), rot: oc.rotation, code, pass: serve?.oppPass ?? null, timestamp: Date.now() }];
+  };
+
   const rateOpp = (code: AttackCode) => {
     if (!rally) return;
-    if (code === 'err') return endWithPoint(rally, 'own', 'opp_attack_error', [], 'Their attack error · +1 us');
-    if (code === 'blk') return endWithPoint(rally, 'own', 'opp_blocked', [], 'Our block · +1 us');
-    if (code === 'kill') return endWithPoint(rally, 'opponent', 'opp_attack_point', [], 'Their kill · +1 them');
-    advance(rally, code === 'rec' ? 'opp_attack' : 'our_attack', rally.actions, code === 'rec' ? t('Their recycle') : t('We dig'));
+    const oa = oppAttackEv(rally, code);
+    const who = oa[0]?.num ? ` #${oa[0].num}` : '';
+    if (code === 'err') return endWithPoint(rally, 'own', 'opp_attack_error', oa, `Their attack error${who} · +1 us`);
+    if (code === 'blk') return endWithPoint(rally, 'own', 'opp_blocked', oa, 'Our block · +1 us');
+    if (code === 'kill') return endWithPoint(rally, 'opponent', 'opp_attack_point', oa, `Their kill${who} · +1 them`);
+    advance(rally, code === 'rec' ? 'opp_attack' : 'our_attack', [...rally.actions, ...oa], code === 'rec' ? t('Their recycle') : (who ? `${t('We dig')}${who}` : t('We dig')));
   };
 
   const theirFault = () => rally && endWithPoint(rally, 'own', 'other', [], 'Their fault · +1 us');
@@ -226,6 +251,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
 
   const crumbs = rally ? [rally.servingTeam === 'own' ? t('We serve') : t('They serve'), ...trailOf(rally)] : [];
 
+  const showOpp = oppOn && rally?.step === 'opp_attack';
   const needsPick = !!rally && (rally.step === 'our_serve' || rally.step === 'opp_serve' || rally.step === 'our_attack');
 
   return (
@@ -233,11 +259,27 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
       {/* LEFT: alerts + stats */}
       <aside className="order-2 lg:order-1 shrink-0 lg:shrink flex flex-col lg:min-h-0 border-t lg:border-t-0 lg:border-r border-line">
         <AlertsPanel gameState={gameState} rotation={court.rotation} display={court.display} />
-        <StatsTable gameState={gameState} display={court.display} setNum={setNum} />
+        <StatsTable gameState={gameState} display={court.display} setNum={setNum} opp={oppOn ? oc : null} />
       </aside>
 
       {/* RIGHT: court, step, rating buttons */}
       <section className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 gap-3 p-4 lg:px-5 lg:py-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary bg-[#1C1A24]'}`}>
+        {showOpp ? (
+          <>
+            <div className="flex items-center gap-1.5">
+              <button onClick={() => onOppEvent({ kind: 'oppRotate', id: uid('e'), set: setNum, delta: -1, timestamp: Date.now() })} aria-label="Their rotation back" data-opp-rot-minus className="h-9 px-2.5 rounded-md border border-secondary/50 text-secondary font-display font-bold text-xs flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" />−1</button>
+              <button onClick={() => onOppEvent({ kind: 'oppRotate', id: uid('e'), set: setNum, delta: 1, timestamp: Date.now() })} aria-label="Their rotation forward" data-opp-rot-plus className="h-9 px-2.5 rounded-md border border-secondary/50 text-secondary font-display font-bold text-xs flex items-center gap-1"><RotateCw className="w-3.5 h-3.5" />+1</button>
+              <div className="flex-1 flex justify-center">
+                <button onClick={onOpenOppLineup} data-opp-rotation className="h-9 px-3 rounded-md border border-secondary/50 font-display text-lg font-bold tracking-[0.08em] uppercase text-secondary">{t('Opponent')} R{oc.rotation ?? '?'}</button>
+              </div>
+              <button onClick={() => setOppLibOpen(true)} data-opp-libchip className="h-9 px-3 rounded-md border border-secondary/50 text-secondary font-display font-bold text-xs tracking-[0.08em] uppercase whitespace-nowrap">
+                {oc.libero.mode === 'none' ? `L –` : oc.libero.mode === 'two' ? `L #${oc.libero.rec || '?'} · #${oc.libero.def || '?'}` : `L #${oc.libero.rec || '?'}`}
+              </button>
+            </div>
+            <OppCourtTiles state={gameState} setNum={setNum} c={oc} selected={oppSel} onSelect={slot => setOppPick({ key: stepKey, slot: oppSel === slot ? null : slot })} onLong={setOppSubFor} />
+            <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{t('Tap the attacker · hold for a sub')}</p>
+          </>
+        ) : (<>
         <div className="flex items-center gap-1.5">
           <button onClick={() => onRotate(-1)} aria-label="Rotate back" className="h-9 px-2.5 rounded-md border border-line text-mute font-display font-bold text-xs flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" />−1</button>
           <button onClick={() => onRotate(1)} aria-label="Rotate forward" className="h-9 px-2.5 rounded-md border border-line text-mute font-display font-bold text-xs flex items-center gap-1"><RotateCw className="w-3.5 h-3.5" />+1</button>
@@ -267,6 +309,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
           ))}
         </div>
         <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{t("Hold a player for error or sub")}</p>
+        </>)}
 
         {!rally ? (
           <div className="flex-1 flex items-center justify-center">
@@ -323,6 +366,14 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
         )}
       </section>
 
+      {oppSubFor !== null && (
+        <OppSubSheet c={oc} slot={oppSubFor} onClose={() => setOppSubFor(null)}
+          onDone={(num: string, role: OppRole, fix: boolean) => { onOppEvent({ kind: 'oppSub', id: uid('e'), set: setNum, slot: oppSubFor, num, role, ...(fix ? { fix: true } : {}), timestamp: Date.now() }); setOppSubFor(null); }} />
+      )}
+      {oppLibOpen && (
+        <OppLiberoSheet c={oc} onClose={() => setOppLibOpen(false)}
+          onDone={(l: OppLibero) => { onOppEvent({ kind: 'oppLibero', id: uid('e'), set: setNum, libero: l, timestamp: Date.now() }); setOppLibOpen(false); }} />
+      )}
       <AnimatePresence>
         {quickFor && (
           <QuickSheet key="quick" player={gameState.players.find(p => p.id === quickFor)!} pos={positionOf(court, quickFor)}
@@ -432,9 +483,10 @@ function Dots({ list }: { list: StatEvent[] }) {
 }
 
 // SET: current set per player (on court first, then bench). FORM: each player's own last 5 per skill, on court only.
-function StatsTable({ gameState, display, setNum }: { gameState: GameState; display: (string | null)[]; setNum: number }) {
-  const [mode, setMode] = useState<'set' | 'form'>(() => { try { return localStorage.getItem('indoorstats_statsview') === 'form' ? 'form' : 'set'; } catch { return 'set'; } });
-  const pickMode = (m: 'set' | 'form') => { setMode(m); try { localStorage.setItem('indoorstats_statsview', m); } catch { /* ignore */ } };
+function StatsTable({ gameState, display, setNum, opp }: { gameState: GameState; display: (string | null)[]; setNum: number; opp: OppCourt | null }) {
+  const [mode0, setMode] = useState<'set' | 'form' | 'opp'>(() => { try { const v = localStorage.getItem('indoorstats_statsview'); return v === 'form' || v === 'opp' ? v : 'set'; } catch { return 'set'; } });
+  const mode = mode0 === 'opp' && !opp ? 'set' : mode0;
+  const pickMode = (m: 'set' | 'form' | 'opp') => { setMode(m); try { localStorage.setItem('indoorstats_statsview', m); } catch { /* ignore */ } };
   const atk = useMemo(() => attackBreakdown(gameState, setNum), [gameState, setNum]);
   const pass = useMemo(() => passRows(gameState, setNum), [gameState, setNum]);
   const serve = useMemo(() => serveRows(gameState, setNum), [gameState, setNum]);
@@ -477,9 +529,9 @@ function StatsTable({ gameState, display, setNum }: { gameState: GameState; disp
   const of = (id: string, skill: Skill) => stats.filter(e => e.playerId === id && e.skill === skill);
   const toggle = (
     <div className="flex rounded-lg border border-line overflow-hidden" role="group" aria-label="Stats view">
-      {(['set', 'form'] as const).map(m => (
+      {(opp ? (['set', 'form', 'opp'] as const) : (['set', 'form'] as const)).map(m => (
         <button key={m} onClick={() => pickMode(m)} data-statsmode={m}
-          className={`h-8 px-3 font-display font-bold text-xs tracking-[0.1em] uppercase ${mode === m ? 'bg-ink text-[#0D0F12]' : 'text-mute'}`}>{m === 'set' ? t('Set') : t('Form')}</button>
+          className={`h-8 px-3 font-display font-bold text-xs tracking-[0.1em] uppercase ${mode === m ? (m === 'opp' ? 'bg-secondary text-[#0D0F12]' : 'bg-ink text-[#0D0F12]') : 'text-mute'}`}>{m === 'set' ? t('Set') : m === 'form' ? t('Form') : t('Opponent')}</button>
       ))}
     </div>
   );
@@ -490,11 +542,12 @@ function StatsTable({ gameState, display, setNum }: { gameState: GameState; disp
     <div className="flex-1 min-h-0 flex flex-col border-t border-line p-4 lg:px-5 lg:py-4">
       <div className="flex items-center gap-2 mb-1.5">
         <span className="font-display text-sm font-bold tracking-[0.14em] uppercase">{t('Stats')}</span>
-        <span className="font-display text-xs font-bold tracking-[0.1em] uppercase text-mute truncate">· {mode === 'set' ? `${t('Set')} ${setNum}` : t('Last 5 per player, oldest → newest')}</span>
+        <span className="font-display text-xs font-bold tracking-[0.1em] uppercase text-mute truncate">{mode === 'set' ? `· ${t('Set')} ${setNum}` : mode === 'form' ? `· ${t('Last 5 per player, oldest → newest')}` : ''}</span>
         <div className="flex-1" />
         {mode === 'set' && <InfoDot light text={t('K kills · N in play + recycle · ERR error + blocked · TOT attacks. Pass POS # and +, NEG = / −. Serve POS # / +, NEG = and −.')} />}
         {toggle}
       </div>
+      {mode === 'opp' && opp ? <OppPanel state={gameState} setNum={setNum} c={opp} /> :
       <div className="flex-1 min-h-0 overflow-y-auto">
         {mode === 'set' ? (
           <table className="w-full border-collapse" data-stats>
@@ -540,7 +593,7 @@ function StatsTable({ gameState, display, setNum }: { gameState: GameState; disp
             </div>
           </>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

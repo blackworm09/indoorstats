@@ -123,6 +123,12 @@ export function defaultLineup(state: GameState, set: number): SetLineup {
   const prev = set > 1 ? state.lineups?.[set - 1] : undefined;
   const flip = (t: TeamSide | null): TeamSide | null => (t === 'own' ? 'opponent' : t === 'opponent' ? 'own' : null);
   if (prev) return { ...prev, positions: [...prev.positions], liberoReplaces: [...prev.liberoReplaces], firstServe: set <= 4 ? flip(prev.firstServe) : null };
+  // Set 1 of a new match: last match's lineup (same team), if those players are still in the roster
+  const tpl = set === 1 ? state.templateLineup : null;
+  if (tpl) {
+    const ok = (id: string | null | undefined) => (id && state.players.some(p => p.id === id) ? id : null);
+    return { positions: tpl.positions.map(ok), liberoId: ok(tpl.liberoId), libero2Id: ok(tpl.libero2Id), liberoReplaces: tpl.liberoReplaces.filter(id => !!ok(id)), firstServe: null };
+  }
   // No lineup yet: preselect the roster's liberos (two = by phase)
   const libs = state.players.filter(p => p.role === 'libero').map(p => p.id);
   return { positions: [null, null, null, null, null, null], liberoId: libs[0] ?? null, libero2Id: libs[1] ?? null, liberoReplaces: [], firstServe: null };

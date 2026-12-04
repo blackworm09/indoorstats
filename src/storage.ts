@@ -1,7 +1,7 @@
 // Stage 5: teams and finished matches, saved on this device (localStorage)
-import { GameState, Player } from './types';
+import { GameState, Player, SetLineup } from './types';
 
-export interface Team { id: string; name: string; players: Player[]; subLimit: number }
+export interface Team { id: string; name: string; players: Player[]; subLimit: number; lastLineup?: SetLineup | null }
 export interface SavedMatch { id: string; teamId: string | null; teamName: string; savedAt: number; state: GameState }
 
 const TEAMS_KEY = 'indoorstats_teams';

@@ -1,0 +1,357 @@
+import { t } from './i18n';
+import { useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { Delete, X } from 'lucide-react';
+import { COURT_LAYOUT, GameState, OppLibero, OppLineup, OppRole } from './types';
+import { catAt, effOf, Line, OPP_CATS, oppAtRotation, OppCourt, oppDistribution, OppPhase, oppSlotShares } from './opp';
+
+const ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP'];
+const pct = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`);
+const effTone = (v: number | null) => (v === null ? 'text-mute' : v >= 0.3 ? 'text-good' : v < 0 ? 'text-bad' : 'text-ink');
+export const heat = (p: number) => `rgba(178,123,255,${(0.05 + 0.85 * Math.min(p, 1)).toFixed(2)})`;
+
+// ---------- Keypad ----------
+export function Keypad({ value, onChange, onOk, okLabel, unknown }: {
+  value: string; onChange: (v: string) => void; onOk: () => void; okLabel: string; unknown?: () => void;
+}) {
+  const key = 'h-14 lg:h-[60px] rounded-lg border font-display font-bold';
+  return (
+    <div className="space-y-2" data-keypad>
+      <div className="h-14 lg:h-[60px] rounded-lg border-2 border-secondary flex items-center justify-center font-display text-4xl font-bold text-secondary" data-keypad-value>
+        {value}<span className="w-0.5 h-8 bg-secondary ml-1" />
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k => (
+          <button key={k} onClick={() => onChange((value === '?' ? '' : value).slice(0, 2) + k)} data-key={k} className={`${key} border-line text-2xl`}>{k}</button>
+        ))}
+        <button onClick={() => onChange(value.slice(0, -1))} aria-label="Delete" className={`${key} border-line flex items-center justify-center`}><Delete className="w-6 h-6" /></button>
+        <button onClick={() => onChange((value === '?' ? '' : value).slice(0, 2) + '0')} data-key="0" className={`${key} border-line text-2xl`}>0</button>
+        <button onClick={onOk} disabled={!value} data-key="ok" className={`${key} border-secondary bg-secondary text-[#0D0F12] text-lg disabled:opacity-35`}>{okLabel}</button>
+      </div>
+      {unknown && <button onClick={unknown} data-key="unknown" className="w-full h-12 rounded-lg border border-line font-display text-sm font-bold tracking-[0.1em] uppercase">? {t('Unknown')}</button>}
+    </div>
+  );
+}
+
+const RoleChips = ({ value, onPick }: { value: OppRole; onPick: (r: OppRole) => void }) => (
+  <div className="grid grid-cols-4 gap-2">
+    {ROLES.map(r => (
+      <button key={r} onClick={() => onPick(r)} data-role={r}
+        className={`h-12 rounded-lg font-display text-base font-bold tracking-[0.08em] ${value === r ? 'border-[1.5px] border-secondary text-secondary' : 'border border-line'}`}>{t(r)}</button>
+    ))}
+  </div>
+);
+
+// ---------- Libero panel (lineup step 2 and the live sheet) ----------
+export function OppLiberoPanel({ libero, onChange, slots }: { libero: OppLibero; onChange: (l: OppLibero) => void; slots: { slot: number; label: string }[] }) {
+  const [field, setField] = useState<'rec' | 'def'>('rec');
+  const [draft, setDraft] = useState('');
+  const choice = (mode: OppLibero['mode'], label: string, value: string) => (
+    <button onClick={() => { onChange({ ...libero, mode }); setField('rec'); setDraft(''); }} data-libmode={mode}
+      className={`flex-1 rounded-lg p-3 text-left flex flex-col gap-0.5 ${libero.mode === mode ? 'border-[1.5px] border-secondary' : 'border border-line'}`}>
+      <span className="font-display text-[11px] font-bold tracking-[0.14em] uppercase text-mute">{t(label)}</span>
+      <span className="font-display text-lg font-bold uppercase leading-tight">{t(value)}</span>
+    </button>
+  );
+  const numBtn = (f: 'rec' | 'def', label: string) => (
+    <div className="flex items-center gap-2">
+      {label && <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t(label)}</span>}
+      <button onClick={() => { setField(f); setDraft(''); }} data-libfield={f}
+        className={`h-12 min-w-[88px] px-4 rounded-lg font-display text-xl font-bold text-secondary ${field === f ? 'border-2 border-secondary' : 'border-[1.5px] border-secondary/50'}`}>
+        {libero[f] ? `#${libero[f]}` : '+'}
+      </button>
+    </div>
+  );
+  const toggle = (slot: number) => {
+    const has = libero.replaces.includes(slot);
+    onChange({ ...libero, replaces: has ? libero.replaces.filter(x => x !== slot) : [...libero.replaces, slot].slice(-2) });
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        {choice('none', 'None', 'Libero')}{choice('one', 'One libero', 'All set')}{choice('two', 'Two liberos', 'By phase')}
+      </div>
+      {libero.mode !== 'none' && (
+        <>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {libero.mode === 'two' ? <>{numBtn('rec', 'Reception')}{numBtn('def', 'Defence')}</> : numBtn('rec', '')}
+          </div>
+          <div className="flex flex-wrap gap-2" data-lib-replaces>
+            {slots.map(s => (
+              <button key={s.slot} onClick={() => toggle(s.slot)} data-replace={s.slot}
+                className={`h-10 px-3 rounded-lg font-display text-sm font-bold ${libero.replaces.includes(s.slot) ? 'border-[1.5px] border-secondary text-secondary' : 'border border-line text-mute'}`}>{s.label}</button>
+            ))}
+          </div>
+          <div className="max-w-[300px]">
+            <Keypad value={draft} onChange={setDraft} okLabel="OK"
+              onOk={() => { onChange({ ...libero, [field]: draft }); setDraft(''); if (libero.mode === 'two' && field === 'rec') setField('def'); }}
+              unknown={() => { onChange({ ...libero, [field]: '?' }); setDraft(''); }} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- Their lineup: 2 steps like ours ----------
+export function OppLineupSheet({ setNum, initial, onSave, onClose }: { setNum: number; initial: OppLineup; onSave: (l: OppLineup) => void; onClose: () => void }) {
+  const [lu, setLu] = useState<OppLineup>(initial);
+  const [step, setStep] = useState<1 | 2>(1);
+  const firstEmpty = lu.nums.findIndex(n => !n);
+  const [slot, setSlot] = useState<number>(firstEmpty >= 0 ? firstEmpty : 0); // index 0-5 = P1..P6
+  const [draft, setDraft] = useState('');
+  const filled = lu.nums.filter(Boolean).length;
+  const put = (num: string) => {
+    const nums = [...lu.nums]; nums[slot] = num;
+    setLu({ ...lu, nums }); setDraft('');
+    for (let k = 1; k <= 6; k++) { const i = (slot + k) % 6; if (!nums[i]) { setSlot(i); return; } }
+  };
+  const slotLabels = lu.nums.map((n, i) => ({ slot: i, label: `${n ? `#${n}` : `P${i + 1}`} ${t(lu.roles[i])}` }));
+  return (
+    <div className="fixed inset-0 z-[125] bg-background flex flex-col">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}
+        className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden" data-opp-lineup>
+        <section className="lg:w-[46%] p-4 lg:p-7 flex flex-col gap-4 lg:gap-5 border-b lg:border-b-0 lg:border-r border-line">
+          <div className="flex items-center justify-between">
+            <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{t('Set {n}', { n: setNum })} · <span className="text-secondary">{t('Opponent')}</span></span>
+            <div className="flex items-center gap-3">
+              <span className="font-display text-sm font-bold tracking-[0.12em] text-mute">{step}/2</span>
+              <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
+            </div>
+          </div>
+          <div className="border-t-[3px] border-secondary pt-4">
+            {COURT_LAYOUT.map((row, r) => (
+              <div key={r} className={`grid grid-cols-3 gap-2 ${r === 1 ? 'mt-4 pt-4 border-t border-dashed border-line' : ''}`}>
+                {row.map(pos => {
+                  const i = pos - 1;
+                  const n = lu.nums[i];
+                  const active = step === 1 && slot === i;
+                  const lib = step === 2 && lu.libero.mode !== 'none' && lu.libero.replaces.includes(i);
+                  const onClick = step === 1 ? () => { setSlot(i); setDraft(''); }
+                    : lu.libero.mode !== 'none' ? () => {
+                      const has = lu.libero.replaces.includes(i);
+                      setLu({ ...lu, libero: { ...lu.libero, replaces: has ? lu.libero.replaces.filter(x => x !== i) : [...lu.libero.replaces, i].slice(-2) } });
+                    } : undefined;
+                  return (
+                    <button key={pos} onClick={onClick} disabled={!onClick} data-opp-pos={pos}
+                      className={`h-20 lg:h-24 rounded-lg flex flex-col items-center justify-center gap-0.5 ${active ? 'border-2 border-secondary' : lib ? 'border-[1.5px] border-secondary' : n ? 'border border-line' : 'border border-dashed border-mute'}`}>
+                      <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
+                      {n ? <span className="font-display text-3xl font-bold leading-none">{n}</span>
+                        : <span className={`font-display text-2xl font-medium ${active ? 'text-secondary' : 'text-mute'}`}>+</span>}
+                      <span className={`font-display text-[11px] font-bold tracking-[0.1em] ${lib ? 'text-secondary' : 'text-mute'}`}>{lib ? 'L ✓' : t(lu.roles[i])}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="flex-1 p-4 lg:p-6 flex flex-col gap-3 lg:overflow-y-auto">
+          {step === 1 ? (
+            <>
+              <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">P{slot + 1}</span>
+              <RoleChips value={lu.roles[slot]} onPick={r => { const roles = [...lu.roles]; roles[slot] = r; setLu({ ...lu, roles }); }} />
+              <div className="max-w-[420px] w-full"><Keypad value={draft} onChange={setDraft} onOk={() => put(draft)} okLabel="OK →" unknown={() => put('?')} /></div>
+            </>
+          ) : (
+            <>
+              <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{t('Libero')}</span>
+              <OppLiberoPanel libero={lu.libero} onChange={l => setLu({ ...lu, libero: l })} slots={slotLabels} />
+            </>
+          )}
+          <div className="mt-auto pt-4 flex gap-2">
+            {step === 2 && <button onClick={() => setStep(1)} className="w-28 h-14 rounded-lg border border-line font-display text-base font-bold tracking-[0.12em] uppercase">{t('Back')}</button>}
+            {step === 1 ? (
+              <button onClick={() => filled === 6 && setStep(2)} disabled={filled < 6} data-opp-next
+                className="flex-1 h-14 rounded-lg bg-secondary text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35">
+                {filled < 6 ? `${t('Next')} · ${filled}/6` : t('Next')}
+              </button>
+            ) : (
+              <button onClick={() => onSave(lu)} data-opp-go className="flex-1 h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase">{t('Go')}</button>
+            )}
+          </div>
+        </section>
+      </motion.div>
+    </div>
+  );
+}
+
+// ---------- Live: their court on the Their attack step ----------
+export function OppCourtTiles({ state, setNum, c, selected, onSelect, onLong }: {
+  state: GameState; setNum: number; c: OppCourt; selected: number | null; onSelect: (slot: number) => void; onLong: (slot: number) => void;
+}) {
+  const shares = useMemo(() => oppSlotShares(state, setNum, c.rotation), [state, setNum, c.rotation]);
+  return (
+    <div className="space-y-2.5" data-opp-court>
+      {COURT_LAYOUT.map((row, r) => (
+        <div key={r} className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}>
+          {row.map(pos => {
+            const idx = pos - 1;
+            const slot = c.posSlot[idx];
+            const isLib = c.liberoPos === pos;
+            const role = c.roles[slot];
+            const cat = catAt(role, idx);
+            const l: Line | undefined = shares.by[slot];
+            const share = shares.total ? (l?.n ?? 0) / shares.total : 0;
+            const sel = !isLib && selected === slot;
+            const showStats = !isLib && role !== 'S' && shares.total > 0;
+            return (
+              <OppTile key={pos} disabled={isLib}
+                onTap={() => !isLib && onSelect(slot)} onLong={() => !isLib && onLong(slot)}
+                className={`h-[68px] xl:h-[84px] rounded-lg flex flex-col items-center justify-center gap-0 px-1 select-none ${sel ? 'border-2 border-[#D9C2FF]' : 'border border-line'} ${isLib ? 'opacity-40' : ''}`}
+                style={{ background: showStats ? heat(share / 0.7) : undefined }}
+                data={{ 'data-opp-slot': String(slot), 'data-opp-num': isLib ? c.liberoNum : c.nums[slot], 'data-share': String(Math.round(share * 100)) }}>
+                <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
+                <span className="font-display text-[28px] xl:text-[34px] font-bold leading-none">{isLib ? c.liberoNum || 'L' : c.nums[slot]}</span>
+                <span className="font-display text-[11px] font-bold tracking-[0.1em] text-[#C9CBCF]">{isLib ? 'L' : t(cat === 'PIPE' ? 'PIPE' : role)}</span>
+                {showStats && (
+                  <span className="font-display text-[11px] font-bold tracking-[0.04em] flex gap-2">
+                    <span>{Math.round(share * 100)}%</span>
+                    {l && l.n > 0 && <span className={effTone(effOf(l))}>{t('EFF')} {pct(effOf(l))}</span>}
+                  </span>
+                )}
+              </OppTile>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function OppTile({ children, className, style, onTap, onLong, disabled, data }: {
+  children: React.ReactNode; className: string; style?: React.CSSProperties; onTap: () => void; onLong: () => void; disabled?: boolean; data: Record<string, string>;
+}) {
+  const timer = useRef<number | undefined>(undefined);
+  const fired = useRef(false);
+  const origin = useRef<{ x: number; y: number } | null>(null);
+  const fire = () => { if (fired.current) return; fired.current = true; window.clearTimeout(timer.current); onLong(); };
+  return (
+    <button {...data} disabled={disabled} className={className} style={{ ...style, WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
+      onPointerDown={e => { fired.current = false; origin.current = { x: e.clientX, y: e.clientY }; window.clearTimeout(timer.current); timer.current = window.setTimeout(fire, 450); }}
+      onPointerMove={e => { const o = origin.current; if (o && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 12) { window.clearTimeout(timer.current); origin.current = null; } }}
+      onPointerUp={() => { window.clearTimeout(timer.current); origin.current = null; }}
+      onContextMenu={e => { e.preventDefault(); fire(); }}
+      onClick={() => { if (!fired.current) onTap(); fired.current = false; }}>
+      {children}
+    </button>
+  );
+}
+
+// ---------- Their sub (or a number that was unknown) ----------
+export function OppSubSheet({ c, slot, onDone, onClose }: { c: OppCourt; slot: number; onDone: (num: string, role: OppRole, fix: boolean) => void; onClose: () => void }) {
+  const fix = c.nums[slot] === '?';
+  const [role, setRole] = useState<OppRole>(c.roles[slot]);
+  const [num, setNum] = useState('');
+  const pos = c.posSlot.indexOf(slot) + 1;
+  const openedAt = useRef(Date.now());
+  return (
+    <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/70" onClick={() => { if (Date.now() - openedAt.current > 500) onClose(); }}>
+      <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.15 }} onClick={e => e.stopPropagation()}
+        className="bg-surface border border-line border-b-0 rounded-t-2xl w-full max-w-4xl p-5 lg:p-6 grid lg:grid-cols-[minmax(0,1fr)_320px] gap-6" data-opp-sub>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="font-display text-2xl font-bold tracking-[0.04em] uppercase text-secondary">{fix ? t('Number') : t('Opponent sub')}</span>
+            <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
+          </div>
+          <div className="flex items-center gap-3 px-3.5 py-3 rounded-lg bg-card">
+            <span className="font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">{fix ? `P${pos}` : t('Out')}</span>
+            <span className="font-display text-3xl font-bold">#{c.nums[slot]}</span>
+            <span className="font-display text-sm font-bold tracking-[0.08em] text-mute">P{pos} · {t(c.roles[slot])}</span>
+          </div>
+          <span className="block font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t('Role')}</span>
+          <RoleChips value={role} onPick={setRole} />
+        </div>
+        <div className="space-y-2">
+          <span className="block font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t('Number')}</span>
+          <Keypad value={num} onChange={setNum} okLabel="OK" onOk={() => onDone(num, role, fix)} />
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+export function OppLiberoSheet({ c, onDone, onClose }: { c: OppCourt; onDone: (l: OppLibero) => void; onClose: () => void }) {
+  const [lib, setLib] = useState<OppLibero>(c.libero);
+  const slots = c.nums.map((n, i) => ({ slot: i, label: `#${n} ${t(c.roles[i])}` }));
+  return (
+    <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/70" onClick={onClose}>
+      <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.15 }} onClick={e => e.stopPropagation()}
+        className="bg-surface border border-line border-b-0 rounded-t-2xl w-full max-w-4xl p-5 lg:p-6 space-y-4 max-h-[92dvh] overflow-y-auto" data-opp-libero>
+        <div className="flex items-center justify-between">
+          <span className="font-display text-2xl font-bold tracking-[0.04em] uppercase">{t('Libero')}</span>
+          <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
+        </div>
+        <OppLiberoPanel libero={lib} onChange={setLib} slots={slots} />
+        <div className="flex gap-2">
+          <button onClick={onClose} className="w-36 h-14 rounded-lg border border-line font-display font-bold tracking-[0.12em] uppercase">{t('Cancel')}</button>
+          <button onClick={() => onDone(lib)} data-opp-libero-ok className="flex-1 h-14 rounded-lg bg-secondary text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase">{t('Apply')}</button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+// ---------- Left panel: their set distribution ----------
+export function OppPanel({ state, setNum, c }: { state: GameState; setNum: number; c: OppCourt }) {
+  const [ph, setPh] = useState<OppPhase>('all');
+  const [scope, setScope] = useState<'set' | 'match'>('set');
+  const dist = useMemo(() => oppDistribution(state, scope === 'set' ? setNum : null, ph), [state, setNum, scope, ph]);
+  const rot = c.rotation ?? 1;
+  const numFor = (cat: string, r: number) => {
+    const at = oppAtRotation(c, r);
+    const idx = at.findIndex((s, i) => catAt(c.roles[s], i) === cat);
+    return idx >= 0 ? c.nums[at[idx]] : '';
+  };
+  const seg = <T extends string,>(opts: [T, string][], v: T, set: (x: T) => void) => (
+    <div className="flex rounded-lg border border-line overflow-hidden shrink-0">
+      {opts.map(([k, label]) => (
+        <button key={k} onClick={() => set(k)} data-opp-filter={k}
+          className={`h-8 px-2.5 font-display font-bold text-[11px] tracking-[0.08em] uppercase whitespace-nowrap ${v === k ? 'bg-ink text-[#0D0F12]' : 'text-mute'}`}>{t(label)}</button>
+      ))}
+    </div>
+  );
+  const cur = dist[rot];
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto" data-opp-panel>
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        {seg<OppPhase>([['all', 'All'], ['good', 'Pass #/+'], ['bad', 'Pass −/!']], ph, setPh)}
+        {seg<'set' | 'match'>([['set', 'Set'], ['match', 'Match']], scope, setScope)}
+      </div>
+      <div className="font-display text-sm font-bold tracking-[0.12em] uppercase text-secondary mb-1">{t('Their sets')} · R{rot}</div>
+      {OPP_CATS.map(cat => {
+        const l = cur.cats[cat];
+        const share = cur.total ? l.n / cur.total : 0;
+        const e = effOf(l);
+        return (
+          <div key={cat} data-opp-bar={cat} className="grid grid-cols-[96px_minmax(0,1fr)_52px_64px] items-center gap-2.5 py-1.5 border-t border-line">
+            <span className="font-display text-base font-bold">{t(cat)} <span className="text-secondary">{numFor(cat, rot) ? `#${numFor(cat, rot)}` : ''}</span></span>
+            <div className="h-4 bg-card rounded-sm"><div className="h-full rounded-sm bg-secondary" style={{ width: `${share * 100}%`, opacity: 0.35 + share }} /></div>
+            <span className="font-display text-lg font-bold text-right tabular-nums">{cur.total ? `${Math.round(share * 100)}%` : '–'}</span>
+            <span className="font-display text-xs font-bold text-right text-mute tabular-nums">{l.n} · <span className={effTone(e)}>{pct(e)}</span></span>
+          </div>
+        );
+      })}
+      <div className="font-display text-xs font-bold tracking-[0.12em] uppercase text-mute mt-4 mb-1">{t('All rotations')}</div>
+      <div className="grid grid-cols-[30px_repeat(4,minmax(0,1fr))] gap-x-3 px-1 pb-1">
+        <span />{OPP_CATS.map(cat => <span key={cat} className="font-display text-[11px] font-bold tracking-[0.1em] text-mute">{t(cat)}</span>)}
+      </div>
+      {[1, 2, 3, 4, 5, 6].map(r => {
+        const b = dist[r];
+        const shares = OPP_CATS.map(cat => (b.total ? b.cats[cat].n / b.total : 0));
+        const mx = Math.max(...shares);
+        return (
+          <div key={r} data-opp-rot={r} className={`grid grid-cols-[30px_repeat(4,minmax(0,1fr))] gap-x-3 items-center px-1 py-1 border-t border-line ${r === rot ? 'outline outline-[1.5px] outline-secondary rounded' : ''}`}>
+            <span className={`font-display text-sm font-bold ${r === rot ? 'text-secondary' : ''}`}>R{r}</span>
+            {OPP_CATS.map((cat, i) => (
+              <div key={cat} className="flex flex-col gap-0.5">
+                <div className="flex justify-between font-display text-[11px] font-bold"><span className="text-mute">{numFor(cat, r) ? `#${numFor(cat, r)}` : ''}</span><span className={shares[i] === mx && b.total ? '' : 'text-mute'}>{b.total ? `${Math.round(shares[i] * 100)}%` : ''}</span></div>
+                <div className="h-1.5 bg-card rounded-sm"><div className="h-full rounded-sm bg-secondary" style={{ width: `${shares[i] * 100}%`, opacity: shares[i] === mx && b.total ? 1 : 0.45 }} /></div>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

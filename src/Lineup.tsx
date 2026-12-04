@@ -10,7 +10,7 @@ interface LineupSheetProps {
   players: Player[];
   setNum: number;
   initial: SetLineup;
-  onSave: (lineup: SetLineup) => void;
+  onSave: (lineup: SetLineup, scoutOpp: boolean) => void;
   onClose: (() => void) | null; // null = must set a lineup first
 }
 
@@ -273,8 +273,12 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose }: Lineu
                 {filled < 6 ? `${t('Next')} · ${filled}/6` : t('Next')}
               </button>
             ) : (
-              <button onClick={() => canNext[2] && filled === 6 && onSave(lineup)} disabled={!canNext[2] || filled < 6}
-                className="flex-1 h-14 rounded-lg bg-primary text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35">{t("Save")}</button>
+              <>
+                <button onClick={() => canNext[2] && filled === 6 && onSave(lineup, true)} disabled={!canNext[2] || filled < 6} data-scout-opp
+                  className="flex-1 h-14 rounded-lg border-[1.5px] border-secondary text-secondary font-display text-base font-bold tracking-[0.1em] uppercase disabled:opacity-35">{t('Scout opponent')}</button>
+                <button onClick={() => canNext[2] && filled === 6 && onSave(lineup, false)} disabled={!canNext[2] || filled < 6} data-lineup-go
+                  className="flex-1 h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35">{t('Go')}</button>
+              </>
             )}
           </div>
         </section>
