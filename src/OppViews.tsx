@@ -2,8 +2,8 @@ import { t } from './i18n';
 import { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Delete, X } from 'lucide-react';
-import { COURT_LAYOUT, GameState, OppLibero, OppLineup, OppRole } from './types';
-import { catAt, effOf, Line, OPP_CATS, oppAtRotation, OppCourt, oppDistribution, OppPhase, oppSlotShares } from './opp';
+import { COURT_LAYOUT, GameState, OppCat as OppCatT, OppLibero, OppLineup, OppRole } from './types';
+import { catAt, effOf, Line, numsOf, OPP_CATS, oppAtRotation, OppCourt, oppDistribution, OppPhase, oppSlotShares } from './opp';
 
 const ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP'];
 const pct = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`);
@@ -196,11 +196,11 @@ export function OppCourtTiles({ state, setNum, c, selected, onSelect, onLong }: 
             const sel = !isLib && selected === slot;
             const showStats = !isLib && role !== 'S' && shares.total > 0;
             return (
-              <OppTile key={pos} disabled={isLib}
-                onTap={() => !isLib && onSelect(slot)} onLong={() => !isLib && onLong(slot)}
+              <OppTile key={pos}
+                onTap={() => !isLib && onSelect(slot)} onLong={() => onLong(slot)}
                 className={`h-[68px] xl:h-[84px] rounded-lg flex flex-col items-center justify-center gap-0 px-1 select-none ${sel ? 'border-2 border-[#D9C2FF]' : 'border border-line'} ${isLib ? 'opacity-40' : ''}`}
                 style={{ background: showStats ? heat(share / 0.7) : undefined }}
-                data={{ 'data-opp-slot': String(slot), 'data-opp-num': isLib ? c.liberoNum : c.nums[slot], 'data-share': String(Math.round(share * 100)) }}>
+                data={{ 'data-opp-slot': String(slot), 'data-opp-lib': isLib ? '1' : '0', 'data-opp-num': isLib ? c.liberoNum : c.nums[slot], 'data-share': String(Math.round(share * 100)) }}>
                 <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
                 <span className="font-display text-[28px] xl:text-[34px] font-bold leading-none">{isLib ? c.liberoNum || 'L' : c.nums[slot]}</span>
                 <span className="font-display text-[11px] font-bold tracking-[0.1em] text-[#C9CBCF]">{isLib ? 'L' : t(cat === 'PIPE' ? 'PIPE' : role)}</span>
@@ -298,10 +298,17 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
   const [scope, setScope] = useState<'set' | 'match'>('set');
   const dist = useMemo(() => oppDistribution(state, scope === 'set' ? setNum : null, ph), [state, setNum, scope, ph]);
   const rot = c.rotation ?? 1;
-  const numFor = (cat: string, r: number) => {
+  // Numbers = who attacked in that cell (from the attacks). No attacks yet: who plays there now, greyed
+  const now = (cat: string, r: number) => {
     const at = oppAtRotation(c, r);
     const idx = at.findIndex((s, i) => catAt(c.roles[s], i) === cat);
     return idx >= 0 ? c.nums[at[idx]] : '';
+  };
+  const numLabel = (cat: OppCatT, r: number) => {
+    const hit = numsOf(dist[r].cats[cat]).filter(n => n !== '?');
+    if (hit.length) return <span className="text-secondary">{hit.map(n => `#${n}`).join(' · ')}</span>;
+    const n = now(cat, r);
+    return n ? <span className="text-mute">#{n}</span> : null;
   };
   const seg = <T extends string,>(opts: [T, string][], v: T, set: (x: T) => void) => (
     <div className="flex rounded-lg border border-line overflow-hidden shrink-0">
@@ -325,7 +332,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
         const e = effOf(l);
         return (
           <div key={cat} data-opp-bar={cat} className="grid grid-cols-[96px_minmax(0,1fr)_52px_64px] items-center gap-2.5 py-1.5 border-t border-line">
-            <span className="font-display text-base font-bold">{t(cat)} <span className="text-secondary">{numFor(cat, rot) ? `#${numFor(cat, rot)}` : ''}</span></span>
+            <span className="font-display text-base font-bold truncate">{t(cat)} {numLabel(cat, rot)}</span>
             <div className="h-4 bg-card rounded-sm"><div className="h-full rounded-sm bg-secondary" style={{ width: `${share * 100}%`, opacity: 0.35 + share }} /></div>
             <span className="font-display text-lg font-bold text-right tabular-nums">{cur.total ? `${Math.round(share * 100)}%` : '–'}</span>
             <span className="font-display text-xs font-bold text-right text-mute tabular-nums">{l.n} · <span className={effTone(e)}>{pct(e)}</span></span>
@@ -345,7 +352,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
             <span className={`font-display text-sm font-bold ${r === rot ? 'text-secondary' : ''}`}>R{r}</span>
             {OPP_CATS.map((cat, i) => (
               <div key={cat} className="flex flex-col gap-0.5">
-                <div className="flex justify-between font-display text-[11px] font-bold"><span className="text-mute">{numFor(cat, r) ? `#${numFor(cat, r)}` : ''}</span><span className={shares[i] === mx && b.total ? '' : 'text-mute'}>{b.total ? `${Math.round(shares[i] * 100)}%` : ''}</span></div>
+                <div className="flex justify-between gap-1 font-display text-[11px] font-bold"><span className="truncate">{numLabel(cat, r)}</span><span className={shares[i] === mx && b.total ? '' : 'text-mute'}>{b.total ? `${Math.round(shares[i] * 100)}%` : ''}</span></div>
                 <div className="h-1.5 bg-card rounded-sm"><div className="h-full rounded-sm bg-secondary" style={{ width: `${shares[i] * 100}%`, opacity: shares[i] === mx && b.total ? 1 : 0.45 }} /></div>
               </div>
             ))}

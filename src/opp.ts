@@ -89,7 +89,7 @@ export type OppPhase = 'all' | 'good' | 'bad';
 const inPhase = (e: OppAttackEvent, ph: OppPhase) =>
   ph === 'all' ? true : ph === 'good' ? e.pass === '#' || e.pass === '+' : e.pass === '-' || e.pass === '!';
 
-export interface Line { n: number; kill: number; err: number }
+export interface Line { n: number; kill: number; err: number; nums: Record<string, number> } // nums = attacks per jersey number
 const eff = (l: Line) => (l.n ? (l.kill - l.err) / l.n : null);
 export const effOf = eff;
 
@@ -120,5 +120,8 @@ export function oppSlotShares(state: GameState, set: number, rot: number | null)
   return { total, by };
 }
 
-function z(): Line { return { n: 0, kill: 0, err: 0 }; }
-function add(l: Line, e: OppAttackEvent) { l.n++; if (e.code === 'kill') l.kill++; if (e.code === 'err' || e.code === 'blk') l.err++; }
+function z(): Line { return { n: 0, kill: 0, err: 0, nums: {} }; }
+function add(l: Line, e: OppAttackEvent) { l.n++; if (e.num) l.nums[e.num] = (l.nums[e.num] ?? 0) + 1; if (e.code === 'kill') l.kill++; if (e.code === 'err' || e.code === 'blk') l.err++; }
+
+// Who actually attacked in a cell, most attacks first ('#11 · #17' after a sub)
+export const numsOf = (l: Line) => Object.entries(l.nums).sort((a, b) => b[1] - a[1]).map(([n]) => n);
