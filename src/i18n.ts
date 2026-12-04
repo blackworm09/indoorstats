@@ -366,4 +366,5 @@ export const DE: Record<string, string> = {
   "Recent matches": "Letzte Spiele",
   "Optional": "Optional",
   "PIPE": "PIPE",
+  "Hold a player for a sub": "Spielerin halten für Wechsel",
 };

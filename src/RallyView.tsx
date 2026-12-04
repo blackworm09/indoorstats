@@ -247,11 +247,15 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   // Subs only between rallies
   const rallyRunning = !!(stored && (stored.history.length > 0 || stored.actions.length > 0));
   const legalFor = (outId: string) => legalSubsIn(gameState, setNum, outId, court.positions);
-  const own = rally ? rally.step !== 'opp_attack' : true;
+
 
   const crumbs = rally ? [rally.servingTeam === 'own' ? t('We serve') : t('They serve'), ...trailOf(rally)] : [];
 
-  const showOpp = oppOn && rally?.step === 'opp_attack';
+  // Their pass (we serve) and their attack: their court. Our server is the player in P1 (preselected)
+  const showOpp = oppOn && (rally?.step === 'opp_attack' || rally?.step === 'our_serve');
+  const pickAttacker = rally?.step === 'opp_attack';
+  // Accent follows the court on screen: orange = ours, purple = theirs
+  const own = rally ? rally.step !== 'opp_attack' && !showOpp : true;
   const needsPick = !!rally && (rally.step === 'our_serve' || rally.step === 'opp_serve' || rally.step === 'our_attack');
 
   return (
@@ -263,7 +267,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
       </aside>
 
       {/* RIGHT: court, step, rating buttons */}
-      <section className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 gap-3 p-4 lg:px-5 lg:py-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary bg-[#1C1A24]'}`}>
+      <section className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 gap-3 p-4 lg:px-5 lg:py-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary'}`}>
         {showOpp ? (
           <>
             <div className="flex items-center gap-1.5">
@@ -276,8 +280,8 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
                 {oc.libero.mode === 'none' ? `L –` : oc.libero.mode === 'two' ? `L #${oc.libero.rec || '?'} · #${oc.libero.def || '?'}` : `L #${oc.libero.rec || '?'}`}
               </button>
             </div>
-            <OppCourtTiles state={gameState} setNum={setNum} c={oc} selected={oppSel} onSelect={slot => setOppPick({ key: stepKey, slot: oppSel === slot ? null : slot })} onLong={setOppSubFor} />
-            <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{t('Tap the attacker · hold for a sub')}</p>
+            <OppCourtTiles state={gameState} setNum={setNum} c={oc} selected={pickAttacker ? oppSel : null} onSelect={slot => pickAttacker && setOppPick({ key: stepKey, slot: oppSel === slot ? null : slot })} onLong={setOppSubFor} />
+            <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{pickAttacker ? t('Tap the attacker · hold for a sub') : t('Hold a player for a sub')}</p>
           </>
         ) : (<>
         <div className="flex items-center gap-1.5">
