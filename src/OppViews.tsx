@@ -180,7 +180,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose }: { setNum: n
 export function OppCourtTiles({ state, setNum, c, selected, onSelect, onLong }: {
   state: GameState; setNum: number; c: OppCourt; selected: number | null; onSelect: (slot: number) => void; onLong: (slot: number) => void;
 }) {
-  const shares = useMemo(() => oppSlotShares(state, setNum, c.rotation), [state, setNum, c.rotation]);
+  const shares = useMemo(() => oppSlotShares(state, setNum, c.rotation, c), [state, setNum, c]);
   return (
     <div className="space-y-2.5" data-opp-court>
       {COURT_LAYOUT.map((row, r) => (
@@ -296,7 +296,7 @@ export function OppLiberoSheet({ c, onDone, onClose }: { c: OppCourt; onDone: (l
 export function OppPanel({ state, setNum, c }: { state: GameState; setNum: number; c: OppCourt }) {
   const [ph, setPh] = useState<OppPhase>('all');
   const [scope, setScope] = useState<'set' | 'match'>('set');
-  const dist = useMemo(() => oppDistribution(state, scope === 'set' ? setNum : null, ph), [state, setNum, scope, ph]);
+  const dist = useMemo(() => oppDistribution(state, scope === 'set' ? setNum : null, ph, c), [state, setNum, scope, ph, c]);
   const rot = c.rotation ?? 1;
   // Numbers = who attacked in that cell (from the attacks). No attacks yet: who plays there now, greyed
   const now = (cat: string, r: number) => {

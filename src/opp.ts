@@ -93,14 +93,21 @@ export interface Line { n: number; kill: number; err: number; nums: Record<strin
 const eff = (l: Line) => (l.n ? (l.kill - l.err) / l.n : null);
 export const effOf = eff;
 
-const attacks = (state: GameState, set: number | null, ph: OppPhase) =>
-  state.events.filter((e): e is OppAttackEvent => e.kind === 'oppAttack' && (set === null || e.set === set) && inPhase(e, ph));
+// Only players on court now count: after a sub, the player who left drops out (as-is view)
+const onCourtNow = (c: OppCourt | null, set: number | null) => (e: OppAttackEvent) => {
+  if (!c) return true;
+  if (!e.num) return false;
+  if (set !== null && e.set === set && e.slot !== null) return c.nums[e.slot] === e.num;
+  return c.nums.includes(e.num); // other sets: same number still on court
+};
+const attacks = (state: GameState, set: number | null, ph: OppPhase, c: OppCourt | null = null) =>
+  state.events.filter((e): e is OppAttackEvent => e.kind === 'oppAttack' && (set === null || e.set === set) && inPhase(e, ph) && onCourtNow(c, set)(e));
 
 // Per rotation: share by attacker type (only tapped attackers count)
-export function oppDistribution(state: GameState, set: number | null, ph: OppPhase) {
+export function oppDistribution(state: GameState, set: number | null, ph: OppPhase, c: OppCourt | null = null) {
   const out: Record<number, { total: number; cats: Record<OppCat, Line> }> = {};
   for (let r = 1; r <= 6; r++) out[r] = { total: 0, cats: { OH: z(), OPP: z(), MB: z(), PIPE: z(), S: z() } };
-  for (const e of attacks(state, set, ph)) {
+  for (const e of attacks(state, set, ph, c)) {
     if (!e.rot || !e.cat) continue;
     const b = out[e.rot]; b.total++;
     add(b.cats[e.cat], e);
@@ -109,10 +116,10 @@ export function oppDistribution(state: GameState, set: number | null, ph: OppPha
 }
 
 // Live tiles: per slot in this rotation, this set, after their # / + pass only
-export function oppSlotShares(state: GameState, set: number, rot: number | null) {
+export function oppSlotShares(state: GameState, set: number, rot: number | null, c: OppCourt | null = null) {
   const by: Record<number, Line> = {};
   let total = 0;
-  for (const e of attacks(state, set, 'good')) {
+  for (const e of attacks(state, set, 'good', c)) {
     if (e.rot !== rot || e.slot === null) continue;
     total++;
     add(by[e.slot] ??= z(), e);
