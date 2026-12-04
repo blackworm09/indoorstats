@@ -287,7 +287,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 -mt-1 font-display text-[13px] font-semibold tracking-[0.1em] uppercase text-mute">
               {/* Back = last action. Right after a point it reopens that rally at its final rating */}
               <button onClick={onBack} disabled={!canBack} data-back
-                className="h-8 px-3 mr-1 rounded-md border-[1.5px] border-primary text-primary font-display font-bold text-xs tracking-[0.1em] uppercase disabled:opacity-25 disabled:border-line disabled:text-mute">← {t('Back')}</button>
+                className="h-8 px-3 mr-1 rounded-md border-[1.5px] border-ink text-ink font-display font-bold text-xs tracking-[0.1em] uppercase disabled:opacity-25 disabled:border-line disabled:text-mute">← {t('Back')}</button>
               {crumbs.map((c, i) => <span key={i}>{i > 0 && <span className="mr-2 opacity-50">/</span>}{c}</span>)}
             </div>
             <div className="lg:flex-1 flex flex-col justify-center py-2 lg:py-0">
@@ -352,7 +352,7 @@ function AlertsPanel({ gameState, rotation, display }: { gameState: GameState; r
   const now = all.filter(a => keep(a.id));
   const shown = showAll ? now : now.slice(0, 3);
   const log = showAll ? [...(gameState.alertLog ?? [])].filter(a => keep(a.id)).reverse() : [];
-  const tagTone = (id: string) => alertCat(id) === 'rotation' ? 'text-[#FDA4AF]' : alertCat(id) === 'team' ? 'text-secondary' : 'text-primary';
+  const tagTone = (_id: string) => 'text-mute';
   return (
     <div className={`flex flex-col p-4 lg:px-5 lg:py-4 min-h-0 ${showAll ? 'flex-1' : ''}`}>
       <div className="flex items-center gap-2 mb-2">
@@ -367,13 +367,13 @@ function AlertsPanel({ gameState, rotation, display }: { gameState: GameState; r
             <div className="absolute right-0 top-[calc(100%+6px)] z-30 w-44 rounded-lg bg-surface border border-line shadow-2xl p-1">
               {(Object.keys(FILTER_LABEL) as AlertFilter[]).map(f => (
                 <button key={f} onClick={() => { setFilter(f); setMenu(false); }}
-                  className={`w-full text-left px-3 py-2 rounded-md font-display font-bold tracking-[0.06em] uppercase text-sm ${filter === f ? 'text-primary bg-background' : ''}`}>{t(FILTER_LABEL[f])}</button>
+                  className={`w-full text-left px-3 py-2 rounded-md font-display font-bold tracking-[0.06em] uppercase text-sm ${filter === f ? 'text-ink bg-background' : ''}`}>{t(FILTER_LABEL[f])}</button>
               ))}
             </div>
           )}
         </div>
         <button onClick={() => setShowAll(v => !v)} data-alert-all
-          className={`h-8 px-2.5 rounded-md border font-display font-bold tracking-[0.08em] uppercase text-xs whitespace-nowrap ${showAll ? 'border-primary text-primary' : 'border-line'}`}>{showAll ? t('Top 3') : t('Show all')}</button>
+          className={`h-8 px-2.5 rounded-md border font-display font-bold tracking-[0.08em] uppercase text-xs whitespace-nowrap ${showAll ? 'border-ink text-ink' : 'border-line'}`}>{showAll ? t('Top 3') : t('Show all')}</button>
       </div>
       <div className={showAll ? 'flex-1 min-h-0 overflow-y-auto' : ''}>
         {shown.length === 0 && <p className="text-sm text-mute py-2">{t("Nothing right now.")}</p>}
@@ -479,7 +479,7 @@ function StatsTable({ gameState, display, setNum }: { gameState: GameState; disp
     <div className="flex rounded-lg border border-line overflow-hidden" role="group" aria-label="Stats view">
       {(['set', 'form'] as const).map(m => (
         <button key={m} onClick={() => pickMode(m)} data-statsmode={m}
-          className={`h-8 px-3 font-display font-bold text-xs tracking-[0.1em] uppercase ${mode === m ? 'bg-primary text-[#0D0F12]' : 'text-mute'}`}>{m === 'set' ? t('Set') : t('Form')}</button>
+          className={`h-8 px-3 font-display font-bold text-xs tracking-[0.1em] uppercase ${mode === m ? 'bg-ink text-[#0D0F12]' : 'text-mute'}`}>{m === 'set' ? t('Set') : t('Form')}</button>
       ))}
     </div>
   );

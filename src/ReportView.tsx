@@ -66,7 +66,7 @@ function LayoutSlot({ id, index, layout, children }: { id: string; index: number
       onDragOver={e => { if (!layout.dragId) return; e.preventDefault(); if (layout.overId !== id) layout.setOverId(id); }}
       onDrop={e => { e.preventDefault(); const d = layout.dragId; if (d && d !== id) layout.move(d, layout.order.indexOf(id)); layout.setDragId(null); layout.setOverId(null); }}
       onDragEnd={() => { layout.setDragId(null); layout.setOverId(null); }}
-      className={`relative min-w-0 self-start ${wide ? 'xl:col-span-2' : ''} ${layout.editing ? `rounded-xl p-3 cursor-grab outline-offset-0 ${over ? 'outline outline-2 outline-primary' : 'outline-dashed outline-1 outline-[#4A515C]'}` : ''} ${layout.dragId === id ? 'opacity-35' : ''}`}>
+      className={`relative min-w-0 self-start ${wide ? 'xl:col-span-2' : ''} ${layout.editing ? `rounded-xl p-3 cursor-grab outline-offset-0 ${over ? 'outline outline-2 outline-ink' : 'outline-dashed outline-1 outline-[#4A515C]'}` : ''} ${layout.dragId === id ? 'opacity-35' : ''}`}>
       {children}
       {layout.editing && (
         <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5 p-1.5 rounded-xl bg-background/95 border border-[#3A404A]">
@@ -161,7 +161,7 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
 
   const filterBtn = (label: string, value: number | null) => (
     <button key={label} onClick={() => setSetFilter(value)}
-      className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-[0.1em] uppercase ${setFilter === value ? 'border border-primary text-ink' : 'border border-line text-mute'}`}>{t(label)}</button>
+      className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-[0.1em] uppercase ${setFilter === value ? 'border border-ink text-ink' : 'border border-line text-mute'}`}>{t(label)}</button>
   );
   const th = 'font-display text-[13px] font-bold tracking-[0.12em] uppercase text-mute';
   const name = 'font-display text-lg font-bold uppercase truncate';
@@ -427,7 +427,7 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
             <button onClick={layout.reset} className="h-9 px-3.5 rounded-md border border-line font-display text-sm font-bold tracking-[0.1em] uppercase text-mute">{t('Reset')}</button>
           )}
           <button onClick={layout.toggle} data-layout-edit
-            className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-[0.1em] uppercase mr-2 ${layout.editing ? 'bg-primary text-[#0D0F12] border border-primary' : 'border border-line text-ink'}`}>{layout.editing ? t('Done') : t('Edit layout')}</button>
+            className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-[0.1em] uppercase mr-2 ${layout.editing ? 'bg-ink text-[#0D0F12] border border-ink' : 'border border-line text-ink'}`}>{layout.editing ? t('Done') : t('Edit layout')}</button>
           {selector}
           {filterBtn('Match', null)}
           {setsWithData.map(s => filterBtn(t('Set {n}', { n: s }), s))}

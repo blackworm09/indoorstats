@@ -446,7 +446,7 @@ export default function App() {
         <nav className="flex items-center gap-2">
           {([['track', 'Live'], ['report', 'Analysis']] as const).map(([v, label]) => (
             <button key={v} onClick={() => setView(v)} data-nav={v}
-              className={`h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] ${view === v ? 'border-primary text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
+              className={`h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] ${view === v ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
           ))}
           <button onClick={() => setShowConfig(true)} data-nav="team" className="h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border border-line font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] text-mute">{t("Team")}</button>
         </nav>
@@ -492,7 +492,7 @@ export default function App() {
                 <span className={`font-display text-7xl font-bold tabular-nums ${gameState.sets.own > gameState.sets.opponent ? 'text-primary' : 'text-secondary'}`}>{gameState.sets.own}–{gameState.sets.opponent}</span>
                 <span className="font-display text-lg font-semibold tracking-[0.08em] text-mute">{gameState.setHistory.map(x => `${x.own}:${x.opponent}`).join('  ·  ')}</span>
                 <div className="flex flex-wrap justify-center gap-2 mt-2">
-                  <button onClick={() => setView('report')} className="h-14 px-6 rounded-lg bg-primary text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg">{t('Analysis')}</button>
+                  <button onClick={() => setView('report')} className="h-14 px-6 rounded-lg bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg">{t('Analysis')}</button>
                   <button onClick={newMatch} className="h-14 px-6 rounded-lg border border-line font-display font-bold uppercase tracking-[0.12em]">{t('New match')}</button>
                   <button onClick={reopenLastSet} className="h-14 px-6 rounded-lg border border-line text-mute font-display font-bold uppercase tracking-[0.12em]">{t('Reopen set {n}', { n: gameState.setHistory.length })}</button>
                 </div>
@@ -521,7 +521,7 @@ export default function App() {
               past={!!reportMatchId}
               selector={matches.length > 0 ? (
                 <select value={reportMatchId ?? ''} onChange={e => setReportMatchId(e.target.value || null)} aria-label={t('Match')}
-                  className="h-10 max-w-full bg-card border border-line rounded-lg px-3 font-display font-bold uppercase tracking-[0.06em] text-sm outline-none focus:border-primary">
+                  className="h-10 max-w-full bg-card border border-line rounded-lg px-3 font-display font-bold uppercase tracking-[0.06em] text-sm outline-none focus:border-ink">
                   <option value="">{t('This match')} · {gameState.sets.own}–{gameState.sets.opponent}</option>
                   {matches.map(m => (
                     <option key={m.id} value={m.id}>
@@ -550,7 +550,7 @@ export default function App() {
               </div>
               <div className="space-y-2">
                 <button onClick={() => closeSet(setEndWinner)}
-                  className="w-full h-14 bg-primary text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg rounded-lg">
+                  className="w-full h-14 bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg rounded-lg">
                   {gameState.sets[setEndWinner] + 1 >= SETS_TO_WIN ? t('Finish match') : t('Next set')}
                 </button>
                 <button onClick={handleUndo}
@@ -589,7 +589,7 @@ export default function App() {
                 )}
                 {/* Close first, so onConfirm can open a follow-up message */}
                 <button onClick={() => { const c = confirmState; setConfirmState(null); c.onConfirm(); }}
-                  className="flex-1 h-12 bg-primary text-[#0D0F12] font-display font-bold uppercase text-sm tracking-[0.1em] rounded-lg">{confirmState.confirmLabel}</button>
+                  className="flex-1 h-12 bg-ink text-[#0D0F12] font-display font-bold uppercase text-sm tracking-[0.1em] rounded-lg">{confirmState.confirmLabel}</button>
               </div>
             </motion.div>
           </div>
@@ -607,9 +607,9 @@ export default function App() {
                 {/* Team switcher */}
                 <div className="flex flex-wrap gap-2 items-center flex-1 min-w-0">
                 {teams.map(x => (
-                  <div key={x.id} className={`h-10 flex items-center rounded-lg ${x.id === teamId ? 'border-[1.5px] border-primary' : 'border border-line'} ${x.id !== teamId && matchStarted ? 'opacity-35' : ''}`}>
+                  <div key={x.id} className={`h-10 flex items-center rounded-lg ${x.id === teamId ? 'border-[1.5px] border-ink' : 'border border-line'} ${x.id !== teamId && matchStarted ? 'opacity-35' : ''}`}>
                     <button onClick={() => switchTeam(x.id)} disabled={x.id !== teamId && matchStarted}
-                      className={`h-full px-3.5 font-display font-bold uppercase tracking-[0.06em] ${x.id === teamId ? 'text-primary' : ''}`}>{x.name || t('Team')}</button>
+                      className={`h-full px-3.5 font-display font-bold uppercase tracking-[0.06em] ${x.id === teamId ? 'text-ink' : ''}`}>{x.name || t('Team')}</button>
                     {x.id !== teamId && !matchStarted && (
                       <button onClick={() => deleteTeam(x.id)} aria-label={t('Delete')} className="mr-1.5 w-7 h-7 shrink-0 rounded-md border border-line flex items-center justify-center text-mute hover:text-bad"><Trash2 className="w-3.5 h-3.5" /></button>
                     )}
@@ -623,7 +623,7 @@ export default function App() {
                   <div className="flex rounded-lg border border-line overflow-hidden" role="group" aria-label="Language">
                     {(['de', 'en'] as Lang[]).map(l => (
                       <button key={l} onClick={() => changeLang(l)}
-                        className={`h-9 px-3 font-display font-bold text-sm tracking-[0.1em] uppercase ${lang === l ? 'bg-primary text-[#0D0F12]' : 'text-mute'}`}>{l}</button>
+                        className={`h-9 px-3 font-display font-bold text-sm tracking-[0.1em] uppercase ${lang === l ? 'bg-ink text-[#0D0F12]' : 'text-mute'}`}>{l}</button>
                     ))}
                   </div>
                   <button onClick={() => setShowConfig(false)} aria-label="Close" className="w-9 h-9 rounded-lg border border-line flex items-center justify-center"><XCircle className="w-5 h-5" /></button>
@@ -675,7 +675,7 @@ export default function App() {
                   <button onClick={newMatch}
                     className="h-14 lg:h-12 px-4 rounded-lg border border-line font-display font-bold uppercase text-sm tracking-[0.1em]">{t('New match')}</button>
                   <button onClick={() => setShowConfig(false)}
-                    className="flex-1 lg:flex-none lg:w-56 h-14 lg:h-12 bg-primary text-[#0D0F12] rounded-lg font-display font-bold uppercase text-lg tracking-[0.12em]">{t('Done')}</button>
+                    className="flex-1 lg:flex-none lg:w-56 h-14 lg:h-12 bg-ink text-[#0D0F12] rounded-lg font-display font-bold uppercase text-lg tracking-[0.12em]">{t('Done')}</button>
                 </div>
               </div>
             </motion.div>
