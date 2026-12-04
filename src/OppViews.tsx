@@ -3,7 +3,8 @@ import { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Delete, X } from 'lucide-react';
 import { COURT_LAYOUT, GameState, OppCat as OppCatT, OppLibero, OppLineup, OppRole } from './types';
-import { catAt, effOf, Line, numsOf, OPP_CATS, oppAtRotation, OppCourt, oppDistribution, OppPhase, oppSlotShares } from './opp';
+import { catAt, effOf, Line, numsOf, OPP_CATS, oppAtRotation, OppCourt, oppDistribution, oppPassRows, OppPhase, oppSlotShares } from './opp';
+import { PASS_SCALE, TONE_CLASS } from './RallyView';
 
 const ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP'];
 const pct = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`);
@@ -319,6 +320,8 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
     </div>
   );
   const cur = dist[rot];
+  const passes = useMemo(() => oppPassRows(state, scope === 'set' ? setNum : null, c), [state, setNum, scope, c]);
+  const share = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '–');
   return (
     <div className="flex-1 min-h-0 overflow-y-auto" data-opp-panel>
       <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -359,6 +362,25 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
           </div>
         );
       })}
+      {/* Their passing: same table as Passing in Analysis, team in purple */}
+      <div className="font-display text-xs font-bold tracking-[0.12em] uppercase text-mute mt-5 mb-1.5">{t('Their passing')}</div>
+      {passes.length === 0 ? <div className="text-sm text-mute">–</div> : (
+        <div className="grid grid-cols-[52px_30px_repeat(3,44px)_repeat(6,minmax(22px,1fr))] gap-x-1.5 gap-y-2 items-center" data-opp-pass>
+          <span /><span className="font-display text-[11px] font-bold tracking-[0.08em] text-mute text-right">N</span>
+          {['Pos', 'Perf', 'Err'].map(h => <span key={h} className="font-display text-[11px] font-bold tracking-[0.08em] text-mute text-right">{t(h)}</span>)}
+          {PASS_SCALE.map(sc => <span key={sc.code} className={`h-5 rounded-sm flex items-center justify-center font-display text-xs font-bold ${TONE_CLASS[sc.tone]}`} title={t(sc.label)}>{sc.sym}</span>)}
+          {passes.map(r => (
+            <div key={r.id} className="contents" data-opp-pass-row={r.name}>
+              <span className={`font-display text-base font-bold truncate ${r.id === 'team' ? 'text-secondary' : ''}`}>{r.id === 'team' ? t('Team') : r.name}</span>
+              <span className="text-right font-display text-sm text-mute tabular-nums">{r.n}</span>
+              <span className="text-right font-display text-base font-bold tabular-nums">{share(r.counts['#'] + r.counts['+'], r.n)}</span>
+              <span className="text-right font-display text-base tabular-nums">{share(r.counts['#'], r.n)}</span>
+              <span className={`text-right font-display text-base tabular-nums ${r.counts['='] ? 'text-bad' : ''}`}>{share(r.counts['='], r.n)}</span>
+              {PASS_SCALE.map(sc => <span key={sc.code} className={`text-center font-display text-sm tabular-nums ${r.counts[sc.code] ? '' : 'text-mute/40'}`}>{r.counts[sc.code]}</span>)}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

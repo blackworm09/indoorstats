@@ -170,7 +170,8 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     if (!rally || !selected) return;
     const who = nameOf(selected);
     const code = THEIR_PASS_TO_SERVE[pass];
-    const ev: StatEvent = { ...stat(rally, selected, 'serve', code, code === '#' ? 'own' : null), oppPass: pass };
+    const passer = oppOn && oppSel !== null ? { oppPassSlot: oppSel, oppPassNum: oc.nums[oppSel] } : {};
+    const ev: StatEvent = { ...stat(rally, selected, 'serve', code, code === '#' ? 'own' : null), oppPass: pass, ...passer };
     if (code === '#') return commitFrom([...rally.actions, ev], `${who} ace · +1 us`);
     advance(rally, code === '/' ? 'our_attack' : 'opp_attack', [...rally.actions, ev], t('Their pass {c}', { c: codeText(pass) }));
   };
@@ -253,7 +254,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
 
   // Their pass (we serve) and their attack: their court. Our server is the player in P1 (preselected)
   const showOpp = oppOn && (rally?.step === 'opp_attack' || rally?.step === 'our_serve');
-  const pickAttacker = rally?.step === 'opp_attack';
+  const pickAttacker = rally?.step === 'opp_attack' || rally?.step === 'our_serve'; // attacker, or their passer (optional)
   // Accent follows the court on screen: orange = ours, purple = theirs
   const own = rally ? rally.step !== 'opp_attack' && !showOpp : true;
   const needsPick = !!rally && (rally.step === 'our_serve' || rally.step === 'opp_serve' || rally.step === 'our_attack');
@@ -281,7 +282,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
               </button>
             </div>
             <OppCourtTiles state={gameState} setNum={setNum} c={oc} selected={pickAttacker ? oppSel : null} onSelect={slot => pickAttacker && setOppPick({ key: stepKey, slot: oppSel === slot ? null : slot })} onLong={setOppSubFor} />
-            <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{pickAttacker ? t('Tap the attacker · hold for a sub') : t('Hold a player for a sub')}</p>
+            <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{rally?.step === 'our_serve' ? t('Tap the passer · hold for a sub') : t('Tap the attacker · hold for a sub')}</p>
           </>
         ) : (<>
         <div className="flex items-center gap-1.5">

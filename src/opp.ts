@@ -1,5 +1,5 @@
 // Opponent scouting: their lineup, rotation replay and set distribution
-import { GameState, MatchEvent, OppAttackEvent, OppCat, OppLibero, OppLineup, OppRole, OPP_DEFAULT_ROLES, TeamSide } from './types';
+import { GameState, MatchEvent, OppAttackEvent, ScaleCode, StatEvent, OppCat, OppLibero, OppLineup, OppRole, OPP_DEFAULT_ROLES, TeamSide } from './types';
 
 export const emptyOppLibero = (): OppLibero => ({ mode: 'none', rec: '', def: '', replaces: [] });
 export const emptyOppLineup = (): OppLineup => ({ nums: ['', '', '', '', '', ''], roles: [...OPP_DEFAULT_ROLES], libero: { ...emptyOppLibero(), replaces: [2, 5] } });
@@ -132,3 +132,23 @@ function add(l: Line, e: OppAttackEvent) { l.n++; if (e.num) l.nums[e.num] = (l.
 
 // Who actually attacked in a cell, most attacks first ('#11 · #17' after a sub)
 export const numsOf = (l: Line) => Object.entries(l.nums).sort((a, b) => b[1] - a[1]).map(([n]) => n);
+
+// Their passing (our serves rated by their pass). Team = all passes; players = tapped passers on court now
+export interface OppPassRow { id: string; name: string; n: number; counts: Record<ScaleCode, number> }
+export function oppPassRows(state: GameState, set: number | null, c: OppCourt | null): OppPassRow[] {
+  const evs = state.events.filter((e): e is StatEvent => e.kind === 'stat' && e.skill === 'serve' && !!e.oppPass && (set === null || e.set === set));
+  const empty = (): Record<ScaleCode, number> => ({ '=': 0, '/': 0, '-': 0, '!': 0, '+': 0, '#': 0 });
+  const team: OppPassRow = { id: 'team', name: 'Team', n: 0, counts: empty() };
+  const by: Record<string, OppPassRow> = {};
+  for (const e of evs) {
+    team.n++; team.counts[e.oppPass!]++;
+    const num = e.oppPassNum;
+    if (!num || num === '?') continue;
+    const now = !c ? true : set !== null && e.set === set && e.oppPassSlot !== undefined ? c.nums[e.oppPassSlot] === num : c.nums.includes(num);
+    if (!now) continue;
+    const r = (by[num] ??= { id: num, name: `#${num}`, n: 0, counts: empty() });
+    r.n++; r.counts[e.oppPass!]++;
+  }
+  const pos = (r: OppPassRow) => (r.n ? (r.counts['#'] + r.counts['+']) / r.n : 0);
+  return team.n ? [team, ...Object.values(by).sort((a, b) => pos(b) - pos(a) || b.n - a.n)] : [];
+}

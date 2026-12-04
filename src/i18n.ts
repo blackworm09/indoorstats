@@ -367,4 +367,6 @@ export const DE: Record<string, string> = {
   "Optional": "Optional",
   "PIPE": "PIPE",
   "Hold a player for a sub": "Spielerin halten für Wechsel",
+  "Tap the passer · hold for a sub": "Annahmespielerin antippen · halten für Wechsel",
+  "Their passing": "Annahme Gegner",
 };

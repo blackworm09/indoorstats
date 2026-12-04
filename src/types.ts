@@ -25,6 +25,8 @@ export interface StatEvent {
   pos?: number; // player's court position (1-6) when the stat happened
   rot?: number; // team rotation (setter's position) when the stat happened
   oppPass?: ScaleCode; // our serve: how the opponent passed it (#, +, !, −, /, = from their side)
+  oppPassSlot?: number; // opponent scouting: who passed it (their lineup slot + number), if tapped
+  oppPassNum?: string;
   point: TeamSide | null; // auto-awarded point, if any
   timestamp: number;
 }
