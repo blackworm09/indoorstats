@@ -15,6 +15,38 @@ export function isSetWon(score: { own: number; opponent: number }, setNumber: nu
 
 export const SETS_TO_WIN = 3;
 
+// IDS-41 T01/RF02: match completion and set confirmation.
+export function isMatchOver(sets: GameState['sets']): boolean {
+  return sets.own >= SETS_TO_WIN || sets.opponent >= SETS_TO_WIN;
+}
+
+export function willFinishMatch(sets: GameState['sets'], winner: TeamSide): boolean {
+  return sets[winner] + 1 >= SETS_TO_WIN;
+}
+
+export function getSetEndWinner(
+  score: GameState['sets'],
+  setNumber: number,
+  matchOver: boolean,
+): TeamSide | null {
+  if (matchOver || !isSetWon(score, setNumber)) return null;
+  return score.own > score.opponent ? 'own' : 'opponent';
+}
+
+// Preserve the confirmed set transition, including manual completion.
+export function completeSet(state: GameState, winner: TeamSide): GameState {
+  const s = currentSetNumber(state);
+  const sc = scoreForSet(state.events, s);
+  const sets = { ...state.sets, [winner]: state.sets[winner] + 1 };
+  return {
+    ...state,
+    sets,
+    setHistory: [...state.setHistory, sc],
+    pending: null,
+    templateLineup: state.lineups[s] ?? state.templateLineup,
+  };
+}
+
 export function currentSetNumber(state: GameState): number {
   return state.setHistory.length + 1;
 }

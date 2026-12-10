@@ -1,0 +1,87 @@
+import type {
+  GameState,
+  MatchEvent,
+  PointEvent,
+  StatEvent,
+  TeamSide,
+  AttackCode,
+} from '../../src/types';
+
+export function makeGame(events: MatchEvent[] = []): GameState {
+  return {
+    players: ['A', 'B', 'C', 'D', 'E', 'F'].map((id, i) => ({
+      id,
+      name: id,
+      number: String(i + 1),
+      role: i === 0 ? 'setter' : 'outside',
+    })),
+    events,
+    setHistory: [],
+    sets: { own: 0, opponent: 0 },
+    matchDate: '2026-01-01',
+    opponentName: 'Synthetic opponent',
+    autoScore: true,
+    subLimit: 6,
+    pending: null,
+    lineups: {
+      1: {
+        positions: ['A', 'B', 'C', 'D', 'E', 'F'],
+        liberoId: null,
+        liberoReplaces: [],
+        firstServe: 'opponent',
+      },
+    },
+  };
+}
+
+export function point(
+  id: string,
+  team: TeamSide,
+  set = 1,
+): PointEvent {
+  return {
+    kind: 'point',
+    id,
+    team,
+    set,
+    timestamp: 1000,
+  };
+}
+
+export function attack(
+  id: string,
+  code: AttackCode,
+  awardedPoint: TeamSide | null = null,
+  set = 1,
+): StatEvent {
+  return {
+    kind: 'stat',
+    id,
+    set,
+    playerId: 'A',
+    skill: 'attack',
+    code,
+    grade: code === 'kill'
+      ? 'plus'
+      : code === 'err' || code === 'blk'
+        ? 'minus'
+        : 'zero',
+    point: awardedPoint,
+    timestamp: 1000,
+  };
+}
+
+export function attackSample(): StatEvent[] {
+  return [
+    attack('a1', 'kill', 'own'),
+    attack('a2', 'kill', 'own'),
+    attack('a3', 'kill', 'own'),
+    attack('a4', 'kill', 'own'),
+    attack('a5', 'kill', 'own'),
+    attack('a6', 'err', 'opponent'),
+    attack('a7', 'blk', 'opponent'),
+    attack('a8', 'play'),
+    attack('a9', 'play'),
+    attack('a10', 'play'),
+  ];
+}
