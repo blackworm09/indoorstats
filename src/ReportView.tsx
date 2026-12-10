@@ -174,17 +174,18 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
           {attackRows.length === 0 ? <Empty /> : (
             <div className="overflow-x-auto">
               <div className="grid gap-x-2 gap-y-2.5 items-center min-w-[640px]"
-                style={{ gridTemplateColumns: `110px 44px repeat(5, minmax(40px, 1fr)) 64px${setFilter === null ? ` repeat(${attackRows[0].bySet.length}, minmax(70px, 1fr))` : ''}` }}>
-                <span /><span className={`${th} text-right`}>{t('Att')}</span>
-                {ATTACK_SCALE.map(sc => <span key={sc.code} className={`h-6 rounded-sm flex items-center justify-center gap-1 font-display text-xs font-bold ${TONE_CLASS[sc.tone]}`} title={t(sc.label)}>{sc.sym} <span className="hidden xl:inline uppercase tracking-[0.04em]">{t(sc.label)}</span></span>)}
+                style={{ gridTemplateColumns: `110px 64px 44px repeat(5, minmax(40px, 1fr))${setFilter === null ? ` repeat(${attackRows[0].bySet.length}, minmax(70px, 1fr))` : ''}` }}>
+                <span />
                 <span className={`${th} text-right`}>{t('Eff')}</span>
+                <span className={`${th} text-right`}>{t('Att')}</span>
+                {ATTACK_SCALE.map(sc => <span key={sc.code} className={`h-6 rounded-sm flex items-center justify-center gap-1 font-display text-xs font-bold ${TONE_CLASS[sc.tone]}`} title={t(sc.label)}>{sc.sym} <span className="hidden xl:inline uppercase tracking-[0.04em]">{t(sc.label)}</span></span>)}
                 {setFilter === null && attackRows[0].bySet.map(b => <span key={b.set} className={`${th} text-center`}>{t('Set {n}', { n: b.set })}</span>)}
                 {attackRows.map(r => (
                   <div key={r.id} className="contents" data-attack-row={r.name}>
                     <span className={`${name} ${r.id === 'team' ? 'text-primary' : ''}`}>{r.name}</span>
+                    <span className={`text-right font-display text-lg font-bold tabular-nums ${r.line.att < N_MIN ? 'opacity-55' : ''} ${r.line.eff !== null && r.line.eff >= 0.25 ? 'text-good' : r.line.eff !== null && r.line.eff < 0 ? 'text-bad' : ''}`}>{pct(r.line.eff)}</span>
                     <span className="text-right font-display text-lg font-bold tabular-nums">{r.line.att}</span>
                     {ATTACK_SCALE.map(sc => <span key={sc.code} className={`text-center font-display text-lg tabular-nums ${r.counts[sc.code] ? '' : 'text-mute/40'}`}>{r.counts[sc.code]}</span>)}
-                    <span className={`text-right font-display text-lg font-bold tabular-nums ${r.line.att < N_MIN ? 'opacity-55' : ''} ${r.line.eff !== null && r.line.eff >= 0.25 ? 'text-good' : r.line.eff !== null && r.line.eff < 0 ? 'text-bad' : ''}`}>{pct(r.line.eff)}</span>
                     {setFilter === null && r.bySet.map(b => (
                       <span key={b.set} className="text-center font-display tabular-nums">
                         {b.line.att ? <><span className={`text-base font-bold ${b.line.eff! >= 0.25 ? 'text-good' : b.line.eff! < 0 ? 'text-bad' : ''}`}>{pct(b.line.eff)}</span> <span className="text-sm text-mute">{b.line.att}</span></> : <span className="text-mute">–</span>}
