@@ -13,6 +13,13 @@ export function t(s: string, vars?: Record<string, string | number>): string {
 }
 
 export const DE: Record<string, string> = {
+  "Point history": "Punktverlauf",
+  "{team} won the point · {cause}": "{team} gewinnt den Punkt · {cause}",
+  "Own team": "Eigenes Team",
+  "Cause unspecified": "Punktursache unbekannt",
+  "Attack point": "Angriffspunkt",
+  "Block point": "Blockpunkt",
+  "Attack error": "Angriffsfehler",
   "Freeball": "Freeball",
   "Our freeball": "Unser Freeball",
   "Their freeball": "Freeball Gegner",
