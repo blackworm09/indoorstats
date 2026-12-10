@@ -13,6 +13,7 @@ import { CourtState, positionOf } from './court';
 import { catAt, oppActive, oppCourt, OppCourt } from './opp';
 import { OppCourtTiles, OppLiberoSheet, OppPanel, OppSubSheet } from './OppViews';
 import { OppAttackEvent, OppLibero, OppRole } from './types';
+import PointHistory from './PointHistory';
 
 interface RallyViewProps {
   gameState: GameState;
@@ -261,8 +262,9 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
 
   return (
     <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,47fr)_minmax(0,53fr)]">
-      {/* LEFT: alerts + stats */}
+      {/* LEFT: point history, alerts and stats */}
       <aside className="order-2 lg:order-1 shrink-0 lg:shrink flex flex-col lg:min-h-0 border-t lg:border-t-0 lg:border-r border-line">
+        <PointHistory events={gameState.events} set={setNum} />
         <AlertsPanel gameState={gameState} rotation={court.rotation} display={court.display} />
         <StatsTable gameState={gameState} display={court.display} setNum={setNum} opp={oppOn ? oc : null} />
       </aside>
