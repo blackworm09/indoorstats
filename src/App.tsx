@@ -3,8 +3,9 @@ import { XCircle, Trophy, Plus, Trash2, Minus, Maximize, Undo2, Redo2, Home as H
 import { motion, AnimatePresence } from 'motion/react';
 import { GameState, MatchEvent, PendingRally, Player, Role, TeamSide, ROLE_LABEL, ROLE_SHORT, ROLES, SetLineup, TIMEOUTS_PER_SET } from './types';
 import {
-  calculateStats, currentSetNumber, formatMatchDate, getSetLimit, isSetWon,
-  playerLabel, scoreForSet, SETS_TO_WIN, formatValue, rotationTable, statsByPosition,
+  calculateStats, currentSetNumber, formatMatchDate, getSetLimit,
+  playerLabel, scoreForSet, formatValue, rotationTable, statsByPosition,
+  isMatchOver, willFinishMatch, getSetEndWinner, completeSet,
 } from './utils';
 import RallyView from './RallyView';
 import ReportView from './ReportView';
@@ -154,7 +155,7 @@ export default function App() {
   const setNum = currentSetNumber(gameState);
   const setLimit = getSetLimit(setNum);
   const score = useMemo(() => scoreForSet(gameState.events, setNum), [gameState.events, setNum]);
-  const matchOver = gameState.sets.own >= SETS_TO_WIN || gameState.sets.opponent >= SETS_TO_WIN;
+  const matchOver = isMatchOver(gameState.sets);
   const currentSetEvents = gameState.events.filter(e => e.set === setNum);
   const court = useMemo(() => courtState(gameState, setNum), [gameState, setNum]);
   const needsLineup = !court.hasLineup && !matchOver;
@@ -214,11 +215,7 @@ export default function App() {
 
   // Set end detection
   useEffect(() => {
-    if (!matchOver && isSetWon(score, setNum)) {
-      setSetEndWinner(score.own > score.opponent ? 'own' : 'opponent');
-    } else {
-      setSetEndWinner(null);
-    }
+    setSetEndWinner(getSetEndWinner(score, setNum, matchOver));
   }, [score, setNum, matchOver]);
 
   // No pop-up notifications during play (kept as a hook in case a quiet status line comes back)
@@ -323,15 +320,9 @@ export default function App() {
   const setPending = (pending: PendingRally | null) => setGameState(prev => ({ ...prev, pending }));
 
   const closeSet = (winner: TeamSide) => {
-    setGameState(prev => {
-      const s = currentSetNumber(prev);
-      const sc = scoreForSet(prev.events, s);
-      const sets = { ...prev.sets, [winner]: prev.sets[winner] + 1 };
-      return { ...prev, sets, setHistory: [...prev.setHistory, sc], pending: null, templateLineup: prev.lineups[s] ?? prev.templateLineup };
-    });
+    setGameState(prev => completeSet(prev, winner));
     setSetEndWinner(null);
-    const newWins = gameState.sets[winner] + 1;
-    if (newWins >= SETS_TO_WIN) setTimeout(() => setView('report'), 300);
+    if (willFinishMatch(gameState.sets, winner)) setTimeout(() => setView('report'), 300);
   };
 
   // Undo a set end (e.g. the last point of the match was a mistake): the set is open again
@@ -745,7 +736,7 @@ export default function App() {
               <div className="space-y-2">
                 <button onClick={() => closeSet(setEndWinner)}
                   className="w-full h-14 bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg rounded-lg">
-                  {gameState.sets[setEndWinner] + 1 >= SETS_TO_WIN ? t('Finish match') : t('Next set')}
+                  {willFinishMatch(gameState.sets, setEndWinner) ? t('Finish match') : t('Next set')}
                 </button>
                 <button onClick={handleUndo}
                   className="w-full h-12 border border-line font-display font-bold uppercase tracking-[0.1em] text-sm rounded-lg">{t('Undo last point')}</button>
