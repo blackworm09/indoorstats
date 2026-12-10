@@ -292,16 +292,17 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
               {(() => {
                 const max = Math.max(1, ...points.distribution.flatMap(([, u, o]) => [u, o]));
                 return points.distribution.map(([label, us, them]) => {
+                  const isErrorRow = ['Attack errors', 'Service errors', 'Other faults'].includes(label);
                   const d = us - them;
                   return (
                     <div key={label} className="contents" data-point-row={label}>
                       <div className="flex items-center justify-end gap-2">
                         <span className={`font-display text-lg font-bold tabular-nums ${us >= them ? '' : 'text-mute'}`}>{us}</span>
-                        <div className="h-5 rounded-l bg-primary" style={{ width: `${(us / max) * 82}%`, opacity: us >= them ? 1 : 0.38 }} />
+                        <div className={`h-5 rounded-l ${isErrorRow ? "bg-secondary" : "bg-primary"}`} style={{ width: `${(us / max) * 82}%`, opacity: us >= them ? 1 : 0.38 }} />
                       </div>
                       <span className="font-display text-sm lg:text-[15px] font-bold tracking-[0.06em] uppercase text-center whitespace-nowrap px-1">{t(label)}</span>
                       <div className="flex items-center gap-2">
-                        <div className="h-5 rounded-r bg-secondary" style={{ width: `${(them / max) * 82}%`, opacity: them >= us ? 1 : 0.38 }} />
+                        <div className={`h-5 rounded-r ${isErrorRow ? "bg-primary" : "bg-secondary"}`} style={{ width: `${(them / max) * 82}%`, opacity: them >= us ? 1 : 0.38 }} />
                         <span className={`font-display text-lg font-bold tabular-nums ${them >= us ? '' : 'text-mute'}`}>{them}</span>
                       </div>
                       <span className={`font-display text-base font-bold tabular-nums text-right ${d > 0 ? 'text-good' : d < 0 ? 'text-bad' : 'text-mute'}`}>{d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0'}</span>
