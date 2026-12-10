@@ -5,6 +5,8 @@ import { RotateCcw, RotateCw, X } from 'lucide-react';
 import { COURT_LAYOUT, Player, Role, ROLE_SHORT, SetLineup } from './types';
 import { playerLabel } from './utils';
 import { InfoDot } from './RallyView';
+import { hasCustomLiberoReplaces, reconcileLiberoReplaces } from './liberoSelection';
+import type { PendingLiberoReplacement } from './liberoSelection';
 
 interface LineupSheetProps {
   players: Player[];
@@ -49,6 +51,8 @@ const nameOf = (players: Player[], id: string | null | undefined) => {
 
 export function LineupSheet({ players, setNum, initial, onSave, onClose }: LineupSheetProps) {
   const [lineup, setLineup] = useState<SetLineup>(initial);
+  const [customLiberoReplaces, setCustomLiberoReplaces] = useState(() => hasCustomLiberoReplaces(initial, players));
+  const [pendingLiberoReplaces, setPendingLiberoReplaces] = useState<PendingLiberoReplacement[]>([]);
   const [step, setStep] = useState<Step>(1);
   const [slot, setSlot] = useState<number | null>(null); // tap where the setter starts
 
@@ -57,36 +61,38 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose }: Lineu
   const filled = lineup.positions.filter(Boolean).length;
   const twoMode = !!lineup.libero2Id;
 
+  const updatePositions = (positions: SetLineup['positions']) => {
+    const selection = reconcileLiberoReplaces(lineup, positions, players, customLiberoReplaces, pendingLiberoReplaces);
+    setLineup({ ...lineup, positions, liberoReplaces: selection.replaces });
+    setPendingLiberoReplaces(selection.pending);
+  };
+
   const assign = (playerId: string) => {
     if (slot === null) return;
     const positions = [...lineup.positions];
     const existing = positions.indexOf(playerId);
     if (existing >= 0) positions[existing] = positions[slot - 1]; // already placed: swap the two spots
     positions[slot - 1] = playerId;
-    setLineup({ ...lineup, positions, liberoReplaces: lineup.liberoReplaces.filter(id => positions.includes(id)) });
+    updatePositions(positions);
     setSlot(nextEmpty(positions, slot)); // picker stays open on the next empty spot
   };
 
   const clearSpot = () => {
     if (slot === null) return;
     const positions = [...lineup.positions];
-    const removed = positions[slot - 1];
     positions[slot - 1] = null;
-    setLineup({ ...lineup, positions, liberoReplaces: lineup.liberoReplaces.filter(id => id !== removed) });
+    updatePositions(positions);
   };
 
   const toggleReplace = (id: string) => {
     const has = lineup.liberoReplaces.includes(id);
     const replaces = has ? lineup.liberoReplaces.filter(x => x !== id) : [...lineup.liberoReplaces, id].slice(-2);
+    setCustomLiberoReplaces(true);
     setLineup({ ...lineup, liberoReplaces: replaces });
   };
 
   const goLibero = () => {
-    // Middles are the usual swap: preselect them the first time
-    if (lineup.liberoId && lineup.liberoReplaces.length === 0) {
-      const middles = lineup.positions.filter(id => id && players.find(p => p.id === id)?.role === 'middle') as string[];
-      setLineup({ ...lineup, liberoReplaces: middles.slice(0, 2) });
-    }
+    updatePositions(lineup.positions);
     setStep(2);
   };
 
@@ -94,7 +100,19 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose }: Lineu
     if (!two) return setLineup({ ...lineup, libero2Id: null });
     const first = lineup.liberoId ?? liberos[0]?.id ?? null;
     const other = liberos.find(l => l.id !== first);
-    setLineup({ ...lineup, liberoId: first, libero2Id: other?.id ?? null });
+    const next = { ...lineup, liberoId: first, libero2Id: other?.id ?? null };
+    const selection = reconcileLiberoReplaces(next, next.positions, players, customLiberoReplaces);
+    setLineup({ ...next, liberoReplaces: selection.replaces });
+  };
+
+  const selectSingleLibero = (id: string | null) => {
+    const next = { ...lineup, liberoId: id, libero2Id: null };
+    if (!id) {
+      setCustomLiberoReplaces(false);
+      setPendingLiberoReplaces([]);
+    }
+    const selection = reconcileLiberoReplaces(next, next.positions, players, customLiberoReplaces);
+    setLineup({ ...next, liberoReplaces: selection.replaces });
   };
 
   const canNext: Record<Step, boolean> = {
@@ -211,7 +229,7 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose }: Lineu
             </div>
           )}
           {step === 1 && filled > 0 && (
-            <button onClick={() => { setLineup({ ...lineup, positions: [null, null, null, null, null, null], liberoReplaces: [] }); setSlot(null); }}
+            <button onClick={() => { setLineup({ ...lineup, positions: [null, null, null, null, null, null], liberoReplaces: [] }); setCustomLiberoReplaces(false); setPendingLiberoReplaces([]); setSlot(null); }}
               className="self-start h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">{t("Clear all")}</button>
           )}
         </section>
@@ -252,7 +270,7 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose }: Lineu
                   {liberoRow('Receive', lineup.liberoId, id => setLineup({ ...lineup, liberoId: id, libero2Id: id === lineup.libero2Id ? lineup.liberoId : lineup.libero2Id }), false)}
                   {liberoRow('Defence', lineup.libero2Id, id => setLineup({ ...lineup, libero2Id: id, liberoId: id === lineup.liberoId ? lineup.libero2Id ?? null : lineup.liberoId }), false)}
                 </>
-              ) : liberoRow('Libero', lineup.liberoId, id => setLineup({ ...lineup, liberoId: id, libero2Id: null, liberoReplaces: id ? lineup.liberoReplaces : [] }), true))}
+              ) : liberoRow('Libero', lineup.liberoId, selectSingleLibero, true))}
               {lineup.liberoId && (
                 <div className="flex items-center justify-between mt-2">
                   <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t('Replaces')} · {lineup.liberoReplaces.length}/2</span>
