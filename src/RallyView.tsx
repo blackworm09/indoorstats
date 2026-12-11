@@ -137,10 +137,13 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const setSelected = (id: string | null) => setPick({ key: stepKey, id });
   const receiving = oppOn && rally?.step === 'our_serve';
   const oppSelectionKey = receiving ? oppReceptionStepKey(gameState, setNum) : stepKey;
-  const currentOppPick = reconcileOppPick(oc, oppPick, oppSelectionKey, receiving);
+  const attacking = oppOn && rally?.step === 'opp_attack';
+  const currentOppPick = receiving || attacking
+    ? reconcileOppPick(oc, oppPick, oppSelectionKey, receiving)
+    : null;
 
   // Update this component's state before committing the render.
-  // An invalid reception selection must not survive in hidden state.
+  // An invalid opponent selection must not survive in hidden state.
   if (currentOppPick !== oppPick) setOppPick(currentOppPick);
 
   const oppSel = currentOppPick && currentOppPick.key === oppSelectionKey

@@ -459,3 +459,135 @@ describe('IDS-117 R11 reception step identity', () => {
     expect(pick).toBeNull();
   });
 });
+
+describe('IDS-8 RV-B01 attack selection identity', () => {
+  const attackPick: OppPick = {
+    key: 'attack-a', slot: 4, receiving: false, num: '5'
+  };
+
+  it('discards an attacker after substitution and does not restore the pick', () => {
+    const state = setup();
+    let pick: OppPick | null = { ...attackPick };
+
+    expect(reconcileOppPick(
+      oppCourt(state, 1), pick, 'attack-a', false
+    )).toBe(pick);
+
+    const change = {
+      kind: 'oppSub' as const,
+      id: 'change', set: 1, slot: 4,
+      num: '18', role: 'OH' as const, timestamp: 1000
+    };
+
+    state.events.push(change);
+    expect(oppCourt(state, 1).nums[4]).toBe('18');
+
+    pick = reconcileOppPick(
+      oppCourt(state, 1), pick, 'attack-a', false
+    );
+    expect(pick).toBeNull();
+
+    // Undo, Redo and a later return must not revive the pick.
+    state.events.pop();
+    expect(oppCourt(state, 1).nums[4]).toBe('5');
+    pick = reconcileOppPick(
+      oppCourt(state, 1), pick, 'attack-a', false
+    );
+    expect(pick).toBeNull();
+
+    state.events.push(change);
+    pick = reconcileOppPick(
+      oppCourt(state, 1), pick, 'attack-a', false
+    );
+    expect(pick).toBeNull();
+
+    state.events.push({
+      ...change, id: 'return', num: '5', timestamp: 2000
+    });
+    expect(reconcileOppPick(
+      oppCourt(state, 1), pick, 'attack-a', false
+    )).toBeNull();
+
+    expect(reconcileOppPick(
+      oppCourt(state, 1), attackPick, 'attack-a', false
+    )).toBe(attackPick);
+  });
+
+  it('preserves a valid attacker across rotation and unrelated substitution', () => {
+    const state = setup();
+
+    state.events.push({
+      kind: 'oppRotate', id: 'rotation', set: 1,
+      delta: 1, timestamp: 1000
+    }, {
+      kind: 'oppSub', id: 'other', set: 1,
+      slot: 1, num: '19', role: 'OH', timestamp: 2000
+    });
+
+    const c = oppCourt(state, 1);
+    expect(c.posSlot).toEqual([1, 2, 3, 4, 5, 0]);
+    expect(c.nums[4]).toBe('5');
+
+    expect(reconcileOppPick(
+      c, attackPick, 'attack-a', false
+    )).toBe(attackPick);
+  });
+
+  it('discards an attacker covered by a libero after rotation', () => {
+    const state = setup();
+    state.oppLineups![1].libero.replaces = [4];
+
+    state.events.push({
+      kind: 'oppRotate', id: 'forward', set: 1,
+      delta: 1, timestamp: 1000
+    });
+
+    let pick: OppPick | null = { ...attackPick };
+    expect(reconcileOppPick(
+      oppCourt(state, 1), pick, 'attack-a', false
+    )).toBe(pick);
+
+    state.events.push({
+      kind: 'oppRotate', id: 'back', set: 1,
+      delta: -1, timestamp: 2000
+    });
+
+    const c = oppCourt(state, 1);
+    expect(c.liberoPos).toBe(5);
+    expect(validOppSelection(c, 4, false)).toBeNull();
+
+    pick = reconcileOppPick(c, pick, 'attack-a', false);
+    expect(pick).toBeNull();
+
+    state.events.pop();
+    expect(reconcileOppPick(
+      oppCourt(state, 1), pick, 'attack-a', false
+    )).toBeNull();
+  });
+
+  it('discards the pick on a step or selection-context change', () => {
+    const c = oppCourt(setup(), 1);
+
+    expect(reconcileOppPick(
+      c, attackPick, 'attack-b', false
+    )).toBeNull();
+
+    expect(reconcileOppPick(
+      c, attackPick, 'attack-a', true
+    )).toBeNull();
+  });
+
+  it('rejects invalid attack slots and active liberos', () => {
+    const c = oppCourt(setup(), 1);
+
+    expect(validOppSelection(c, 5, false)).toBeNull();
+    expect(validOppSelection(c, 99, false)).toBeNull();
+    expect(validOppSelection(c, 'libero', false, '12')).toBeNull();
+
+    expect(validOppSelection(
+      { ...c, has: false }, 4, false
+    )).toBeNull();
+
+    expect(validOppSelection(c, 4, false)).toBe(4);
+  });
+});

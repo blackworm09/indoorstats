@@ -42,8 +42,12 @@ export function validOppSelection(
       c.liberoNum === selectedLiberoNum ? selection : null;
   }
 
-  if (receiving && selection !== null && c.liberoPos !== null &&
+  if (selection !== null && c.liberoPos !== null &&
       c.posSlot[c.liberoPos - 1] === selection) return null;
+
+  if (!receiving && selection !== null &&
+      (!c.has || !c.posSlot.includes(selection) ||
+        c.nums[selection] === undefined)) return null;
 
   return selection;
 }
@@ -91,7 +95,7 @@ export function oppReceptionStepKey(
   ]);
 }
 
-// Discard an invalid reception pick rather than merely hiding it.
+// Discard invalid opponent picks rather than merely hiding them.
 // Back or Undo must not reactivate the discarded selection.
 export function reconcileOppPick(
   c: OppCourt,
@@ -99,9 +103,9 @@ export function reconcileOppPick(
   stepKey: string,
   receiving: boolean
 ): OppPick | null {
-  if (!pick || !pick.receiving) return pick;
+  if (!pick) return null;
 
-  if (!receiving || pick.key !== stepKey) return null;
+  if (pick.receiving !== receiving || pick.key !== stepKey) return null;
 
   if (validOppSelection(c, pick.slot, receiving, pick.num) === null) {
     return null;
