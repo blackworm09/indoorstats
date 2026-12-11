@@ -566,11 +566,18 @@ export default function App() {
                   <div key={p.id} data-roster-row={p.id} className="flex gap-2 items-center">
                     <input type="text" inputMode="numeric" value={p.number} maxLength={3}
                       onFocus={() => rosterSort.beginNumberEdit(p.id, p.number)}
+                      onKeyDown={e => {
+                        if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey &&
+                            !e.altKey && !e.metaKey && !e.nativeEvent.isComposing &&
+                            rosterSort.advanceToName(p.id, e.currentTarget)) {
+                          e.preventDefault();
+                        }
+                      }}
                       onBlur={e => rosterSort.endNumberEdit(p.id, e.currentTarget)}
                       onChange={e => updatePlayer(p.id, { number: e.target.value.replace(/[^0-9]/g, '') })}
                       placeholder="#" aria-label={t('Jersey number')}
                       className="w-12 bg-card border border-line focus:border-primary h-10 rounded-lg outline-none font-display font-bold text-center" />
-                    <input type="text" value={p.name} onChange={e => updatePlayer(p.id, { name: e.target.value })}
+                    <input type="text" data-roster-name value={p.name} onChange={e => updatePlayer(p.id, { name: e.target.value })}
                       placeholder={t('Player {n}', { n: p.slot ?? idx + 1 })} aria-label={t('Player name')}
                       className="flex-1 min-w-0 bg-card border border-line focus:border-primary h-10 px-3 rounded-lg outline-none font-display font-bold uppercase" />
                     <div className="flex rounded-lg border border-line overflow-hidden shrink-0">
