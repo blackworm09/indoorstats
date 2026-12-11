@@ -20,6 +20,7 @@ import { Home, Setup } from './Home';
 import { OppLineupSheet } from './OppViews';
 import { defaultOppLineup, effOf, OPP_CATS, oppDistribution, oppPassRows, OppPhase } from './opp';
 import { OppLineup } from './types';
+import { useRosterSort } from './rosterSort';
 
 const MATCH_KEY = 'indoorstats_match';
 const ROSTER_KEY = 'indoorstats_roster';
@@ -103,6 +104,7 @@ export default function App() {
     return teams.some(x => x.id === want) ? want! : teams[0].id;
   });
   const team = teams.find(x => x.id === teamId) ?? teams[0];
+  const rosterSort = useRosterSort(gameState.players, showConfig, teamId);
   const [matches, setMatches] = useState<SavedMatch[]>(loadMatches);
   const [reportMatchId, setReportMatchId] = useState<string | null>(null); // null = this match
 
@@ -560,9 +562,11 @@ export default function App() {
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-y-1.5 lg:gap-x-6">
                 <span data-roster-count className="col-span-full text-right font-display text-lg font-bold tabular-nums text-primary">{countRosterPlayers(gameState.players)}/{ROSTER_SIZE}</span>
-                {gameState.players.map((p, idx) => (
-                  <div key={p.id} className="flex gap-2 items-center">
+                {rosterSort.rows.map(({ player: p, originalIndex: idx }) => (
+                  <div key={p.id} data-roster-row={p.id} className="flex gap-2 items-center">
                     <input type="text" inputMode="numeric" value={p.number} maxLength={3}
+                      onFocus={() => rosterSort.beginNumberEdit(p.id, p.number)}
+                      onBlur={e => rosterSort.endNumberEdit(p.id, e.currentTarget)}
                       onChange={e => updatePlayer(p.id, { number: e.target.value.replace(/[^0-9]/g, '') })}
                       placeholder="#" aria-label={t('Jersey number')}
                       className="w-12 bg-card border border-line focus:border-primary h-10 rounded-lg outline-none font-display font-bold text-center" />
