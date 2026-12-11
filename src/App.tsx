@@ -5,7 +5,7 @@ import { GameState, MatchEvent, PendingRally, Player, Role, TeamSide, ROLE_LABEL
 import {
   calculateStats, currentSetNumber, formatMatchDate, getSetLimit,
   playerLabel, scoreForSet, formatValue, rotationTable, statsByPosition,
-  isMatchOver, willFinishMatch, getSetEndWinner, completeSet,
+  isMatchOver, willFinishMatch, getSetEndWinner, completeSet, countRosterPlayers,
 } from './utils';
 import RallyView from './RallyView';
 import ReportView from './ReportView';
@@ -559,6 +559,7 @@ export default function App() {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-y-1.5 lg:gap-x-6">
+                <span data-roster-count className="col-span-full text-right font-display text-lg font-bold tabular-nums text-primary">{countRosterPlayers(gameState.players)}/{ROSTER_SIZE}</span>
                 {gameState.players.map((p, idx) => (
                   <div key={p.id} className="flex gap-2 items-center">
                     <input type="text" inputMode="numeric" value={p.number} maxLength={3}
