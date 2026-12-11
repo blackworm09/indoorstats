@@ -1,5 +1,6 @@
 import { GameState, Grade, MatchEvent, Player, Skill, StatEvent, TeamSide } from './types';
 import { courtState, pointLog } from './court';
+import { activePlayers } from './roster';
 
 // IDS-81: Count entered players, not empty roster slots.
 export function countRosterPlayers(
@@ -83,8 +84,21 @@ export function autoPointFor(skill: Skill, grade: Grade): TeamSide | null {
   return null;
 }
 
+export function localDate(date = new Date()): string {
+  return `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export function validMatchDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000-')
+    && localDate(new Date(`${value}T12:00:00`)) === value;
+}
+
+export function parseMatchDate(value: string): Date {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
+}
+
 export function formatMatchDate(iso: string): string {
-  const d = new Date(iso);
+  const d = parseMatchDate(iso);
   return d.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
 }
 
@@ -410,7 +424,7 @@ export function statsByPosition(state: GameState, playerId: string, set: number 
 // A starter can leave once and come back once, only for her own sub.
 // A sub can come in once and only go back out for the starter she replaced.
 // Returns the players who may legally come in for `outId` in this set.
-export function legalSubsIn(state: GameState, set: number, outId: string, courtIds: (string | null)[]): string[] {
+function subStatus(state: GameState, set: number) {
   const starters = (state.lineups?.[set]?.positions ?? []).filter(Boolean) as string[];
   const status: Record<string, { s: 'on' | 'out' | 'back' | 'sub-on' | 'sub-done'; tie?: string }> = {};
   starters.forEach(id => { status[id] = { s: 'on' }; });
@@ -420,11 +434,21 @@ export function legalSubsIn(state: GameState, set: number, outId: string, courtI
     if (o?.s === 'sub-on') { status[e.outId] = { s: 'sub-done' }; status[e.inId] = { s: 'back' }; }
     else { status[e.outId] = { s: 'out', tie: e.inId }; status[e.inId] = { s: 'sub-on', tie: e.outId }; }
   });
+  return status;
+}
+
+export function requiredReturnIds(state: GameState, set: number): string[] {
+  return Object.entries(subStatus(state, set)).filter(([, entry]) => entry.s === 'out').map(([id]) => id);
+}
+
+export function legalSubsIn(state: GameState, set: number, outId: string, courtIds: (string | null)[]): string[] {
+  const status = subStatus(state, set);
+  const roster = activePlayers(state);
   const me = status[outId] ?? { s: 'on' as const };
-  if (me.s === 'sub-on') return me.tie ? [me.tie] : [];
+  if (me.s === 'sub-on') return roster.some(p => p.id === me.tie) && me.tie ? [me.tie] : [];
   if (me.s === 'back') return [];
   // Starter still on court: any bench player who hasn't played in this set
-  return state.players
+  return roster
     .filter(p => p.role !== 'libero' && !courtIds.includes(p.id) && !status[p.id])
     .map(p => p.id);
 }

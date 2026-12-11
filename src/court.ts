@@ -1,4 +1,5 @@
 import { GameState, MatchEvent, SetLineup, TeamSide } from './types';
+import { activePlayers, usableLineup } from './roster';
 
 // Rotate one step clockwise (side-out): P2 -> P1, P3 -> P2, ..., P1 -> P6
 function rotate(positions: (string | null)[], delta: number): (string | null)[] {
@@ -12,6 +13,7 @@ export interface CourtState {
   positions: (string | null)[];   // base occupants P1..P6 (no libero)
   display: (string | null)[];     // who is physically there, libero applied
   liberoId: string | null;
+  liberoIds?: string[];
   liberoReplaces: string[];
   liberoSlot: number | null;      // 1-6 where the libero currently is
   serving: TeamSide | null;       // who serves the next rally
@@ -79,7 +81,9 @@ export function courtState(state: GameState, set: number, uptoExclusive?: number
   // Two liberos by phase: defence libero when we serve, receive libero when they serve
   const active = serving === 'own' && libero2Id ? libero2Id : liberoId;
   const { display, liberoSlot } = applyLibero(positions, active, replaces, serving);
-  return { hasLineup: true, positions, display, liberoId: active, liberoReplaces: replaces, liberoSlot, serving, rotation: rotationOf(state, positions) };
+  return { hasLineup: true, positions, display, liberoId: active,
+    liberoIds: [liberoId, libero2Id].filter((id): id is string => !!id),
+    liberoReplaces: replaces, liberoSlot, serving, rotation: rotationOf(state, positions) };
 }
 
 export function positionOf(court: CourtState, playerId: string): number | null {
@@ -122,14 +126,17 @@ export function pointLog(state: GameState): PointLog[] {
 export function defaultLineup(state: GameState, set: number): SetLineup {
   const prev = set > 1 ? state.lineups?.[set - 1] : undefined;
   const flip = (t: TeamSide | null): TeamSide | null => (t === 'own' ? 'opponent' : t === 'opponent' ? 'own' : null);
-  if (prev) return { ...prev, positions: [...prev.positions], liberoReplaces: [...prev.liberoReplaces], firstServe: set <= 4 ? flip(prev.firstServe) : null };
+  const roster = activePlayers(state);
+  if (prev) {
+    const next = { ...prev, positions: [...prev.positions], liberoReplaces: [...prev.liberoReplaces], firstServe: set <= 4 ? flip(prev.firstServe) : null };
+    return state.activeRosterIds === undefined ? next : usableLineup(next, roster);
+  }
   // Set 1 of a new match: last match's lineup (same team), if those players are still in the roster
   const tpl = set === 1 ? state.templateLineup : null;
   if (tpl) {
-    const ok = (id: string | null | undefined) => (id && state.players.some(p => p.id === id) ? id : null);
-    return { positions: tpl.positions.map(ok), liberoId: ok(tpl.liberoId), libero2Id: ok(tpl.libero2Id), liberoReplaces: tpl.liberoReplaces.filter(id => !!ok(id)), firstServe: null };
+    return usableLineup({ ...tpl, firstServe: null }, roster);
   }
   // No lineup yet: preselect the roster's liberos (two = by phase)
-  const libs = state.players.filter(p => p.role === 'libero').map(p => p.id);
+  const libs = roster.filter(p => p.role === 'libero').map(p => p.id);
   return { positions: [null, null, null, null, null, null], liberoId: libs[0] ?? null, libero2Id: libs[1] ?? null, liberoReplaces: [], firstServe: null };
 }
