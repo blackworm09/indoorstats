@@ -48,6 +48,36 @@ export function validOppSelection(
   return selection;
 }
 
+export interface OppPick {
+  key: string;
+  slot: Exclude<OppSelection, null>;
+  receiving: boolean;
+  num: string;
+}
+
+// Discard an invalid reception pick rather than merely hiding it.
+// Back or Undo must not reactivate the discarded selection.
+export function reconcileOppPick(
+  c: OppCourt,
+  pick: OppPick | null,
+  stepKey: string,
+  receiving: boolean
+): OppPick | null {
+  if (!pick || !pick.receiving) return pick;
+
+  if (!receiving || pick.key !== stepKey) return null;
+
+  if (validOppSelection(c, pick.slot, receiving, pick.num) === null) {
+    return null;
+  }
+
+  const currentNum = pick.slot === 'libero'
+    ? c.liberoNum
+    : c.nums[pick.slot];
+
+  return currentNum === pick.num ? pick : null;
+}
+
 // The libero is not the regular player occupying the replaced slot.
 export function oppPassAttribution(
   c: OppCourt,
@@ -60,7 +90,9 @@ export function oppPassAttribution(
 
     const num = c.liberoNum.trim();
     if (!num || num === '?' ||
-        c.nums.some(n => n.trim() === num)) return {};
+        c.nums.some(n => n.trim() === num) ||
+        (c.libero.mode === 'two' &&
+          c.libero.rec.trim() === c.libero.def.trim())) return {};
 
     return { oppPassNum: num };
   }

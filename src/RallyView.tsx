@@ -10,7 +10,7 @@ import { currentSetNumber, legalSubsIn, playerLabel, setterFor, subsUsed } from 
 import { computeAlerts, N_MIN } from './alerts';
 import { attackBreakdown, passRows, serveRows, winLoss } from './analysis';
 import { CourtState, positionOf } from './court';
-import { catAt, oppActive, oppCourt, OppCourt, OppSelection, validOppSelection, oppPassAttribution } from './opp';
+import { catAt, oppActive, oppCourt, OppCourt, OppPick, reconcileOppPick, validOppSelection, oppPassAttribution } from './opp';
 import { OppCourtTiles, OppLiberoSheet, OppPanel, OppSubSheet } from './OppViews';
 import { OppAttackEvent, OppLibero, OppRole } from './types';
 import PointHistory from './PointHistory';
@@ -120,7 +120,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   // Selection belongs to one step: a new step starts clean in the same render (no leftover highlight)
   const [pick, setPick] = useState<{ key: string; id: string | null }>({ key: '', id: null });
   const [quickFor, setQuickFor] = useState<string | null>(null);
-  const [oppPick, setOppPick] = useState<{ key: string; slot: OppSelection; liberoNum?: string }>({ key: '', slot: null });
+  const [oppPick, setOppPick] = useState<OppPick | null>(null);
   const [oppSubFor, setOppSubFor] = useState<number | null>(null);
   const [oppLibOpen, setOppLibOpen] = useState(false);
   const oppOn = oppActive(gameState, setNum);
@@ -130,8 +130,15 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const stepKey = rally ? `${rally.id}-${rally.step}-${rally.actions.length}-${rally.history.length}` : 'none';
   const selected = pick.key === stepKey ? pick.id : (serverSuggestion ?? null);
   const setSelected = (id: string | null) => setPick({ key: stepKey, id });
-  const oppSel = oppPick.key === stepKey
-    ? validOppSelection(oc, oppPick.slot, rally?.step === 'our_serve', oppPick.liberoNum)
+  const receiving = oppOn && rally?.step === 'our_serve';
+  const currentOppPick = reconcileOppPick(oc, oppPick, stepKey, receiving);
+
+  // Update this component's state before committing the render.
+  // An invalid reception selection must not survive in hidden state.
+  if (currentOppPick !== oppPick) setOppPick(currentOppPick);
+
+  const oppSel = currentOppPick && currentOppPick.key === stepKey
+    ? validOppSelection(oc, currentOppPick.slot, receiving, currentOppPick.num)
     : null;
 
   const roleOf = (id: string) => gameState.players.find(p => p.id === id)?.role;
@@ -286,7 +293,10 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
                 {oc.libero.mode === 'none' ? `L –` : oc.libero.mode === 'two' ? `L #${oc.libero.rec || '?'} · #${oc.libero.def || '?'}` : `L #${oc.libero.rec || '?'}`}
               </button>
             </div>
-            <OppCourtTiles receiving={rally?.step === "our_serve"} state={gameState} setNum={setNum} c={oc} selected={pickAttacker ? oppSel : null} onSelect={slot => pickAttacker && setOppPick({ key: stepKey, slot: oppSel === slot ? null : slot, liberoNum: slot === 'libero' ? oc.liberoNum : undefined })} onLong={setOppSubFor} />
+            <OppCourtTiles receiving={rally?.step === "our_serve"} state={gameState} setNum={setNum} c={oc} selected={pickAttacker ? oppSel : null} onSelect={slot => pickAttacker && setOppPick(oppSel === slot ? null : {
+              key: stepKey, slot, receiving,
+              num: slot === 'libero' ? oc.liberoNum : oc.nums[slot]
+            })} onLong={setOppSubFor} />
             <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{rally?.step === 'our_serve' ? t('Tap the passer · hold for a sub') : t('Tap the attacker · hold for a sub')}</p>
           </>
         ) : (<>
