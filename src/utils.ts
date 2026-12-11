@@ -1,6 +1,15 @@
 import { GameState, Grade, MatchEvent, Player, Skill, StatEvent, TeamSide } from './types';
 import { courtState, pointLog } from './court';
 
+// IDS-81: Count entered players, not empty roster slots.
+export function countRosterPlayers(
+  players: readonly Pick<Player, 'name' | 'number'>[],
+): number {
+  return players.filter(
+    p => p.name.trim() !== '' || p.number.trim() !== '',
+  ).length;
+}
+
 // Indoor: sets 1-4 to 25, set 5 to 15, win by 2, best of 5
 export function getSetLimit(setNumber: number): number {
   return setNumber >= 5 ? 15 : 25;
