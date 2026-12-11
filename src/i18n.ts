@@ -13,6 +13,7 @@ export function t(s: string, vars?: Record<string, string | number>): string {
 }
 
 export const DE: Record<string, string> = {
+  "Expected receiver": "Erwartete Annahmespielerin",
   "Point history": "Punktverlauf",
   "{team} won the point · {cause}": "{team} gewinnt den Punkt · {cause}",
   "Own team": "Eigenes Team",

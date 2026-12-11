@@ -3,8 +3,9 @@ import { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Delete, X } from 'lucide-react';
 import { COURT_LAYOUT, GameState, OppCat as OppCatT, OppLibero, OppLineup, OppRole } from './types';
-import { catAt, effOf, Line, numsOf, OPP_CATS, oppAtRotation, OppCourt, oppDistribution, oppPassRows, OppPhase, oppSlotShares } from './opp';
+import { catAt, effOf, Line, numsOf, OPP_CATS, oppAtRotation, OppCourt, OppSelection, oppDistribution, oppPassRows, OppPhase, oppSlotShares } from './opp';
 import { PASS_SCALE, TONE_CLASS } from './RallyView';
+import { isExpectedReceiver } from './receptionGuidance';
 
 const ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP'];
 const pct = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`);
@@ -178,8 +179,8 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose }: { setNum: n
 }
 
 // ---------- Live: their court on the Their attack step ----------
-export function OppCourtTiles({ state, setNum, c, selected, onSelect, onLong }: {
-  state: GameState; setNum: number; c: OppCourt; selected: number | null; onSelect: (slot: number) => void; onLong: (slot: number) => void;
+export function OppCourtTiles({ state, setNum, c, selected, onSelect, onLong, receiving = false }: {
+  state: GameState; setNum: number; c: OppCourt; receiving?: boolean; selected: OppSelection; onSelect: (slot: number | "libero") => void; onLong: (slot: number) => void;
 }) {
   const shares = useMemo(() => oppSlotShares(state, setNum, c.rotation, c), [state, setNum, c]);
   return (
@@ -194,18 +195,23 @@ export function OppCourtTiles({ state, setNum, c, selected, onSelect, onLong }: 
             const cat = catAt(role, idx);
             const l: Line | undefined = shares.by[slot];
             const share = shares.total ? (l?.n ?? 0) / shares.total : 0;
-            const sel = !isLib && selected === slot;
+            const sel = isLib ? receiving && selected === 'libero' : selected === slot;
+            const num = isLib ? c.liberoNum : c.nums[slot];
+            const expected = isExpectedReceiver(
+              receiving, isLib ? 'libero' : role,
+              !!num?.trim() && num.trim() !== '?'
+            );
             const showStats = !isLib && role !== 'S' && shares.total > 0;
             return (
               <OppTile key={pos}
-                onTap={() => !isLib && onSelect(slot)} onLong={() => onLong(slot)}
-                className={`h-[68px] xl:h-[84px] rounded-lg flex flex-col items-center justify-center gap-0 px-1 select-none ${sel ? 'border-2 border-[#D9C2FF]' : 'border border-line'} ${isLib ? 'opacity-40' : ''}`}
-                style={{ background: showStats ? heat(share / 0.7) : undefined }}
-                data={{ 'data-opp-slot': String(slot), 'data-opp-lib': isLib ? '1' : '0', 'data-opp-num': isLib ? c.liberoNum : c.nums[slot], 'data-share': String(Math.round(share * 100)) }}>
+                onTap={() => { if (!isLib) onSelect(slot); else if (receiving) onSelect("libero"); }} onLong={() => onLong(slot)}
+                className={`h-[68px] xl:h-[84px] rounded-lg flex flex-col items-center justify-center gap-0 px-1 select-none ${sel ? 'border-2 border-[#D9C2FF]' : 'border border-line'} ${expected ? 'bg-secondary/25' : ''} ${isLib && !receiving ? 'opacity-40' : ''}`}
+                style={{ background: !receiving && showStats ? heat(share / 0.7) : undefined }}
+                data={{ 'data-expected-receiver': expected ? '1' : '0', 'data-opp-slot': String(slot), 'data-opp-lib': isLib ? '1' : '0', 'data-opp-num': isLib ? c.liberoNum : c.nums[slot], 'data-share': String(Math.round(share * 100)) }}>
                 <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
                 <span className="font-display text-[28px] xl:text-[34px] font-bold leading-none">{isLib ? c.liberoNum || 'L' : c.nums[slot]}</span>
                 <span className="font-display text-[11px] font-bold tracking-[0.1em] text-[#C9CBCF]">{isLib ? 'L' : t(cat === 'PIPE' ? 'PIPE' : role)}</span>
-                {showStats && (
+                {expected && <span className="sr-only">{t("Expected receiver")}</span>}{showStats && (
                   <span className="font-display text-[11px] font-bold tracking-[0.04em] flex gap-2">
                     <span>{Math.round(share * 100)}%</span>
                     {l && l.n > 0 && <span className={effTone(effOf(l))}>{t('EFF')} {pct(effOf(l))}</span>}

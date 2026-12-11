@@ -10,10 +10,11 @@ import { currentSetNumber, legalSubsIn, playerLabel, setterFor, subsUsed } from 
 import { computeAlerts, N_MIN } from './alerts';
 import { attackBreakdown, passRows, serveRows, winLoss } from './analysis';
 import { CourtState, positionOf } from './court';
-import { catAt, oppActive, oppCourt, OppCourt } from './opp';
+import { catAt, oppActive, oppCourt, OppCourt, OppSelection, validOppSelection, oppPassAttribution } from './opp';
 import { OppCourtTiles, OppLiberoSheet, OppPanel, OppSubSheet } from './OppViews';
 import { OppAttackEvent, OppLibero, OppRole } from './types';
 import PointHistory from './PointHistory';
+import { isExpectedReceiver } from './receptionGuidance';
 
 interface RallyViewProps {
   gameState: GameState;
@@ -119,7 +120,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   // Selection belongs to one step: a new step starts clean in the same render (no leftover highlight)
   const [pick, setPick] = useState<{ key: string; id: string | null }>({ key: '', id: null });
   const [quickFor, setQuickFor] = useState<string | null>(null);
-  const [oppPick, setOppPick] = useState<{ key: string; slot: number | null }>({ key: '', slot: null });
+  const [oppPick, setOppPick] = useState<{ key: string; slot: OppSelection; liberoNum?: string }>({ key: '', slot: null });
   const [oppSubFor, setOppSubFor] = useState<number | null>(null);
   const [oppLibOpen, setOppLibOpen] = useState(false);
   const oppOn = oppActive(gameState, setNum);
@@ -129,7 +130,9 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const stepKey = rally ? `${rally.id}-${rally.step}-${rally.actions.length}-${rally.history.length}` : 'none';
   const selected = pick.key === stepKey ? pick.id : (serverSuggestion ?? null);
   const setSelected = (id: string | null) => setPick({ key: stepKey, id });
-  const oppSel = oppPick.key === stepKey ? oppPick.slot : null;
+  const oppSel = oppPick.key === stepKey
+    ? validOppSelection(oc, oppPick.slot, rally?.step === 'our_serve', oppPick.liberoNum)
+    : null;
 
   const roleOf = (id: string) => gameState.players.find(p => p.id === id)?.role;
   const nameOf = (id: string) => {
@@ -171,7 +174,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     if (!rally || !selected) return;
     const who = nameOf(selected);
     const code = THEIR_PASS_TO_SERVE[pass];
-    const passer = oppOn && oppSel !== null ? { oppPassSlot: oppSel, oppPassNum: oc.nums[oppSel] } : {};
+    const passer = oppOn ? oppPassAttribution(oc, oppSel) : {};
     const ev: StatEvent = { ...stat(rally, selected, 'serve', code, code === '#' ? 'own' : null), oppPass: pass, ...passer };
     if (code === '#') return commitFrom([...rally.actions, ev], `${who} ace · +1 us`);
     advance(rally, code === '/' ? 'our_attack' : 'opp_attack', [...rally.actions, ev], t('Their pass {c}', { c: codeText(pass) }));
@@ -213,7 +216,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     const last = r.history[r.history.length - 1];
     const afterReception = r.servingTeam === 'own' && last?.step === 'our_serve';
     const serve = afterReception ? r.actions.find((a): a is StatEvent => a.kind === 'stat' && a.skill === 'serve' && !!a.oppPass) : undefined;
-    const slot = oppSel;
+    const slot = typeof oppSel === 'number' ? oppSel : null;
     const posIdx = slot === null ? -1 : oc.posSlot.indexOf(slot);
     return [{ kind: 'oppAttack', id: uid('e'), rallyId: r.id, set: setNum, slot, num: slot === null ? '' : oc.nums[slot],
       cat: slot === null ? null : catAt(oc.roles[slot], posIdx), rot: oc.rotation, code, pass: serve?.oppPass ?? null, timestamp: Date.now() }];
@@ -283,7 +286,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
                 {oc.libero.mode === 'none' ? `L –` : oc.libero.mode === 'two' ? `L #${oc.libero.rec || '?'} · #${oc.libero.def || '?'}` : `L #${oc.libero.rec || '?'}`}
               </button>
             </div>
-            <OppCourtTiles state={gameState} setNum={setNum} c={oc} selected={pickAttacker ? oppSel : null} onSelect={slot => pickAttacker && setOppPick({ key: stepKey, slot: oppSel === slot ? null : slot })} onLong={setOppSubFor} />
+            <OppCourtTiles receiving={rally?.step === "our_serve"} state={gameState} setNum={setNum} c={oc} selected={pickAttacker ? oppSel : null} onSelect={slot => pickAttacker && setOppPick({ key: stepKey, slot: oppSel === slot ? null : slot, liberoNum: slot === 'libero' ? oc.liberoNum : undefined })} onLong={setOppSubFor} />
             <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{rally?.step === 'our_serve' ? t('Tap the passer · hold for a sub') : t('Tap the attacker · hold for a sub')}</p>
           </>
         ) : (<>
@@ -307,7 +310,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
                 const ok = !!(p && rally && isEligible(rally.step, p));
                 return (
                   <CourtSlot key={pos} pos={pos} player={p} label={p ? (p.name.trim() || playerLabel(p, i)) : '–'} selected={!!p && selected === p.id}
-                    dimmed={needsPick && !ok}
+                    dimmed={needsPick && !ok} receiving={rally?.step === 'opp_serve'}
                     onTap={() => { if (!p) return; if (ok) setSelected(p.id); else setQuickFor(p.id); }}
                     onLong={() => p && setQuickFor(p.id)} />
                 );
@@ -658,8 +661,8 @@ function Scale<C extends RatingCode>({ items, cols, disabled, onPick }: { items:
   );
 }
 
-function CourtSlot({ pos, player, label, selected, dimmed, onTap, onLong }: {
-  pos: number; player: Player | null; label: string; selected: boolean; dimmed: boolean; onTap: () => void; onLong: () => void;
+function CourtSlot({ pos, player, label, selected, dimmed, receiving, onTap, onLong }: {
+  pos: number; player: Player | null; label: string; selected: boolean; dimmed: boolean; receiving: boolean; onTap: () => void; onLong: () => void;
 }) {
   const timer = useRef<number | undefined>(undefined);
   const longFired = useRef(false);
@@ -676,20 +679,21 @@ function CourtSlot({ pos, player, label, selected, dimmed, onTap, onLong }: {
   };
   const end = () => { window.clearTimeout(timer.current); origin.current = null; };
   const libero = player?.role === 'libero';
+  const expected = isExpectedReceiver(receiving, player?.role, !!player);
   return (
     <button
       onPointerDown={start} onPointerMove={move} onPointerUp={end}
       onContextMenu={e => { e.preventDefault(); if (origin.current || timer.current) fireLong(); }}
       onClick={() => { if (!longFired.current) onTap(); longFired.current = false; }}
       style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
-      data-slot={label} data-dim={dimmed ? '1' : '0'}
-      className={`h-[68px] xl:h-20 rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 transition-all select-none ${
-        selected ? 'border-[1.5px] border-primary bg-primary/10' : libero ? 'border border-dashed border-mute' : 'border border-line'
-      } ${dimmed ? 'opacity-35' : ''}`}>
+      data-slot={label} data-expected-receiver={expected ? "1" : "0"} data-dim={dimmed ? '1' : '0'}
+      className={`h-[68px] xl:h-20 rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 transition-none select-none ${
+        selected ? 'border-[1.5px] border-primary' : libero ? 'border border-dashed border-mute' : 'border border-line'
+      } ${expected ? 'bg-primary/25' : selected && !receiving ? 'bg-primary/10' : ''} ${dimmed ? 'opacity-35' : ''}`}>
       <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
       {/* Our court shows jersey numbers only; the name is a fallback when no number is set */}
       <span data-jersey className={`font-display ${player?.number.trim() ? 'text-[34px] xl:text-[40px]' : 'text-lg xl:text-xl uppercase'} font-bold leading-none truncate max-w-full ${selected ? 'text-primary' : ''}`}>{player ? (player.number.trim() || label) : label}</span>
-      {player && <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute whitespace-nowrap">{t(ROLE_SHORT[player.role])}</span>}
+      {player && <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute whitespace-nowrap">{t(ROLE_SHORT[player.role])}</span>}{expected && <span className="sr-only">{t("Expected receiver")}</span>}
     </button>
   );
 }
