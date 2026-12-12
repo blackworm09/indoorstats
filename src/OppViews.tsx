@@ -140,10 +140,11 @@ const defaultOppReplaces = (roles: OppRole[]) => {
   return middles.length ? middles : [2, 5];
 };
 
-export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current }: {
+export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current, setupTitle }: {
   current?: boolean;
   setNum: number; initial: OppLineup; onSave: (l: OppLineup) => void; onClose: () => void;
   roster?: OpponentRosterPlayer[]; onBackToRoster?: (lineup: OppLineup) => void;
+  setupTitle?: string;
 }) {
   const [lu, setLu] = useState<OppLineup>(() => (
     initial.libero.mode !== 'none' && initial.libero.replaces.length === 0
@@ -225,7 +226,9 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
         className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden" data-opp-lineup>
         <section className="lg:w-[46%] p-4 lg:p-7 flex flex-col gap-4 lg:gap-5 border-b lg:border-b-0 lg:border-r border-line">
           <div className="flex items-center justify-between">
-            <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{t('Set {n}', { n: setNum })} · <span className="text-secondary">{t('Opponent')}</span></span>
+            <span className="min-w-0 break-words font-display text-3xl font-bold tracking-[0.06em] uppercase">
+              {setupTitle ? <span className="text-secondary">{setupTitle}</span> : <>{t('Set {n}', { n: setNum })} · <span className="text-secondary">{t('Opponent')}</span></>}
+            </span>
             <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
           </div>
           {current && <p className="text-sm text-mute">{t('Enter the current court positions.')}</p>}

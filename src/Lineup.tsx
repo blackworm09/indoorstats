@@ -15,6 +15,7 @@ interface LineupSheetProps {
   onSave: (lineup: SetLineup, scoutOpp: boolean) => void;
   onClose: (() => void) | null; // null = must set a lineup first
   onBackToRoster?: (lineup: SetLineup) => void;
+  setup?: { teamName: string; total: 3 | 5; nextOpponent?: string };
 }
 
 // After a pick, move counterclockwise around the court (rotation order): P1 → P2 → … → P6 → P1
@@ -64,7 +65,7 @@ function initialLineup(initial: SetLineup, players: Player[]): SetLineup {
   return { ...next, liberoReplaces: reconcileLiberoReplaces(next, next.positions, players, custom).replaces };
 }
 
-export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackToRoster }: LineupSheetProps) {
+export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackToRoster, setup }: LineupSheetProps) {
   const [lineup, setLineup] = useState<SetLineup>(() => initialLineup(initial, players));
   const [customLiberoReplaces, setCustomLiberoReplaces] = useState(() => hasCustomLiberoReplaces(initialLineup(initial, players), players));
   const [pendingLiberoReplaces, setPendingLiberoReplaces] = useState<PendingLiberoReplacement[]>([]);
@@ -220,7 +221,9 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
         {/* COURT */}
         <section className="lg:w-[46%] p-4 lg:p-7 flex flex-col gap-4 lg:gap-5 border-b lg:border-b-0 lg:border-r border-line">
           <div className="flex items-center justify-between">
-            <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{onBackToRoster ? `3/3 · ${t('Lineup')}` : t('Set {n}', { n: setNum })}</span>
+            <span className="min-w-0 break-words font-display text-3xl font-bold tracking-[0.06em] uppercase">
+              {setup ? <>3/{setup.total} · {t('Lineup')} · <span className="text-primary">{setup.teamName}</span></> : t('Set {n}', { n: setNum })}
+            </span>
             {onClose && <button onClick={onClose} aria-label={t('Cancel')} className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>}
           </div>
           <div className="border-t-[3px] border-ink pt-4">
@@ -347,14 +350,16 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
             </div>
           )}
 
-          <div className="mt-auto pt-4 flex gap-2">
+          <div className="mt-auto pt-4 flex flex-wrap gap-2">
             {onBackToRoster && (
               <button onClick={() => onBackToRoster(lineup)} className="px-3 h-14 rounded-lg border border-line font-display font-bold uppercase">{t('Match roster')}</button>
             )}
-            <button onClick={() => canGo && onSave(lineup, true)} disabled={!canGo} data-scout-opp
-              className="flex-1 h-14 rounded-lg border-[1.5px] border-secondary text-secondary font-display text-base font-bold tracking-[0.1em] uppercase disabled:opacity-35">{t('Scout opponent')}</button>
-            <button onClick={() => canGo && onSave(lineup, false)} disabled={!canGo} data-lineup-go
-              className="flex-1 h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35">{filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}</button>
+            {(!setup || setup.nextOpponent) && <button onClick={() => canGo && onSave(lineup, true)} disabled={!canGo} data-scout-opp
+              className="flex-1 min-h-14 min-w-0 break-words px-3 rounded-lg border-[1.5px] border-secondary text-secondary font-display text-base font-bold tracking-[0.1em] uppercase disabled:opacity-35">
+              {setup ? `${t('Next')} · ${t('Opponent roster')} · ${setup.nextOpponent}` : t('Scout opponent')}
+            </button>}
+            {!setup?.nextOpponent && <button onClick={() => canGo && onSave(lineup, false)} disabled={!canGo} data-lineup-go
+              className="flex-1 h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35">{filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}</button>}
           </div>
         </section>
       </motion.div>

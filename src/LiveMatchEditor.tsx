@@ -1,84 +1,220 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { MatchFields } from './Home';
 import { t } from './i18n';
-import { correctRoster, removalProblem } from './matchRoster';
-import { activePlayers, hasPlayerReference, validateRoster } from './roster';
-import { buttonClass, newRosterPlayer, primaryClass, RosterEditor } from './RosterEditor';
-import { GameState, Player } from './types';
-import { localDate, parseMatchDate, playerLabel, validMatchDate } from './utils';
+import { removalProblem } from './matchRoster';
+import { activePlayers, hasPlayerReference, MAX_MATCH_PLAYERS } from './roster';
+import { buttonClass, primaryClass, RosterEditor } from './RosterEditor';
+import { useRosterDialogFocus } from './rosterDialogFocus';
+import { commitRosterDraft, createRosterDraft, planRosterSave, type RosterDraft } from './rosterAutosave';
+import type { GameState, Player } from './types';
+import { playerLabel } from './utils';
 
-export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, confirm }: {
+type Decision = { kind: 'remove'; id: string; label: string } | { kind: 'discard' };
+const saveError = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
+
+export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose, getSavedState, isStorageCurrent }: {
   state: GameState;
   teamPlayers: Player[];
-  onSave: (next: GameState) => void;
+  teamName?: string;
+  onSave: (expected: GameState, next: GameState) => boolean;
   onClose: () => void;
-  confirm: (message: string, apply: () => void) => void;
+  getSavedState: () => GameState;
+  isStorageCurrent: () => boolean;
 }) {
-  const [roster, setRoster] = useState(() => [...state.players, ...teamPlayers.filter(p => !state.players.some(x => x.id === p.id))]);
-  const oldPlayers = activePlayers(state);
-  const [selected, setSelected] = useState(() => oldPlayers.map(p => p.id));
-  const initialDate = validMatchDate(state.matchDate) ? state.matchDate : localDate(parseMatchDate(state.matchDate));
-  const [date, setDate] = useState(validMatchDate(initialDate) ? initialDate : '');
-  const [opponent, setOpponent] = useState(state.opponentName);
-  const [subLimit, setSubLimit] = useState(state.subLimit);
+  const [draft, setDraft] = useState(() => createRosterDraft(state, teamPlayers));
+  const draftRef = useRef(draft);
+  const baseRef = useRef(state);
+  const latestState = useRef(state);
+  useLayoutEffect(() => { latestState.current = state; }, [state]);
+  const approvedRemovals = useRef(new Set<string>());
+  const lastFailure = useRef<RosterDraft | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const current = roster.filter(p => selected.includes(p.id));
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [decision, setDecision] = useState<Decision | null>(null);
+  const decisionRef = useRef<Decision | null>(null);
+  const dialog = useRosterDialogFocus();
+  const confirmation = useRosterDialogFocus(decision !== null);
+  const confirmationOpener = useRef<HTMLElement | null>(null);
+  const backdrop = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const locked = new Set(state.players.filter(p => hasPlayerReference(state, p.id)).map(p => p.id));
-  const rosterChanged = current.length !== oldPlayers.length || current.some(p => !oldPlayers.includes(p));
-  const removed = oldPlayers.filter(p => !selected.includes(p.id));
-  const added = current.some(p => !oldPlayers.some(old => old.id === p.id));
+  const statisticIds = new Set(getSavedState().events.flatMap(e => e.kind === 'stat' ? [e.playerId] : []));
+  const plan = planRosterSave(baseRef.current, draft, approvedRemovals.current);
+  const saved = !saveFailed && plan.kind === 'unchanged' && getSavedState() === baseRef.current
+    && state === baseRef.current && isStorageCurrent();
+  const visibleProblem = problem ?? (saveFailed ? saveError : null);
 
-  const toggle = (id: string) => {
-    const removing = selected.includes(id);
-    const reason = removing && oldPlayers.some(p => p.id === id) ? removalProblem(state, id) : null;
-    if (reason) { setProblem(reason); return; }
+  function update(next: RosterDraft) {
+    draftRef.current = next;
+    setDraft(next);
+    lastFailure.current = null;
     setProblem(null);
-    setSelected(prev => removing ? prev.filter(value => value !== id) : [...prev, id]);
-  };
-  const addPlayer = () => {
-    const p = newRosterPlayer(roster);
-    setRoster(prev => [...prev, p]);
-    setSelected(prev => [...prev, p.id]);
-  };
-  const save = () => {
-    const corrected = rosterChanged ? correctRoster(state, current) : state;
-    if (!corrected) { setProblem('The roster change could not be applied safely.'); return; }
-    const next = {
-      ...corrected, subLimit,
-      opponentName: opponent === state.opponentName ? state.opponentName : opponent.trim(),
-      matchDate: date === initialDate ? state.matchDate : date,
+  }
+
+  function ask(next: Decision | null) {
+    if (next && document.activeElement instanceof HTMLElement) confirmationOpener.current = document.activeElement;
+    decisionRef.current = next;
+    setDecision(next);
+    if (!next) queueMicrotask(() => {
+      const opener = confirmationOpener.current;
+      if (opener?.isConnected && !opener.closest('[inert]')) opener.focus({ preventScroll: true });
+    });
+  }
+
+  // IDS-125: refs serialize synchronous input/blur/click transactions even before
+  // React renders the next draft. Failure leaves both the previous state and draft intact.
+  function tryCommit(retry = false): boolean {
+    if (decisionRef.current) return false;
+    const current = draftRef.current;
+    const base = baseRef.current;
+    if (!retry && lastFailure.current === current) return false;
+    const result = commitRosterDraft(base, current, approvedRemovals.current, (expected, next) =>
+      latestState.current === expected && getSavedState() === expected && onSave(expected, next),
+      () => latestState.current === base && getSavedState() === base && isStorageCurrent());
+    if (result.kind === 'unchanged') {
+      lastFailure.current = null;
+      approvedRemovals.current.clear();
+      setSaveFailed(false);
+      setProblem(null);
+      return true;
+    }
+    if (result.kind === 'invalid') {
+      setProblem(result.reason);
+      return false;
+    }
+    if (result.kind === 'failed') {
+      lastFailure.current = current;
+      setSaveFailed(true);
+      setProblem(saveError);
+      return false;
+    }
+    setSaveFailed(false);
+    baseRef.current = result.state;
+    latestState.current = result.state;
+    approvedRemovals.current.clear();
+    // Keep the entire visible pool and its ordering; normalize saved attributes.
+    const normalized = createRosterDraft(result.state, current.players);
+    const byId = new Map(normalized.players.map(p => [p.id, p]));
+    update({ ...normalized, players: current.players.map(p => byId.get(p.id) ?? p) });
+    return true;
+  }
+
+  function change(values: Partial<RosterDraft>, complete: boolean) {
+    if (decisionRef.current) return;
+    update({ ...draftRef.current, ...values });
+    if (complete) tryCommit();
+  }
+
+  function deselect(id: string) {
+    change({ selected: draftRef.current.selected.filter(value => value !== id) }, true);
+  }
+
+  function toggle(id: string) {
+    if (decisionRef.current) return;
+    const current = draftRef.current;
+    const base = baseRef.current;
+    if (current.selected.includes(id)) {
+      if (activePlayers(base).some(p => p.id === id)) {
+        const reason = removalProblem(base, id);
+        if (reason) { setProblem(reason); return; }
+        if (hasPlayerReference(base, id)) {
+          const p = base.players.find(p => p.id === id)!;
+          ask({ kind: 'remove', id, label: playerLabel(p) });
+          return;
+        }
+      }
+      deselect(id);
+    } else {
+      if (current.selected.length >= MAX_MATCH_PLAYERS) { setProblem('Select at most 14 players.'); return; }
+      approvedRemovals.current.delete(id);
+      change({ selected: [...current.selected, id] }, true);
+    }
+  }
+
+  function addPlayer(p: Player) {
+    if (decisionRef.current) return;
+    const current = draftRef.current;
+    if (current.selected.length >= MAX_MATCH_PLAYERS) { setProblem('Select at most 14 players.'); return; }
+    change({ players: [...current.players, p], selected: [...current.selected, p.id] }, false);
+  }
+
+  function editPlayer(player: Player) {
+    const current = draftRef.current;
+    const previous = current.players.find(p => p.id === player.id);
+    if (!previous || !current.selected.includes(player.id)) return;
+    const rendered = draft.players.find(p => p.id === player.id);
+    if (!rendered) return;
+    // Apply only the field(s) changed by this event, not a stale rendered row.
+    const edited = { ...previous,
+      ...(player.name !== rendered.name ? { name: player.name } : {}),
+      ...(player.number !== rendered.number ? { number: player.number } : {}),
+      ...(player.role !== rendered.role ? { role: player.role } : {}),
     };
-    const apply = () => onSave(next);
-    const historical = removed.filter(p => locked.has(p.id));
-    if (historical.length) {
-      confirm(t('Apply roster changes? The match history for {players} is preserved.', { players: historical.map(p => playerLabel(p)).join(', ') }), apply);
-    } else if (added || removed.length) {
-      confirm(t('Apply the changes to the match roster?'), apply);
-    } else apply();
-  };
+    change({ players: current.players.map(p => p.id === player.id ? edited : p) }, previous.role !== edited.role);
+  }
+
+  function requestClose() {
+    if (decisionRef.current) return;
+    if (tryCommit()) onClose();
+    else ask({ kind: 'discard' });
+  }
+
+  function acceptDecision() {
+    const pending = decisionRef.current;
+    ask(null);
+    if (pending?.kind === 'discard') onClose();
+    if (pending?.kind === 'remove') {
+      approvedRemovals.current.add(pending.id);
+      deselect(pending.id);
+    }
+  }
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/80 flex items-end sm:items-center justify-center">
-      <div role="dialog" aria-modal="true" aria-label={t('Match roster')}
-        className="bg-surface text-ink border border-line rounded-t-2xl sm:rounded-2xl max-h-[96dvh] w-full max-w-5xl overflow-y-auto p-5 space-y-4">
-        <h2 className="font-display text-3xl font-bold uppercase">{t('Match roster')}</h2>
-        <MatchFields opponent={opponent} date={date} setOpponent={setOpponent} setDate={setDate} />
-        <div className="flex items-center gap-2">
-          <span>{t('Subs per set')}</span>
-          <button onClick={() => setSubLimit(value => Math.max(0, value - 1))} className={buttonClass} aria-label="−">−</button>
-          <output>{subLimit}</output>
-          <button onClick={() => setSubLimit(value => value + 1)} className={buttonClass} aria-label="+">+</button>
+    <div className="fixed inset-0 z-[100] bg-black/80 flex items-end sm:items-center justify-center"
+      onPointerDown={e => { backdrop.current = e.target === e.currentTarget ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null; }}
+      onPointerMove={e => { const p = backdrop.current; if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) p.moved = true; }}
+      onPointerCancel={() => { backdrop.current = null; }}
+      onClick={e => { const p = backdrop.current; backdrop.current = null; if (e.target === e.currentTarget && p && !p.moved) requestClose(); }}>
+      <div ref={dialog} role="dialog" aria-modal={!decision} aria-labelledby="live-roster-title" tabIndex={-1} inert={!!decision}
+        className="bg-surface text-ink border border-line rounded-t-2xl sm:rounded-2xl max-h-[96dvh] w-full max-w-5xl flex flex-col overflow-hidden"
+        onBlur={e => { if (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') tryCommit(); }}
+        onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') { e.preventDefault(); e.target.blur(); } }}>
+        <header className="flex shrink-0 items-center justify-between gap-3 p-4 border-b border-line">
+          <h2 id="live-roster-title" className="min-w-0 break-words font-display text-3xl font-bold uppercase">
+            {t('Match roster')} · <span className="text-primary">{state.teamName || teamName || t('Team')}</span>
+          </h2>
+          <button type="button" className={`${buttonClass} shrink-0 !px-3`} aria-label={t('Close roster')} onClick={requestClose}><X aria-hidden="true" className="size-6" /></button>
+        </header>
+        <div className="min-h-0 overflow-y-auto p-4 space-y-4">
+          <MatchFields opponent={draft.opponent} date={draft.date}
+            setOpponent={opponent => change({ opponent }, false)} setDate={date => change({ date }, false)} />
+          <div className="flex items-center gap-2">
+            <span>{t('Subs per set')}</span>
+            <button onClick={() => change({ subLimit: Math.max(0, draftRef.current.subLimit - 1) }, true)} className={buttonClass} aria-label="−">−</button>
+            <output>{draft.subLimit}</output>
+            <button onClick={() => change({ subLimit: draftRef.current.subLimit + 1 }, true)} className={buttonClass} aria-label="+">+</button>
+          </div>
+          <RosterEditor players={draft.players} selected={draft.selected} locked={locked} onToggle={toggle} onAdd={addPlayer}
+            checkboxList statisticIds={statisticIds} allowReferencedNumberEdit onChange={editPlayer} />
         </div>
-        <RosterEditor players={roster} selected={selected} locked={locked} onToggle={toggle} onAdd={addPlayer}
-          onChange={player => setRoster(prev => prev.map(p => p.id === player.id ? player : p))} />
-        {problem && <p role="alert" className="text-bad">{t(problem)}</p>}
-        <div className="flex gap-2">
-          <button onClick={onClose} className={buttonClass}>{t('Cancel')}</button>
-          <button onClick={save} className={primaryClass}
-            disabled={(opponent !== state.opponentName && !opponent.trim()) || (date !== initialDate && !validMatchDate(date))
-              || (rosterChanged && !validateRoster(current).valid)}>{t('Save')}</button>
-        </div>
+        <footer className="shrink-0 p-3 border-t border-line space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <p role="status" className={saved ? 'text-good text-sm' : 'text-mute text-sm'}>{t(saved ? 'Roster saved' : 'Roster not saved')}</p>
+            {lastFailure.current === draft && <button className={buttonClass} onClick={() => tryCommit(true)}>{t('Retry')}</button>}
+          </div>
+          {visibleProblem && <p role="alert" className="text-bad text-sm">{t(visibleProblem)}</p>}
+        </footer>
       </div>
+      {decision && <div className="fixed inset-0 z-[110] bg-black/80 grid place-items-center p-5">
+        <div ref={confirmation} role="dialog" aria-modal="true" aria-labelledby="roster-confirmation-title" tabIndex={-1}
+          className="bg-surface border border-line rounded-xl p-5 space-y-4 w-full max-w-sm">
+          <p id="roster-confirmation-title">{decision.kind === 'discard' ? t('Discard unsaved roster changes?') : t('Apply roster changes? The match history for {players} is preserved.', { players: decision.label })}</p>
+          <div className="flex flex-wrap gap-2">
+            <button className={buttonClass} onClick={() => ask(null)}>{t(decision.kind === 'discard' ? 'Keep editing' : 'Cancel')}</button>
+            <button className={primaryClass} onClick={acceptDecision}>{t(decision.kind === 'discard' ? 'Discard unsaved changes' : 'Apply')}</button>
+          </div>
+        </div>
+      </div>}
     </div>
   );
 }

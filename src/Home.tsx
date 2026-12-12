@@ -4,11 +4,12 @@ import { ChevronRight, Settings, X } from 'lucide-react';
 import { GameState, OppLineup, OpponentRosterPlayer, Player, SetLineup } from './types';
 import { SavedMatch, Team } from './storage';
 import { currentSetNumber, localDate, parseMatchDate, scoreForSet, validMatchDate } from './utils';
-import { buttonClass, inputClass, newRosterPlayer, primaryClass, RosterEditor } from './RosterEditor';
+import { buttonClass, inputClass, primaryClass, RosterEditor } from './RosterEditor';
 import { usableLineup, validateRoster } from './roster';
 import { LineupSheet } from './Lineup';
 import { defaultLineup } from './court';
-import { emptyOpponentDraft, OpponentSetupFlow } from './OpponentRosterEditor';
+import { newMatchOpponentDraft, OpponentSetupFlow } from './OpponentRosterEditor';
+import { useRosterDialogFocus } from './rosterDialogFocus';
 
 const dateOf = (iso: string) => { const d = parseMatchDate(iso); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`; };
 
@@ -80,15 +81,16 @@ export function Home({ state, running, over, matches, onResume, onNew, onOpen, o
   );
 }
 
-export function MatchFields({ opponent, date, setOpponent, setDate }: {
+export function MatchFields({ opponent, date, setOpponent, setDate, hideOpponent = false }: {
   opponent: string; date: string; setOpponent: (value: string) => void; setDate: (value: string) => void;
+  hideOpponent?: boolean;
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1">
+      {!hideOpponent && <label className="grid gap-1">
         <span>{t('Opponent')}</span>
         <input value={opponent} onChange={e => setOpponent(e.target.value)} className={inputClass} data-setup-opp required />
-      </label>
+      </label>}
       <label className="grid gap-1">
         <span>{t('Match date')}</span>
         <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputClass} required />
@@ -97,35 +99,104 @@ export function MatchFields({ opponent, date, setOpponent, setDate }: {
   );
 }
 
-export function Setup({ teams, prepare, onStart, onClose }: {
+function teamChoiceLabel(team: Team, choices: Team[]) {
+  const name = team.name || t('Team');
+  const namesakes = choices.filter(option => (option.name || t('Team')) === name);
+  return namesakes.length > 1 ? `${name} (${namesakes.indexOf(team) + 1})` : name;
+}
+
+export function Setup({ teams, prepare, renameTeam, onStart, onClose }: {
   teams: Team[];
   prepare: (team: Team, players: Player[], opponent: string, date: string) => GameState;
+  renameTeam: (team: Team, name: string) => boolean;
   onStart: (state: GameState, lineup: SetLineup, opponent?: { roster: OpponentRosterPlayer[]; lineup: OppLineup }) => boolean;
   onClose: () => void;
 }) {
   const [step, setStep] = useState(1);
   const [pick, setPick] = useState(teams.find(team => team.isDefault)?.id ?? '');
-  const [opp, setOpp] = useState('');
+  const [opponentId, setOpponentId] = useState('');
+  const [manualOpponent, setManualOpponent] = useState('');
+  const [acceptedManualOpponent, setAcceptedManualOpponent] = useState('');
+  const [scouting, setScouting] = useState(false);
   const [date, setDate] = useState(() => localDate());
   const team = teams.find(x => x.id === pick);
+  const opponentChoices = teams.filter(x => x.id !== pick);
+  const opponentTeam = opponentChoices.find(x => x.id === opponentId);
+  const opponentName = (opponentTeam ? opponentTeam.name : manualOpponent).trim();
+  const teamName = team?.name || t('Team');
+  const total = scouting ? 5 : 3;
   const [pool, setPool] = useState<Player[]>(() => team?.players ?? []);
   const [selected, setSelected] = useState<string[]>([]);
   const [draftLineup, setDraftLineup] = useState<SetLineup | null>(null);
-  const [opponentDraft, setOpponentDraft] = useState(emptyOpponentDraft);
-  const [nextTeam, setNextTeam] = useState<Team | null>(null);
+  const [opponentDraft, setOpponentDraft] = useState(() => newMatchOpponentDraft());
+  const [opponentDirty, setOpponentDirty] = useState(false);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<{ message: string; label: string; apply: () => void } | null>(null);
+  const confirmDialog = useRosterDialogFocus(confirmation !== null);
   const roster = pool.filter(p => selected.includes(p.id));
+  const ownDirty = !!team && (pool !== team.players || selected.length > 0 || !!draftLineup);
 
-  const chooseTeam = (next: Team) => {
-    setPick(next.id);
-    setPool(next.players);
-    setSelected([]);
-    setDraftLineup(null);
-    setOpponentDraft(emptyOpponentDraft());
-    setNextTeam(null);
-  };
+  function guardChange(dirty: boolean, message: string, label: string, apply: () => void) {
+    if (dirty) setConfirmation({ message, label, apply });
+    else apply();
+  }
+
+  function resetOpponent(next?: Team) {
+    setOpponentDraft(newMatchOpponentDraft(next?.players));
+    setOpponentDirty(false);
+  }
+
+  function chooseTeam(next: Team) {
+    const sameAsOpponent = next.id === opponentId;
+    guardChange(ownDirty || nameDraft !== null || (sameAsOpponent && opponentDirty),
+      sameAsOpponent ? 'Changing teams clears the own roster and lineup and removes this opponent.'
+        : 'Changing teams clears the selected roster and lineup.', 'Change team', () => {
+        setPick(next.id);
+        setPool(next.players);
+        setSelected([]);
+        setDraftLineup(null);
+        setNameDraft(null);
+        setNameError(null);
+        if (sameAsOpponent) {
+          setOpponentId('');
+          resetOpponent();
+        }
+      });
+  }
+
+  function goToRoster() {
+    const editedManualName = !opponentTeam && acceptedManualOpponent !== opponentName;
+    guardChange(editedManualName && opponentDirty, 'Changing the opponent clears the opponent roster and lineup.', 'Change opponent', () => {
+      if (editedManualName) {
+        setAcceptedManualOpponent(opponentName);
+        resetOpponent();
+      }
+      setStep(2);
+    });
+  }
+
+  function requestClose() {
+    guardChange(ownDirty || opponentDirty || nameDraft !== null, 'Discard the match setup?', 'Discard', onClose);
+  }
+
+  function saveName(value: string) {
+    if (!team || nameDraft === null) return;
+    const name = value.trim();
+    if (!name) {
+      setNameError('Enter a team name.');
+      return;
+    }
+    if (name !== team.name && !renameTeam(team, name)) {
+      setNameError('Changes could not be saved on this device. Check available storage or reload if another tab changed the data.');
+      return;
+    }
+    setNameDraft(null);
+    setNameError(null);
+  }
+
   const updatePlayer = (player: Player) => setPool(prev => prev.map(p => p.id === player.id ? player : p));
-  const addPlayer = () => {
-    const player = newRosterPlayer(pool);
+  const addPlayer = (player: Player) => {
     setPool(prev => [...prev, player]);
     setSelected(prev => [...prev, player.id]);
   };
@@ -136,74 +207,117 @@ export function Setup({ teams, prepare, onStart, onClose }: {
   };
   const canLineup = roster.filter(p => p.role !== 'libero').length >= 6;
 
+  let screen;
   if (step === 4 && team && draftLineup) {
-    return <OpponentSetupFlow setNum={1} draft={opponentDraft} onChange={setOpponentDraft} onClose={onClose}
+    screen = <OpponentSetupFlow setNum={1} draft={opponentDraft} opponentName={opponentName} onClose={requestClose}
+      onChange={draft => { setOpponentDraft(draft); setOpponentDirty(true); }}
       onBack={() => setStep(3)}
       onSave={(players, lineup) => {
-        onStart(prepare(team, roster, opp.trim(), date), draftLineup, { roster: players, lineup });
+        onStart(prepare(team, roster, opponentName, date), draftLineup, { roster: players, lineup });
       }} />;
-  }
-
-  if (step === 3 && team) {
-    const state = prepare(team, roster, opp.trim(), date);
+  } else if (step === 3 && team) {
+    const state = prepare(team, roster, opponentName, date);
     const initial = draftLineup ? usableLineup(draftLineup, roster) : defaultLineup(state, 1);
-    return <LineupSheet players={roster} setNum={1} initial={initial} onClose={onClose}
+    screen = <LineupSheet players={roster} setNum={1} initial={initial} onClose={requestClose}
+      setup={{ teamName, total, nextOpponent: scouting ? opponentName : undefined }}
       onBackToRoster={lineup => { setDraftLineup(lineup); setStep(2); }}
       onSave={(lineup, scoutOpp) => {
         if (!scoutOpp) { onStart(state, lineup); return; }
         setDraftLineup(lineup);
         setStep(4);
       }} />;
-  }
-
-  return (
+  } else screen = (
     <div className="h-[100dvh] flex flex-col bg-background text-ink font-sans" data-setup>
-      <TopBar right={<button onClick={onClose} aria-label={t('Cancel')} className={buttonClass}><X className="w-5 h-5" /></button>} />
+      <TopBar right={<button onClick={requestClose} aria-label={t('Cancel')} className={buttonClass}><X className="w-5 h-5" /></button>} />
+      <header className="shrink-0 border-b border-line bg-background">
+        <div className="max-w-4xl mx-auto px-5 py-3 space-y-2">
+          <h1 className="font-display text-3xl font-bold uppercase">{step}/{total} · {t(step === 1 ? 'New match' : 'Match roster')}</h1>
+          {step === 2 && team && <>
+            <input aria-label={t('Team name')} value={nameDraft ?? team.name} placeholder={t('Team')}
+              onChange={e => { setNameDraft(e.target.value); setNameError(null); }}
+              onBlur={e => saveName(e.currentTarget.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); }
+              }}
+              aria-invalid={!!nameError} aria-describedby={nameError ? 'setup-name-error' : undefined}
+              className={`${inputClass} w-full max-w-lg text-primary font-bold`} />
+            {nameError && <p id="setup-name-error" role="alert" className="text-sm text-bad">{t(nameError)}</p>}
+          </>}
+        </div>
+      </header>
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-4xl mx-auto px-5 py-8 flex flex-col gap-5">
-          <h1 className="font-display text-3xl font-bold uppercase">{step}/3 · {t(step === 1 ? 'New match' : 'Match roster')}</h1>
+        <div className="max-w-4xl mx-auto px-5 py-5 flex flex-col gap-5">
           {step === 1 ? (
             <>
               <fieldset className="space-y-2">
                 <legend>{t('Team')}</legend>
                 <div className="flex flex-wrap gap-2">
                   {teams.map(x => (
-                    <button key={x.id} aria-pressed={pick === x.id} onClick={() => {
-                      if (x.id !== pick) selected.length || draftLineup ? setNextTeam(x) : chooseTeam(x);
-                    }} data-setup-team={x.name} className={`${buttonClass} ${pick === x.id ? 'border-primary text-primary' : ''}`}>
-                      {x.name || t('Team')}
+                    <button key={x.id} aria-pressed={pick === x.id} onClick={() => { if (x.id !== pick) chooseTeam(x); }}
+                      data-setup-team={x.name} className={`${buttonClass} max-w-full break-words ${pick === x.id ? 'border-primary text-primary' : ''}`}>
+                      {teamChoiceLabel(x, teams)}
                     </button>
                   ))}
                 </div>
               </fieldset>
-              <MatchFields opponent={opp} date={date} setOpponent={setOpp} setDate={setDate} />
-              <button onClick={() => setStep(2)} disabled={!team || !opp.trim() || !validMatchDate(date)}
-                data-setup-go className={primaryClass}>{t('Next')} · {t('Match roster')}</button>
+              <label className="grid gap-1">
+                <span>{t('Opponent')}</span>
+                <select value={opponentId} className={`${inputClass} text-secondary`} onChange={e => {
+                  const id = e.currentTarget.value;
+                  guardChange(opponentDirty, 'Changing the opponent clears the opponent roster and lineup.', 'Change opponent', () => {
+                    setOpponentId(id);
+                    resetOpponent(opponentChoices.find(option => option.id === id));
+                  });
+                }}>
+                  <option value="">{t('Enter opponent manually')}</option>
+                  {opponentChoices.map(option => <option key={option.id} value={option.id}>{teamChoiceLabel(option, teams)}</option>)}
+                </select>
+              </label>
+              <MatchFields opponent={manualOpponent} date={date} setOpponent={setManualOpponent} setDate={setDate}
+                hideOpponent={!!opponentTeam} />
+              <label className="flex min-h-11 items-center gap-2 text-secondary">
+                <input type="checkbox" className="size-5 accent-secondary" checked={scouting} onChange={e => {
+                  const enabled = e.currentTarget.checked;
+                  guardChange(!enabled && opponentDirty, 'Turning off scouting clears the opponent roster and lineup.', 'Turn off scouting', () => {
+                    setScouting(enabled);
+                    if (!enabled) resetOpponent(opponentTeam);
+                  });
+                }} />
+                {t('Scout opponent')}
+              </label>
+              <button onClick={goToRoster} disabled={!team || !opponentName || !validMatchDate(date)}
+                data-setup-go className={`${primaryClass} break-words`}>{t('Next')} · {t('Match roster')} · {teamName}</button>
             </>
           ) : (
             <>
-              <RosterEditor players={pool} onChange={updatePlayer} onAdd={addPlayer} selected={selected} onToggle={toggle} />
-              {!canLineup && <p className="text-mute">{t('Select at least six non-libero players for the lineup.')}</p>}
+              <RosterEditor players={pool} onChange={updatePlayer} onAdd={addPlayer} selected={selected} onToggle={toggle} checkboxList />
+              <p aria-hidden={canLineup} className={`text-mute ${canLineup ? 'invisible' : ''}`}>
+                {t('Select at least six non-libero players for the lineup.')}
+              </p>
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => setStep(1)} className={buttonClass}>{t('Back')}</button>
                 <button onClick={() => setStep(3)} disabled={!validateRoster(roster).valid || !canLineup}
-                  className={primaryClass}>{t('Next')} · {t('Lineup')}</button>
+                  className={`${primaryClass} max-w-full break-words`}>{t('Next')} · {t('Lineup')} · {teamName}</button>
               </div>
             </>
           )}
         </div>
       </div>
-      {nextTeam && (
-        <div className="fixed inset-0 z-[140] bg-black/80 grid place-items-center p-5">
-          <div role="dialog" aria-modal="true" className="bg-card rounded-xl border border-line p-5 space-y-3">
-            <p>{t('Changing teams clears the selected roster and lineup.')}</p>
+    </div>
+  );
+  return <>
+    <div inert={!!confirmation}>{screen}</div>
+    {confirmation && (
+        <div className="fixed inset-0 z-[145] bg-black/80 text-ink grid place-items-center p-5">
+          <div ref={confirmDialog} role="dialog" aria-modal="true" tabIndex={-1} aria-labelledby="setup-confirmation-title"
+            className="bg-card rounded-xl border border-line p-5 space-y-3">
+            <p id="setup-confirmation-title">{t(confirmation.message)}</p>
             <div className="flex flex-wrap gap-2">
-              <button className={buttonClass} onClick={() => setNextTeam(null)}>{t('Cancel')}</button>
-              <button className={primaryClass} onClick={() => chooseTeam(nextTeam)}>{t('Change team')}</button>
+              <button className={buttonClass} onClick={() => setConfirmation(null)}>{t('Cancel')}</button>
+              <button className={primaryClass} onClick={() => { setConfirmation(null); confirmation.apply(); }}>{t(confirmation.label)}</button>
             </div>
           </div>
         </div>
       )}
-    </div>
-  );
+  </>;
 }

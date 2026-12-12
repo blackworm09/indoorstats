@@ -36,8 +36,9 @@ export function correctRoster(state: GameState, selected: Player[]): GameState |
   const known = new Set(state.players.map(p => p.id));
   for (const previous of state.players) {
     const updated = incoming.get(previous.id);
+    // IDS-125 A12: jersey number is a correctable display attribute; all references retain the player ID.
     if (updated && hasPlayerReference(state, previous.id)
-      && (updated.role !== previous.role || updated.number !== previous.number || updated.name !== previous.name)) return null;
+      && (updated.role !== previous.role || updated.name !== previous.name)) return null;
   }
   return {
     ...state,

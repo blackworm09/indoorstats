@@ -113,7 +113,21 @@ export function openLocalData() {
     legacyTeamId: loadCurrentTeamId(),
     matches: [...archivedMatches, ...(legacyArchives.value ?? [])],
     invalid: teams.invalid || active.invalid || legacyArchives.invalid || !!roster?.invalid,
+    // IDS-125 RV-B02: a no-op may clear a failed draft only if the confirmed bytes still exist.
+    isActiveCurrent: () => {
+      try { return !active.invalid && active.raw !== null && localStorage.getItem(MATCH_KEY) === active.raw; }
+      catch { return false; }
+    },
     saveTeams: (next: Team[]) => !roster?.invalid && commit(TEAMS_KEY, teams, next),
+    // IDS-133: rename one team using the stored records, including unmodified legacy fields.
+    renameTeam: (team: Team, name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed || roster?.invalid) return false;
+      const existing = teams.value ?? [];
+      if (!existing.length) return commit(TEAMS_KEY, teams, [{ ...team, name: trimmed }]);
+      if (!existing.some(record => record.id === team.id)) return false;
+      return commit(TEAMS_KEY, teams, existing.map(record => record.id === team.id ? { ...record, name: trimmed } : record));
+    },
     // IDS-82 AK82-03/06: commit the replacement and archive together. Legacy archive bytes stay in their original key.
     saveActive: (next: GameState, archive?: SavedMatch) => {
       if (archive && (legacyArchives.invalid || roster?.invalid)) return false;

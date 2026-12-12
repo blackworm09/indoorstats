@@ -164,4 +164,29 @@ describe('local data storage', () => {
     expect(loaded.active?.activeRosterIds).toBeUndefined();
     expect(memory.get('indoorstats_roster')).toBe(JSON.stringify(old.players));
   });
+
+  it('renames only the chosen team and leaves active and archived snapshots intact', () => {
+    const active = { ...makeGame(), teamId: 'selected', teamName: 'Before' };
+    const selected: Team = { id: 'selected', name: 'Before', players: active.players, subLimit: 9, isDefault: true };
+    const other = { ...selected, id: 'other', isDefault: false };
+    expect(saveTeams([selected, other])).toBe(true);
+    memory.set('indoorstats_match', JSON.stringify(active));
+    const history = JSON.stringify([{ id: 'archive', teamId: 'selected', teamName: 'Before', savedAt: 1, state: active }]);
+    memory.set('indoorstats_matches', history);
+
+    expect(openLocalData().renameTeam({ ...selected, players: [] }, '  New name  ')).toBe(true);
+    expect(openLocalData().teams).toEqual([{ ...selected, name: 'New name' }, other]);
+    expect(memory.get('indoorstats_match')).toBe(JSON.stringify(active));
+    expect(memory.get('indoorstats_matches')).toBe(history);
+  });
+
+  it('persists the fallback under the same ID and rejects blank names and stale writes', () => {
+    const fallback: Team = { id: 'fallback', name: 'My team', players: [], subLimit: 8 };
+    expect(openLocalData().renameTeam(fallback, '   ')).toBe(false);
+    expect(memory.has('indoorstats_teams')).toBe(false);
+    const stale = openLocalData();
+    expect(openLocalData().renameTeam(fallback, 'First season')).toBe(true);
+    expect(stale.renameTeam(fallback, 'Stale name')).toBe(false);
+    expect(openLocalData().teams).toEqual([{ ...fallback, name: 'First season' }]);
+  });
 });

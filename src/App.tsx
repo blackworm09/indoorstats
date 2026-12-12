@@ -96,8 +96,8 @@ export default function App() {
 
   const notify = (message: string) => setConfirmState({ message: t(message), confirmLabel: 'OK', onConfirm: () => {} });
   const storageMessage = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
-  const persistMatch = (next: GameState, archive?: Parameters<typeof local.saveActive>[1]) => {
-    if (!local.saveActive(next, archive)) { notify(storageMessage); return false; }
+  const persistMatch = (next: GameState, archive?: Parameters<typeof local.saveActive>[1], notifyFailure = true) => {
+    if (!local.saveActive(next, archive)) { if (notifyFailure) notify(storageMessage); return false; }
     lastSaved.current = next;
     setStorageFailed(false);
     setGameState(next);
@@ -403,6 +403,11 @@ export default function App() {
       templateLineup: previous?.templateLineup ?? previous?.lineups[1] ?? team.lastLineup ?? null,
     };
   };
+  const renameSetupTeam = (team: Team, name: string) => {
+    if (!local.renameTeam(team, name)) return false;
+    setTeams(prev => prev.map(record => record.id === team.id ? { ...record, name } : record));
+    return true;
+  };
   const startMatch = (draft: GameState, lineup: SetLineup,
     opponent?: { roster: OpponentRosterPlayer[]; lineup: OppLineup }) => {
     if (!draft.teamId || !draft.opponentName.trim() || !validMatchDate(draft.matchDate)
@@ -559,7 +564,8 @@ export default function App() {
         {view === 'home' && <Home state={gameState} running={matchStarted && !matchOver} over={matchStarted && matchOver} matches={matches}
           onResume={resumeTracking} onNew={newMatch} onOpen={openMatch} onTeam={() => setView('teams')}
           onSettings={() => setShowSettings(true)} onHistory={() => openMatch(matchOver || !matches.length ? null : matches[0].id)} />}
-        {view === 'setup' && <Setup teams={teams} prepare={prepareMatch} onStart={startMatch} onClose={() => setView('home')} />}
+        {view === 'setup' && <Setup teams={teams} prepare={prepareMatch} renameTeam={renameSetupTeam}
+          onStart={startMatch} onClose={() => setView('home')} />}
         {view === 'teams' && <TeamManagement teams={teams} onClose={() => setView('home')}
           onSave={next => {
             if (!local.saveTeams(next)) { notify(storageMessage); return; }
@@ -764,7 +770,8 @@ export default function App() {
 
       {view === 'track' && showOppLineup && !matchOver && (
         gameState.oppRoster?.length === 0 ? (
-          <OpponentSetupFlow key={setNum} setNum={setNum} current={isCurrentOpponentLineup(gameState, setNum)} draft={opponentDraft} onChange={setOpponentDraft}
+          <OpponentSetupFlow key={setNum} setNum={setNum} current={isCurrentOpponentLineup(gameState, setNum)}
+            opponentName={gameState.opponentName} draft={opponentDraft} onChange={setOpponentDraft}
             onSave={(roster, lineup) => saveOppLineup(lineup, roster)} onClose={() => setShowOppLineup(false)} />
         ) : (
           <OppLineupSheet key={setNum} setNum={setNum} roster={gameState.oppRoster} current={isCurrentOpponentLineup(gameState, setNum)}
@@ -774,10 +781,11 @@ export default function App() {
       )}
 
       {confirmModal}
-      {matchRosterAvailable && showConfig && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []}
-        onSave={next => { if (persistMatch(next)) setShowConfig(false); }}
-        onClose={() => setShowConfig(false)}
-        confirm={(message, apply) => setConfirmState({ message, confirmLabel: t('Apply'), onConfirm: apply })} />}
+      {matchRosterAvailable && showConfig && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []} teamName={matchTeam?.name}
+        getSavedState={() => lastSaved.current}
+        isStorageCurrent={local.isActiveCurrent}
+        onSave={(expected, next) => lastSaved.current === expected && persistMatch(next, undefined, false)}
+        onClose={() => setShowConfig(false)} />}
     </div>
   );
 }

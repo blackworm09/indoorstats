@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { t } from './i18n';
-import { buttonClass, inputClass, newRosterPlayer, primaryClass, RosterEditor } from './RosterEditor';
+import { buttonClass, inputClass, primaryClass, RosterEditor } from './RosterEditor';
 import { newId, Team } from './storage';
 
 export function TeamManagement({ teams, onSave, onClose, confirmDefault }: {
@@ -41,7 +41,7 @@ export function TeamManagement({ teams, onSave, onClose, confirmDefault }: {
         </div>
         {team && (
           <>
-            <div className="flex flex-wrap gap-3">
+            <div className="sticky top-0 z-10 flex flex-wrap gap-3 bg-background py-2">
               <input aria-label={t('Team name')} value={team.name} onChange={e => updateTeam({ name: e.target.value })} className={inputClass} />
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={!!team.isDefault} onChange={toggleDefault} className="size-5 accent-primary" />
@@ -56,7 +56,7 @@ export function TeamManagement({ teams, onSave, onClose, confirmDefault }: {
             </div>
             <RosterEditor key={team.id} players={team.players}
               onChange={player => updateTeam({ players: team.players.map(p => p.id === player.id ? player : p) })}
-              onAdd={() => updateTeam({ players: [...team.players, newRosterPlayer(team.players)] })} />
+              onAdd={player => updateTeam({ players: [...team.players, player] })} />
           </>
         )}
         <div className="flex gap-2">
