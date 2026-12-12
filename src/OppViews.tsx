@@ -155,7 +155,6 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
   const [draft, setDraft] = useState('');
   const [libDraft, setLibDraft] = useState('');
   const [pending, setPending] = useState<string | null>(null); // two liberos: role not chosen yet
-  const [editPlayers, setEditPlayers] = useState(false);
   const filled = lu.nums.filter(Boolean).length;
   const lib = lu.libero;
   const candidates = slot === null ? [] : roster?.filter(p => opponentCourtRole(p) && (p.number === lu.nums[slot] || !lu.nums.includes(p.number)))
@@ -178,7 +177,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
     const roles = [...lu.roles]; roles[slot] = role;
     setLu({ ...lu, nums, roles }); setDraft('');
     for (let k = 1; k <= 6; k++) { const i = (slot + k) % 6; if (!nums[i]) { setSlot(i); return; } }
-    setSlot(null); setEditPlayers(false);
+    setSlot(null);
   };
   const setLib = (next: Partial<OppLibero>) => setLu({ ...lu, libero: { ...lib, ...next } });
   const chooseMode = (mode: OppLibero['mode']) => {
@@ -206,7 +205,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
   const liberoComplete = lib.mode === 'none'
     || (!pending && !!lib.rec && lib.replaces.length > 0 && (lib.mode === 'one' || (!!lib.def && lib.def !== lib.rec)));
   const canGo = filled === 6 && liberoComplete && (roster === undefined || validOpponentLineup(lu, roster));
-  const replaceMode = filled === 6 && slot === null && !editPlayers && anyLibero && !pending;
+  const replaceMode = filled === 6 && slot === null && anyLibero && !pending;
   const label = (text: string, accent = false) => (
     <span className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${accent ? 'text-secondary' : 'text-mute'}`}>{text}</span>
   );
@@ -254,14 +253,13 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
               </div>
             ))}
           </div>
-          {replaceMode && <p className="text-sm text-mute">{t('Tap a player: the libero comes in for her. The selection in the same row is replaced.')}</p>}
         </section>
         <section className="flex-1 p-4 lg:p-6 flex flex-col gap-3 lg:overflow-y-auto">
           {slot !== null ? (
             <>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">P{slot + 1}</span>
-                {filled === 6 && <button className={buttonClass} data-picker-done onClick={() => { setSlot(null); setEditPlayers(false); }}>{t('Done')}</button>}
+                {filled === 6 && <button className={buttonClass} data-picker-done onClick={() => { setSlot(null); }}>{t('Done')}</button>}
               </div>
               {candidates ? (
                 <>
@@ -350,11 +348,8 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
                 <div className="flex flex-col gap-1.5 border-t border-dashed border-line pt-3">
                   {label(`${t('Replaces')} · ${lib.replaces.length}/2`)}
                   <span className="text-sm">{replacedText ? t('Comes in for {names}.', { names: replacedText }) : t('Tap a player on the court.')}</span>
-                  <span className="text-sm text-mute">{t('Middle blockers are preselected. Tap a player on the court to replace the selection in her row.')}</span>
-                  <button onClick={() => setEditPlayers(true)} data-change-player className={`${buttonClass} self-start`}>{t('Change player')}</button>
                 </div>
               )}
-              {editPlayers && <p className="text-sm text-secondary">{t('Tap a position on the court.')}</p>}
             </div>
           ) : <p className="text-mute">{t('Tap a position on the court.')}</p>}
           <div className="mt-auto pt-4 flex flex-wrap gap-2">

@@ -74,7 +74,6 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
     return l.libero2Id ? 2 : l.liberoId ? 1 : 0;
   });
   const [pendingLibero, setPendingLibero] = useState<string | null>(null); // two liberos: role not chosen yet
-  const [editPlayers, setEditPlayers] = useState(false);
 
   const liberos = players.filter(p => p.role === 'libero');
   const courtPlayers = players.filter(p => p.role !== 'libero');
@@ -96,7 +95,6 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
     updatePositions(positions);
     const next = nextEmpty(positions, slot);
     setSlot(next); // picker stays open on the next empty spot
-    if (next === null) setEditPlayers(false);
   };
 
   const clearSpot = () => {
@@ -154,7 +152,7 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
     || (!pendingLibero && !!lineup.liberoId && lineup.liberoReplaces.length > 0
       && (libMode === 1 ? !lineup.libero2Id : !!lineup.libero2Id && lineup.libero2Id !== lineup.liberoId));
   const canGo = filled === 6 && liberoComplete;
-  const replaceMode = filled === 6 && slot === null && !editPlayers && anyLibero && !pendingLibero;
+  const replaceMode = filled === 6 && slot === null && anyLibero && !pendingLibero;
 
   // Same six, different starting rotation (+1 = everyone moves one spot, P2 → P1)
   const rotateLineup = (delta: number) => {
@@ -259,7 +257,6 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
               <span className="font-display text-xs font-bold tracking-[0.12em] uppercase text-mute ml-1">{t("Rotation")}</span>
             </div>
           )}
-          {replaceMode && <p className="text-sm text-mute">{t('Tap a player: the libero comes in for her. The selection in the same row is replaced.')}</p>}
           {filled > 0 && slot !== null && (
             <button onClick={() => { setLineup({ ...lineup, positions: [null, null, null, null, null, null], liberoReplaces: [] }); setCustomLiberoReplaces(false); setPendingLiberoReplaces([]); setSlot(null); }}
               className="self-start h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">{t("Clear all")}</button>
@@ -277,7 +274,7 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
                     <button onClick={clearSpot} className="h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">{t('Clear')} P{slot}</button>
                   )}
                   {filled === 6 && (
-                    <button onClick={() => { setSlot(null); setEditPlayers(false); }} data-picker-done className="h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase">{t('Done')}</button>
+                    <button onClick={() => { setSlot(null); }} data-picker-done className="h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase">{t('Done')}</button>
                   )}
                 </div>
               </div>
@@ -343,14 +340,10 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
                     <div className="flex flex-col gap-1.5 border-t border-dashed border-line pt-3">
                       {label(`${t('Replaces')} · ${lineup.liberoReplaces.length}/2`)}
                       <span className="text-sm">{replacedNames ? t('Comes in for {names}.', { names: replacedNames }) : t('Tap a player on the court.')}</span>
-                      <span className="text-sm text-mute">{t('Middle blockers are preselected. Tap a player on the court to replace the selection in her row.')}</span>
-                      <button onClick={() => setEditPlayers(true)} data-change-player
-                        className="self-start mt-1 h-10 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">{t('Change player')}</button>
                     </div>
                   )}
                 </>
               )}
-              {editPlayers && <p className="text-sm text-primary">{t('Tap a position on the court.')}</p>}
             </div>
           )}
 
