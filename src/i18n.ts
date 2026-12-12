@@ -13,6 +13,19 @@ export function t(s: string, vars?: Record<string, string | number>): string {
 }
 
 export const DE: Record<string, string> = {
+  "Tap a position on the court.": "Position auf dem Feld antippen.",
+  "Which libero?": "Welcher Libero?",
+  "First libero": "Erster Libero",
+  "Second libero · gets the other role": "Zweiter Libero · bekommt die andere Rolle",
+  "Does {name} play reception or defence?": "Spielt {name} Annahme oder Abwehr?",
+  "Choose role": "Rolle wählen",
+  "Swap": "Tauschen",
+  "and": "und",
+  "Comes in for {names}.": "Kommt für {names}.",
+  "Tap a player on the court.": "Spielerin auf dem Feld antippen.",
+  "Middle blockers are preselected. Tap a player on the court to replace the selection in her row.": "Mittelblockerinnen sind vorausgewählt. Spielerin auf dem Feld antippen, um die Auswahl in ihrer Reihe zu ersetzen.",
+  "Tap a player: the libero comes in for her. The selection in the same row is replaced.": "Spielerin antippen: Der Libero kommt für sie. Die Auswahl in derselben Reihe wird ersetzt.",
+  "Change player": "Spielerin ändern",
   "Opponent roster": "Gegnerkader",
   "Use substitutions to change the opponent lineup once play has started.": "\u00c4ndere die gegnerische Aufstellung nach Spielbeginn \u00fcber die Wechsel.",
   "No eligible opponent player on the bench.": "Keine passende Gegnerin auf der Bank.",

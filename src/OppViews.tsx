@@ -9,6 +9,7 @@ import { opponentCourtRole, validOpponentLibero, validOpponentLineup } from './o
 import { buttonClass } from './RosterEditor';
 import { PASS_SCALE, TONE_CLASS } from './RallyView';
 import { isExpectedReceiver } from './receptionGuidance';
+import { toggleReplacedSlotByRow } from './liberoSelection';
 
 const ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP'];
 const pct = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`);
@@ -133,38 +134,92 @@ export function OppLiberoPanel({ libero, onChange, slots, roster }: { libero: Op
   );
 }
 
-// ---------- Their lineup: 2 steps like ours ----------
+// ---------- Their lineup: one page, libero chosen below the court (IDS-130) ----------
+const defaultOppReplaces = (roles: OppRole[]) => {
+  const middles = roles.map((r, i) => (r === 'MB' ? i : -1)).filter(i => i >= 0).slice(0, 2);
+  return middles.length ? middles : [2, 5];
+};
+
 export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current }: {
   current?: boolean;
   setNum: number; initial: OppLineup; onSave: (l: OppLineup) => void; onClose: () => void;
   roster?: OpponentRosterPlayer[]; onBackToRoster?: (lineup: OppLineup) => void;
 }) {
-  const [lu, setLu] = useState<OppLineup>(initial);
-  const [step, setStep] = useState<1 | 2>(1);
+  const [lu, setLu] = useState<OppLineup>(() => (
+    initial.libero.mode !== 'none' && initial.libero.replaces.length === 0
+      ? { ...initial, libero: { ...initial.libero, replaces: defaultOppReplaces(initial.roles) } }
+      : initial
+  ));
   const firstEmpty = lu.nums.findIndex(n => !n);
-  const [slot, setSlot] = useState<number>(firstEmpty >= 0 ? firstEmpty : 0); // index 0-5 = P1..P6
+  const [slot, setSlot] = useState<number | null>(firstEmpty >= 0 ? firstEmpty : null); // index 0-5 = P1..P6
   const [draft, setDraft] = useState('');
+  const [libDraft, setLibDraft] = useState('');
+  const [pending, setPending] = useState<string | null>(null); // two liberos: role not chosen yet
+  const [editPlayers, setEditPlayers] = useState(false);
   const filled = lu.nums.filter(Boolean).length;
-  const candidates = roster?.filter(p => opponentCourtRole(p) && (p.number === lu.nums[slot] || !lu.nums.includes(p.number)))
+  const lib = lu.libero;
+  const candidates = slot === null ? [] : roster?.filter(p => opponentCourtRole(p) && (p.number === lu.nums[slot] || !lu.nums.includes(p.number)))
     .sort((a, b) => compareJerseys(a.number, b.number));
+  const liberoCards = roster?.filter(p => p.role === 'libero').sort((a, b) => compareJerseys(a.number, b.number));
   const rotationRoles: OppRole[] = ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'];
   let setterSlot = lu.nums.findIndex((n, i) => !!n && lu.roles[i] === 'S');
   if (setterSlot < 0) {
     const oppositeSlot = lu.nums.findIndex((n, i) => !!n && lu.roles[i] === 'OPP');
     if (oppositeSlot >= 0) setterSlot = (oppositeSlot + 3) % 6;
   }
-  const suggestedRole = setterSlot >= 0
+  const suggestedRole = slot === null ? null : setterSlot >= 0
     ? rotationRoles[(slot - setterSlot + 6) % 6]
     : filled === 0 ? 'S' : null;
   const suggested = candidates?.filter(p => opponentCourtRole(p) === suggestedRole) ?? [];
   const others = candidates?.filter(p => !suggested.includes(p)) ?? [];
-  const put = (num: string, role = lu.roles[slot]) => {
+  const put = (num: string, role = slot === null ? 'S' as OppRole : lu.roles[slot]) => {
+    if (slot === null) return;
     const nums = [...lu.nums]; nums[slot] = num;
     const roles = [...lu.roles]; roles[slot] = role;
     setLu({ ...lu, nums, roles }); setDraft('');
     for (let k = 1; k <= 6; k++) { const i = (slot + k) % 6; if (!nums[i]) { setSlot(i); return; } }
+    setSlot(null); setEditPlayers(false);
   };
-  const slotLabels = lu.nums.map((n, i) => ({ slot: i, label: `${n ? `#${n}` : `P${i + 1}`} ${t(lu.roles[i])}` }));
+  const setLib = (next: Partial<OppLibero>) => setLu({ ...lu, libero: { ...lib, ...next } });
+  const chooseMode = (mode: OppLibero['mode']) => {
+    setPending(null); setLibDraft('');
+    setLu({ ...lu, libero: { mode, rec: '', def: '', replaces: defaultOppReplaces(lu.roles) } });
+  };
+  const tapNumber = (num: string) => {
+    setLibDraft('');
+    if (!num) return;
+    if (lib.mode === 'one') return setLib({ rec: lib.rec === num ? '' : num });
+    if (lib.rec === num) return setLib({ rec: '' });
+    if (lib.def === num) return setLib({ def: '' });
+    if (pending === num) return setPending(null);
+    if (lib.rec && lib.def) return;
+    if (lib.rec) return setLib({ def: num }); // second libero gets the other role
+    if (lib.def) return setLib({ rec: num });
+    setPending(num);
+  };
+  const pickRole = (role: 'rec' | 'def') => {
+    if (!pending) return;
+    setLib({ [role]: pending });
+    setPending(null);
+  };
+  const anyLibero = lib.mode !== 'none' && !!(lib.rec || lib.def);
+  const liberoComplete = lib.mode === 'none'
+    || (!pending && !!lib.rec && lib.replaces.length > 0 && (lib.mode === 'one' || (!!lib.def && lib.def !== lib.rec)));
+  const canGo = filled === 6 && liberoComplete && (roster === undefined || validOpponentLineup(lu, roster));
+  const replaceMode = filled === 6 && slot === null && !editPlayers && anyLibero && !pending;
+  const label = (text: string, accent = false) => (
+    <span className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${accent ? 'text-secondary' : 'text-mute'}`}>{text}</span>
+  );
+  const choice = (mode: OppLibero['mode'], title: string, value: string, disabled: boolean) => (
+    <button onClick={() => chooseMode(mode)} disabled={disabled} data-libmode={mode}
+      className={`flex-1 rounded-lg p-3 text-left flex flex-col gap-0.5 disabled:opacity-40 ${lib.mode === mode ? 'border-[1.5px] border-secondary' : 'border border-line'}`}>
+      <span className="font-display text-[11px] font-bold tracking-[0.14em] uppercase text-mute">{t(title)}</span>
+      <span className="font-display text-lg font-bold uppercase leading-tight">{t(value)}</span>
+    </button>
+  );
+  const tagFor = (num: string) => pending === num ? t('Choose role')
+    : lib.rec === num ? t(lib.mode === 'one' ? 'All set' : 'Receive') : lib.def === num ? t('Defence') : '';
+  const replacedText = lib.replaces.map(s => `${lu.nums[s] ? `#${lu.nums[s]}` : `P${s + 1}`} (${t(lu.roles[s])})`).join(` ${t('and')} `);
   return (
     <div className="fixed inset-0 z-[125] bg-background flex flex-col">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}
@@ -172,10 +227,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
         <section className="lg:w-[46%] p-4 lg:p-7 flex flex-col gap-4 lg:gap-5 border-b lg:border-b-0 lg:border-r border-line">
           <div className="flex items-center justify-between">
             <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{t('Set {n}', { n: setNum })} · <span className="text-secondary">{t('Opponent')}</span></span>
-            <div className="flex items-center gap-3">
-              <span className="font-display text-sm font-bold tracking-[0.12em] text-mute">{step}/2</span>
-              <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
-            </div>
+            <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
           </div>
           {current && <p className="text-sm text-mute">{t('Enter the current court positions.')}</p>}
           <div className="border-t-[3px] border-secondary pt-4">
@@ -184,72 +236,130 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
                 {row.map(pos => {
                   const i = pos - 1;
                   const n = lu.nums[i];
-                  const active = step === 1 && slot === i;
-                  const lib = step === 2 && lu.libero.mode !== 'none' && lu.libero.replaces.includes(i);
-                  const onClick = step === 1 ? () => { setSlot(i); setDraft(''); }
-                    : lu.libero.mode !== 'none' ? () => {
-                      const has = lu.libero.replaces.includes(i);
-                      setLu({ ...lu, libero: { ...lu.libero, replaces: has ? lu.libero.replaces.filter(x => x !== i) : [...lu.libero.replaces, i].slice(-2) } });
-                    } : undefined;
+                  const active = slot === i;
+                  const isLib = anyLibero && lib.replaces.includes(i);
+                  const onClick = replaceMode
+                    ? () => setLib({ replaces: toggleReplacedSlotByRow(lib.replaces, i) })
+                    : () => { setSlot(i); setDraft(''); };
                   return (
-                    <button key={pos} onClick={onClick} disabled={!onClick} data-opp-pos={pos}
-                      className={`h-20 lg:h-24 rounded-lg flex flex-col items-center justify-center gap-0.5 ${active ? 'border-2 border-secondary' : lib ? 'border-[1.5px] border-secondary' : n ? 'border border-line' : 'border border-dashed border-mute'}`}>
+                    <button key={pos} onClick={onClick} data-opp-pos={pos} data-libero-replaced={isLib ? '1' : '0'}
+                      className={`h-20 lg:h-24 rounded-lg flex flex-col items-center justify-center gap-0.5 ${active ? 'border-2 border-secondary' : isLib ? 'border-[1.5px] border-secondary bg-secondary/10' : n ? 'border border-line' : 'border border-dashed border-mute'}`}>
                       <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
                       {n ? <span className="font-display text-3xl font-bold leading-none">{n}</span>
                         : <span className={`font-display text-2xl font-medium ${active ? 'text-secondary' : 'text-mute'}`}>+</span>}
-                      <span className={`font-display text-[11px] font-bold tracking-[0.1em] ${lib ? 'text-secondary' : 'text-mute'}`}>{lib ? 'L ✓' : t(lu.roles[i])}</span>
+                      <span className={`font-display text-[11px] font-bold tracking-[0.1em] ${isLib ? 'text-secondary' : 'text-mute'}`}>{t(lu.roles[i])}{isLib ? ' · L ✓' : ''}</span>
                     </button>
                   );
                 })}
               </div>
             ))}
           </div>
+          {replaceMode && <p className="text-sm text-mute">{t('Tap a player: the libero comes in for her. The selection in the same row is replaced.')}</p>}
         </section>
         <section className="flex-1 p-4 lg:p-6 flex flex-col gap-3 lg:overflow-y-auto">
-          {step === 1 ? (
+          {slot !== null ? (
             <>
-              <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">P{slot + 1}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">P{slot + 1}</span>
+                {filled === 6 && <button className={buttonClass} data-picker-done onClick={() => { setSlot(null); setEditPlayers(false); }}>{t('Done')}</button>}
+              </div>
               {candidates ? (
                 <>
                   {suggested.length > 0 && (
-  <div className="space-y-2">
-    <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-secondary">{t('Suggested')}{suggestedRole ? ` - ${t(suggestedRole)}` : ''}</span>
-    <OppPlayerCards players={suggested} suggested current={lu.nums[slot]} onPick={p => put(p.number, opponentCourtRole(p))} />
-  </div>
-)}
-{others.length > 0 && (
-  <div className="space-y-2">
-    {suggested.length > 0 && (
-      <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t('Others')}</span>
-    )}
-    <OppPlayerCards players={others} current={lu.nums[slot]} onPick={p => put(p.number, opponentCourtRole(p))} />
-  </div>
-)}
+                    <div className="space-y-2">
+                      <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-secondary">{t('Suggested')}{suggestedRole ? ` - ${t(suggestedRole)}` : ''}</span>
+                      <OppPlayerCards players={suggested} suggested current={lu.nums[slot]} onPick={p => put(p.number, opponentCourtRole(p))} />
+                    </div>
+                  )}
+                  {others.length > 0 && (
+                    <div className="space-y-2">
+                      {suggested.length > 0 && (
+                        <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t('Others')}</span>
+                      )}
+                      <OppPlayerCards players={others} current={lu.nums[slot]} onPick={p => put(p.number, opponentCourtRole(p))} />
+                    </div>
+                  )}
                   {!!lu.nums[slot] && <button className={buttonClass} onClick={() =>
                     setLu({ ...lu, nums: lu.nums.map((n, i) => i === slot ? '' : n) })}>{t('Clear')}</button>}
                 </>
               ) : (<>
-              <RoleChips value={lu.roles[slot]} onPick={r => { const roles = [...lu.roles]; roles[slot] = r; setLu({ ...lu, roles }); }} />
-              <div className="max-w-[420px] w-full"><Keypad value={draft} onChange={setDraft} onOk={() => put(draft)} okLabel="OK →" unknown={() => put('?')} /></div>
+                <RoleChips value={lu.roles[slot]} onPick={r => { const roles = [...lu.roles]; roles[slot] = r; setLu({ ...lu, roles }); }} />
+                <div className="max-w-[420px] w-full"><Keypad value={draft} onChange={setDraft} onOk={() => put(draft)} okLabel="OK →" unknown={() => put('?')} /></div>
               </>)}
             </>
-          ) : (
-            <>
-              <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{t('Libero')}</span>
-              <OppLiberoPanel libero={lu.libero} onChange={l => setLu({ ...lu, libero: l })} slots={slotLabels} roster={roster} />
-            </>
-          )}
+          ) : filled === 6 ? (
+            <div className="flex flex-col gap-3" data-libero-panel>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{t('Libero')}</span>
+                {lib.mode !== 'none' && <button className={buttonClass} data-libero-reset onClick={() => chooseMode('none')}>{t('Reset')}</button>}
+              </div>
+              <div className="flex gap-2">
+                {choice('one', 'One libero', 'All set', liberoCards !== undefined && liberoCards.length < 1)}
+                {choice('two', 'Two liberos', 'By phase', liberoCards !== undefined && liberoCards.length < 2)}
+              </div>
+              {lib.mode !== 'none' && (
+                <>
+                  {label(lib.mode === 'one' ? t('Which libero?') : lib.rec && lib.def ? t('Two liberos') : (lib.rec || lib.def) ? t('Second libero · gets the other role') : t('First libero'))}
+                  {liberoCards ? (
+                    <div className="flex flex-wrap gap-2">
+                      {liberoCards.map(p => {
+                        const on = lib.rec === p.number || lib.def === p.number || pending === p.number;
+                        const tag = tagFor(p.number);
+                        return (
+                          <button key={p.id} onClick={() => tapNumber(p.number)} data-libero-pick={p.number}
+                            className={`min-w-[120px] h-14 px-4 rounded-lg flex flex-col items-start justify-center ${on ? 'border-[1.5px] border-secondary bg-secondary/10' : 'border border-line'}`}>
+                            <span className="font-display text-xl font-bold leading-tight">#{p.number}{p.name.trim() ? <span className="text-mute text-xs ml-1.5 uppercase">{p.name.trim()}</span> : null}</span>
+                            {tag && <span className="font-display text-[11px] font-bold tracking-[0.1em] uppercase text-secondary">{tag}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        {[lib.rec, lib.def, pending].filter((n): n is string => !!n).map(n => (
+                          <button key={n} onClick={() => tapNumber(n)} data-libero-pick={n}
+                            className="min-w-[120px] h-14 px-4 rounded-lg flex flex-col items-start justify-center border-[1.5px] border-secondary bg-secondary/10">
+                            <span className="font-display text-xl font-bold leading-tight">#{n}</span>
+                            <span className="font-display text-[11px] font-bold tracking-[0.1em] uppercase text-secondary">{tagFor(n)}</span>
+                          </button>
+                        ))}
+                      </div>
+                      {!pending && !(lib.mode === 'one' ? lib.rec : lib.rec && lib.def) && (
+                        <div className="max-w-[300px]">
+                          <Keypad value={libDraft} onChange={setLibDraft} okLabel="OK" onOk={() => tapNumber(libDraft)} unknown={() => tapNumber('?')} />
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+              {pending && (
+                <>
+                  {label(t('Does {name} play reception or defence?', { name: `#${pending}` }), true)}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button onClick={() => pickRole('rec')} data-libero-role="rec" className="h-14 rounded-lg border-[1.5px] border-secondary font-display text-lg font-bold tracking-[0.08em] uppercase">{t('Receive')}</button>
+                    <button onClick={() => pickRole('def')} data-libero-role="def" className="h-14 rounded-lg border-[1.5px] border-secondary font-display text-lg font-bold tracking-[0.08em] uppercase">{t('Defence')}</button>
+                  </div>
+                </>
+              )}
+              {lib.mode === 'two' && lib.rec && lib.def && (
+                <button onClick={() => setLib({ rec: lib.def, def: lib.rec })} data-libero-swap className={`${buttonClass} self-start`}>⇄ {t('Swap')}</button>
+              )}
+              {anyLibero && !pending && (
+                <div className="flex flex-col gap-1.5 border-t border-dashed border-line pt-3">
+                  {label(`${t('Replaces')} · ${lib.replaces.length}/2`)}
+                  <span className="text-sm">{replacedText ? t('Comes in for {names}.', { names: replacedText }) : t('Tap a player on the court.')}</span>
+                  <span className="text-sm text-mute">{t('Middle blockers are preselected. Tap a player on the court to replace the selection in her row.')}</span>
+                  <button onClick={() => setEditPlayers(true)} data-change-player className={`${buttonClass} self-start`}>{t('Change player')}</button>
+                </div>
+              )}
+              {editPlayers && <p className="text-sm text-secondary">{t('Tap a position on the court.')}</p>}
+            </div>
+          ) : <p className="text-mute">{t('Tap a position on the court.')}</p>}
           <div className="mt-auto pt-4 flex flex-wrap gap-2">
-            {step === 1 && onBackToRoster && <button className={buttonClass} onClick={() => onBackToRoster(lu)}>{t('Opponent roster')}</button>}
-            {step === 2 && <button onClick={() => setStep(1)} className="w-28 h-14 rounded-lg border border-line font-display text-base font-bold tracking-[0.12em] uppercase">{t('Back')}</button>}
-            {step === 1 ? (
-              <button onClick={() => filled === 6 && setStep(2)} disabled={filled < 6} data-opp-next
-                className="flex-1 h-14 rounded-lg bg-secondary text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35">
-                {filled < 6 ? `${t('Next')} · ${filled}/6` : t('Next')}
-              </button>
-            ) : (
-              <button onClick={() => onSave(lu)} disabled={roster !== undefined && !validOpponentLineup(lu, roster)} data-opp-go className="flex-1 h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35">{t('Go')}</button>
-            )}
+            {onBackToRoster && <button className={buttonClass} onClick={() => onBackToRoster(lu)}>{t('Opponent roster')}</button>}
+            <button onClick={() => canGo && onSave(lu)} disabled={!canGo} data-opp-go className="flex-1 h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35">{filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}</button>
           </div>
         </section>
       </motion.div>

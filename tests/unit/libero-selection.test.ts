@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Player, Role, SetLineup } from '../../src/types';
-import { hasCustomLiberoReplaces, reconcileLiberoReplaces } from '../../src/liberoSelection';
+import { hasCustomLiberoReplaces, reconcileLiberoReplaces, toggleLiberoReplaceByRow, toggleReplacedSlotByRow } from '../../src/liberoSelection';
 
 const player = (id: string, role: Role): Player => ({ id, name: id, number: '', role });
 const players = [
@@ -116,5 +116,28 @@ describe('IDS-88: libero selection during set lineup editing', () => {
   it('limits suggestions to two distinct valid middle ids', () => {
     const lineup = initial({ liberoReplaces: ['missing', 'M1', 'M1'] });
     expect(reconcileLiberoReplaces(lineup, ['S', 'A', 'M1', 'M1', 'M3', 'M4'], players, false).replaces).toEqual(['M1', 'M3']);
+  });
+});
+
+describe('IDS-130: libero replacement chosen by court row', () => {
+  // Slots: 0 = P1, 1 = P2, 2 = P3, 3 = P4, 4 = P5, 5 = P6. Front row = P2–P4.
+  it('replaces the selection of the tapped player row and keeps the other row', () => {
+    expect(toggleReplacedSlotByRow([2, 5], 1)).toEqual([5, 1]); // OH at P2 takes over from the front-row middle
+    expect(toggleReplacedSlotByRow([2, 5], 4)).toEqual([2, 4]); // OH at P5 takes over from the back-row middle
+  });
+
+  it('deselects an already selected player and never keeps more than one per row', () => {
+    expect(toggleReplacedSlotByRow([2, 5], 2)).toEqual([5]);
+    expect(toggleReplacedSlotByRow([5], 0)).toEqual([0]);
+    expect(toggleReplacedSlotByRow([], 3)).toEqual([3]);
+    expect(toggleReplacedSlotByRow([2, 5], 9)).toEqual([2, 5]);
+  });
+
+  it('applies the same rule to player ids in our lineup', () => {
+    const positions = ['S', 'A', 'M1', 'D', 'B', 'M2'];
+    expect(toggleLiberoReplaceByRow(['M1', 'M2'], positions, 'A')).toEqual(['M2', 'A']);
+    expect(toggleLiberoReplaceByRow(['M1', 'M2'], positions, 'B')).toEqual(['M1', 'B']);
+    expect(toggleLiberoReplaceByRow(['M1', 'M2'], positions, 'M1')).toEqual(['M2']);
+    expect(toggleLiberoReplaceByRow(['M1', 'M2'], positions, 'X')).toEqual(['M1', 'M2']);
   });
 });
