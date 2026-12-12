@@ -10,10 +10,14 @@ import { currentSetNumber, legalSubsIn, playerLabel, setterFor, subsUsed } from 
 import { computeAlerts, N_MIN } from './alerts';
 import { attackBreakdown, passRows, serveRows, winLoss } from './analysis';
 import { CourtState, positionOf } from './court';
-import { catAt, oppActive, oppCourt, OppCourt } from './opp';
+import { catAt, oppActive, oppCourt, OppCourt, OppPick, reconcileOppPick, validOppSelection, oppPassAttribution, oppReceptionStepKey } from './opp';
 import { OppCourtTiles, OppLiberoSheet, OppPanel, OppSubSheet } from './OppViews';
-import { OppAttackEvent, OppLibero, OppRole } from './types';
+import { OppAttackEvent, OppLibero, OpponentRosterPlayer, OppRole } from './types';
 import PointHistory from './PointHistory';
+import { activePlayers } from './roster';
+import { OpponentChangeSheet } from './OpponentRosterEditor';
+import { opponentCourtRole, opponentLiberoSwap } from './opponentRoster';
+import { isExpectedReceiver } from './receptionGuidance';
 
 interface RallyViewProps {
   gameState: GameState;
@@ -28,6 +32,7 @@ interface RallyViewProps {
   onFirstServe: (team: TeamSide) => void;
   onOppEvent: (e: MatchEvent) => void;      // their sub / rotation fix / libero change
   onOpenOppLineup: () => void;
+  onAddOpponentPlayer: (player: OpponentRosterPlayer) => boolean;
 }
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -111,7 +116,7 @@ const STEP_TITLE: Record<RallyStep, string> = {
   our_serve: 'Their pass', opp_serve: 'Our pass', our_attack: 'Our attack', opp_attack: 'Their attack',
 };
 
-export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup }: RallyViewProps) {
+export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup, onAddOpponentPlayer }: RallyViewProps) {
   const setNum = currentSetNumber(gameState);
   const stored = gameState.pending && gameState.pending.set === setNum ? gameState.pending : null;
   const rally: PendingRally | null = stored ?? (court.serving ? { ...freshRally(court.serving, setNum), id: `r-${setNum}-${gameState.events.length}` } : null);
@@ -119,8 +124,9 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   // Selection belongs to one step: a new step starts clean in the same render (no leftover highlight)
   const [pick, setPick] = useState<{ key: string; id: string | null }>({ key: '', id: null });
   const [quickFor, setQuickFor] = useState<string | null>(null);
-  const [oppPick, setOppPick] = useState<{ key: string; slot: number | null }>({ key: '', slot: null });
-  const [oppSubFor, setOppSubFor] = useState<number | null>(null);
+  const [oppPick, setOppPick] = useState<OppPick | null>(null);
+  const [oppSubFor, setOppSubFor] = useState<number | 'libero' | null>(null);
+  const opponentRoster = gameState.oppRoster?.length ? gameState.oppRoster : undefined;
   const [oppLibOpen, setOppLibOpen] = useState(false);
   const oppOn = oppActive(gameState, setNum);
   const oc: OppCourt = useMemo(() => oppCourt(gameState, setNum), [gameState, setNum]);
@@ -129,7 +135,20 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const stepKey = rally ? `${rally.id}-${rally.step}-${rally.actions.length}-${rally.history.length}` : 'none';
   const selected = pick.key === stepKey ? pick.id : (serverSuggestion ?? null);
   const setSelected = (id: string | null) => setPick({ key: stepKey, id });
-  const oppSel = oppPick.key === stepKey ? oppPick.slot : null;
+  const receiving = oppOn && rally?.step === 'our_serve';
+  const oppSelectionKey = receiving ? oppReceptionStepKey(gameState, setNum) : stepKey;
+  const attacking = oppOn && rally?.step === 'opp_attack';
+  const currentOppPick = receiving || attacking
+    ? reconcileOppPick(oc, oppPick, oppSelectionKey, receiving)
+    : null;
+
+  // Update this component's state before committing the render.
+  // An invalid opponent selection must not survive in hidden state.
+  if (currentOppPick !== oppPick) setOppPick(currentOppPick);
+
+  const oppSel = currentOppPick && currentOppPick.key === oppSelectionKey
+    ? validOppSelection(oc, currentOppPick.slot, receiving, currentOppPick.num)
+    : null;
 
   const roleOf = (id: string) => gameState.players.find(p => p.id === id)?.role;
   const nameOf = (id: string) => {
@@ -171,7 +190,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     if (!rally || !selected) return;
     const who = nameOf(selected);
     const code = THEIR_PASS_TO_SERVE[pass];
-    const passer = oppOn && oppSel !== null ? { oppPassSlot: oppSel, oppPassNum: oc.nums[oppSel] } : {};
+    const passer = oppOn ? oppPassAttribution(oc, oppSel) : {};
     const ev: StatEvent = { ...stat(rally, selected, 'serve', code, code === '#' ? 'own' : null), oppPass: pass, ...passer };
     if (code === '#') return commitFrom([...rally.actions, ev], `${who} ace · +1 us`);
     advance(rally, code === '/' ? 'our_attack' : 'opp_attack', [...rally.actions, ev], t('Their pass {c}', { c: codeText(pass) }));
@@ -213,7 +232,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     const last = r.history[r.history.length - 1];
     const afterReception = r.servingTeam === 'own' && last?.step === 'our_serve';
     const serve = afterReception ? r.actions.find((a): a is StatEvent => a.kind === 'stat' && a.skill === 'serve' && !!a.oppPass) : undefined;
-    const slot = oppSel;
+    const slot = typeof oppSel === 'number' ? oppSel : null;
     const posIdx = slot === null ? -1 : oc.posSlot.indexOf(slot);
     return [{ kind: 'oppAttack', id: uid('e'), rallyId: r.id, set: setNum, slot, num: slot === null ? '' : oc.nums[slot],
       cat: slot === null ? null : catAt(oc.roles[slot], posIdx), rot: oc.rotation, code, pass: serve?.oppPass ?? null, timestamp: Date.now() }];
@@ -249,6 +268,8 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   // Subs only between rallies
   const rallyRunning = !!(stored && (stored.history.length > 0 || stored.actions.length > 0));
   const legalFor = (outId: string) => legalSubsIn(gameState, setNum, outId, court.positions);
+  const roster = activePlayers(gameState);
+  const quickPlayer = roster.find(p => p.id === quickFor);
 
 
   const crumbs = rally ? [rally.servingTeam === 'own' ? t('We serve') : t('They serve'), ...trailOf(rally)] : [];
@@ -283,7 +304,13 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
                 {oc.libero.mode === 'none' ? `L –` : oc.libero.mode === 'two' ? `L #${oc.libero.rec || '?'} · #${oc.libero.def || '?'}` : `L #${oc.libero.rec || '?'}`}
               </button>
             </div>
-            <OppCourtTiles state={gameState} setNum={setNum} c={oc} selected={pickAttacker ? oppSel : null} onSelect={slot => pickAttacker && setOppPick({ key: stepKey, slot: oppSel === slot ? null : slot })} onLong={setOppSubFor} />
+            <OppCourtTiles receiving={rally?.step === "our_serve"} state={gameState} setNum={setNum} c={oc} selected={pickAttacker ? oppSel : null} onSelect={slot => pickAttacker && setOppPick(oppSel === slot ? null : {
+              key: oppSelectionKey, slot, receiving,
+              num: slot === 'libero' ? oc.liberoNum : oc.nums[slot]
+            })} onLong={target => {
+              if (target === 'libero' && !opponentRoster) setOppLibOpen(true);
+              else setOppSubFor(target);
+            }} />
             <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{rally?.step === 'our_serve' ? t('Tap the passer · hold for a sub') : t('Tap the attacker · hold for a sub')}</p>
           </>
         ) : (<>
@@ -307,7 +334,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
                 const ok = !!(p && rally && isEligible(rally.step, p));
                 return (
                   <CourtSlot key={pos} pos={pos} player={p} label={p ? (p.name.trim() || playerLabel(p, i)) : '–'} selected={!!p && selected === p.id}
-                    dimmed={needsPick && !ok}
+                    dimmed={needsPick && !ok} receiving={rally?.step === 'opp_serve'}
                     onTap={() => { if (!p) return; if (ok) setSelected(p.id); else setQuickFor(p.id); }}
                     onLong={() => p && setQuickFor(p.id)} />
                 );
@@ -332,7 +359,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
         ) : (
           <>
             <div className="flex items-center gap-3 mt-1">
-              <h2 className={`flex-1 font-display text-2xl xl:text-3xl font-bold tracking-[0.06em] uppercase leading-none ${own ? 'text-primary' : 'text-secondary'}`}>{t(STEP_TITLE[rally.step])}</h2>
+              <h2 className={`flex-1 font-display text-2xl xl:text-3xl font-bold tracking-[0.06em] uppercase leading-none ${own && rally.step !== 'our_serve' ? 'text-primary' : 'text-secondary'}`}>{t(STEP_TITLE[rally.step])}</h2>
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 -mt-1 font-display text-[13px] font-semibold tracking-[0.1em] uppercase text-mute">
               {/* Back = last action. Right after a point it reopens that rally at its final rating */}
@@ -373,18 +400,35 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
         )}
       </section>
 
-      {oppSubFor !== null && (
+      {oppSubFor !== null && opponentRoster && (
+        <OpponentChangeSheet key={oppSubFor} court={oc} roster={opponentRoster} target={oppSubFor}
+          onAdd={onAddOpponentPlayer} onClose={() => setOppSubFor(null)}
+          onPick={(player, target) => {
+            const common = { id: uid('e'), set: setNum, timestamp: Date.now() };
+            if (target === 'libero') {
+              const libero = opponentLiberoSwap(oc, player);
+              if (!libero) return;
+              onOppEvent({ ...common, kind: 'oppLibero', libero });
+            } else {
+              const role = opponentCourtRole(player);
+              if (!role) return;
+              onOppEvent({ ...common, kind: 'oppSub', slot: target, num: player.number, role });
+            }
+            setOppSubFor(null);
+          }} />
+      )}
+      {typeof oppSubFor === 'number' && !opponentRoster && (
         <OppSubSheet c={oc} slot={oppSubFor} onClose={() => setOppSubFor(null)}
           onDone={(num: string, role: OppRole, fix: boolean) => { onOppEvent({ kind: 'oppSub', id: uid('e'), set: setNum, slot: oppSubFor, num, role, ...(fix ? { fix: true } : {}), timestamp: Date.now() }); setOppSubFor(null); }} />
       )}
       {oppLibOpen && (
-        <OppLiberoSheet c={oc} onClose={() => setOppLibOpen(false)}
+        <OppLiberoSheet c={oc} roster={opponentRoster} onClose={() => setOppLibOpen(false)}
           onDone={(l: OppLibero) => { onOppEvent({ kind: 'oppLibero', id: uid('e'), set: setNum, libero: l, timestamp: Date.now() }); setOppLibOpen(false); }} />
       )}
       <AnimatePresence>
-        {quickFor && (
-          <QuickSheet key="quick" player={gameState.players.find(p => p.id === quickFor)!} pos={positionOf(court, quickFor)}
-            label={nameOf(quickFor)} players={gameState.players} legal={legalFor(quickFor)} blocked={rallyRunning} canError={!!rally}
+        {quickFor && quickPlayer && (
+          <QuickSheet key="quick" player={quickPlayer} pos={positionOf(court, quickFor)}
+            label={nameOf(quickFor)} players={roster} legal={legalFor(quickFor)} blocked={rallyRunning} canError={!!rally}
             used={used} limit={gameState.subLimit}
             onError={() => unforcedError(quickFor)} onSub={inId => { onSub(inId, quickFor); setQuickFor(null); }} onClose={() => setQuickFor(null)} />
         )}
@@ -500,7 +544,7 @@ function StatsTable({ gameState, display, setNum, opp }: { gameState: GameState;
   const wl = useMemo(() => winLoss(gameState, setNum), [gameState, setNum]);
   const num = (p: Player) => parseInt(p.number, 10) || 999;
   const onCourt = gameState.players.filter(p => display.includes(p.id)).sort((a, b) => num(a) - num(b));
-  const bench = gameState.players.filter(p => !display.includes(p.id)).sort((a, b) => num(a) - num(b));
+  const bench = activePlayers(gameState).filter(p => !display.includes(p.id)).sort((a, b) => num(a) - num(b));
   const th = 'font-display text-[11px] font-bold tracking-[0.08em] text-mute text-right px-1.5 pb-1.5';
   const grp = 'font-display text-[13px] font-bold tracking-[0.12em] uppercase text-ink text-center px-1.5 pb-0.5 border-l border-line';
   const td = 'text-right px-1.5 py-[5px] font-display text-[15px] font-bold tabular-nums';
@@ -658,8 +702,8 @@ function Scale<C extends RatingCode>({ items, cols, disabled, onPick }: { items:
   );
 }
 
-function CourtSlot({ pos, player, label, selected, dimmed, onTap, onLong }: {
-  pos: number; player: Player | null; label: string; selected: boolean; dimmed: boolean; onTap: () => void; onLong: () => void;
+function CourtSlot({ pos, player, label, selected, dimmed, receiving, onTap, onLong }: {
+  pos: number; player: Player | null; label: string; selected: boolean; dimmed: boolean; receiving: boolean; onTap: () => void; onLong: () => void;
 }) {
   const timer = useRef<number | undefined>(undefined);
   const longFired = useRef(false);
@@ -676,20 +720,21 @@ function CourtSlot({ pos, player, label, selected, dimmed, onTap, onLong }: {
   };
   const end = () => { window.clearTimeout(timer.current); origin.current = null; };
   const libero = player?.role === 'libero';
+  const expected = isExpectedReceiver(receiving, player?.role, !!player);
   return (
     <button
       onPointerDown={start} onPointerMove={move} onPointerUp={end}
       onContextMenu={e => { e.preventDefault(); if (origin.current || timer.current) fireLong(); }}
       onClick={() => { if (!longFired.current) onTap(); longFired.current = false; }}
       style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
-      data-slot={label} data-dim={dimmed ? '1' : '0'}
-      className={`h-[68px] xl:h-20 rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 transition-all select-none ${
-        selected ? 'border-[1.5px] border-primary bg-primary/10' : libero ? 'border border-dashed border-mute' : 'border border-line'
-      } ${dimmed ? 'opacity-35' : ''}`}>
+      data-slot={label} data-expected-receiver={expected ? "1" : "0"} data-dim={dimmed ? '1' : '0'}
+      className={`h-[68px] xl:h-20 rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 transition-none select-none ${
+        selected ? 'border-[1.5px] border-primary' : libero ? 'border border-dashed border-mute' : 'border border-line'
+      } ${expected ? 'bg-primary/25' : selected && !receiving ? 'bg-primary/10' : ''} ${dimmed ? 'opacity-35' : ''}`}>
       <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
       {/* Our court shows jersey numbers only; the name is a fallback when no number is set */}
       <span data-jersey className={`font-display ${player?.number.trim() ? 'text-[34px] xl:text-[40px]' : 'text-lg xl:text-xl uppercase'} font-bold leading-none truncate max-w-full ${selected ? 'text-primary' : ''}`}>{player ? (player.number.trim() || label) : label}</span>
-      {player && <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute whitespace-nowrap">{t(ROLE_SHORT[player.role])}</span>}
+      {player && <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute whitespace-nowrap">{t(ROLE_SHORT[player.role])}</span>}{expected && <span className="sr-only">{t("Expected receiver")}</span>}
     </button>
   );
 }

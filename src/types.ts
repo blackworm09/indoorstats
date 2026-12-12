@@ -91,6 +91,7 @@ export const TIMEOUTS_PER_SET = 2;
 
 // ---------- Opponent scouting ----------
 export type OppRole = 'S' | 'OH' | 'MB' | 'OPP';
+export type OpponentRosterPlayer = Pick<Player, 'id' | 'number' | 'name' | 'role'>;
 export type OppCat = 'OH' | 'OPP' | 'MB' | 'PIPE' | 'S'; // who attacked: front OH, OPP, MB, back-row OH (pipe), setter dump
 export const OPP_DEFAULT_ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP', 'OH', 'MB']; // P1..P6
 // Libero: one for the whole set, or two by phase (rec = when they receive, i.e. we serve; def = when they serve)
@@ -139,6 +140,8 @@ export type TrackMode = 'rally' | 'quick';
 
 export interface GameState {
   players: Player[];
+  activeRosterIds?: string[];
+  teamName?: string;
   events: MatchEvent[];
   setHistory: { own: number; opponent: number }[];
   sets: { own: number; opponent: number };
@@ -152,6 +155,7 @@ export interface GameState {
   templateLineup?: SetLineup | null; // last used lineup, prefilled for the next set/match
   teamId?: string;
   alertLog?: AlertLogEntry[]; // every time an alert showed up on the live screen
+  oppRoster?: OpponentRosterPlayer[];        // undefined = legacy opponent input
   oppScout?: boolean;                       // opponent scouting is on for this match
   oppLineups?: Record<number, OppLineup>;    // their starting lineup per set
   lastRally?: { set: number; rallyId: string; pending: PendingRally } | null; // state before the final tap of the last rally (Back reopens it)

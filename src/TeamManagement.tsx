@@ -1,0 +1,69 @@
+import { useState } from 'react';
+import { t } from './i18n';
+import { buttonClass, inputClass, newRosterPlayer, primaryClass, RosterEditor } from './RosterEditor';
+import { newId, Team } from './storage';
+
+export function TeamManagement({ teams, onSave, onClose, confirmDefault }: {
+  teams: Team[];
+  onSave: (teams: Team[]) => void;
+  onClose: () => void;
+  confirmDefault: (name: string, change: () => void) => void;
+}) {
+  const [draft, setDraft] = useState(teams);
+  const [selected, setSelected] = useState(teams.find(t => t.isDefault)?.id ?? teams[0]?.id);
+  const team = draft.find(t => t.id === selected);
+  const updateTeam = (patch: Partial<Team>) => setDraft(prev => prev.map(x => x.id === selected ? { ...x, ...patch } : x));
+  const addTeam = () => {
+    const next: Team = { id: newId('t'), name: t('Team {n}', { n: draft.length + 1 }), players: [], subLimit: 8 };
+    setDraft(prev => [...prev, next]);
+    setSelected(next.id);
+  };
+  const toggleDefault = () => {
+    if (!team) return;
+    const old = draft.find(x => x.isDefault);
+    const change = () => setDraft(prev => prev.map(x => ({ ...x, isDefault: x.id === team.id && !team.isDefault })));
+    if (old && old.id !== team.id) confirmDefault(old.name || t('Team'), change);
+    else change();
+  };
+
+  return (
+    <div className="min-h-[100dvh] bg-background text-ink p-5 sm:p-8">
+      <div className="max-w-5xl mx-auto space-y-5">
+        <h1 className="font-display text-3xl font-bold uppercase">{t('Teams')}</h1>
+        <div className="flex flex-wrap gap-2">
+          {draft.map(x => (
+            <button key={x.id} aria-pressed={x.id === selected} onClick={() => setSelected(x.id)}
+              className={`${buttonClass} ${x.id === selected ? 'border-primary text-primary' : ''}`}>
+              {x.name || t('Team')}{x.isDefault && ` · ${t('Default team')}`}
+            </button>
+          ))}
+          <button onClick={addTeam} className={buttonClass}>+ {t('Team')}</button>
+        </div>
+        {team && (
+          <>
+            <div className="flex flex-wrap gap-3">
+              <input aria-label={t('Team name')} value={team.name} onChange={e => updateTeam({ name: e.target.value })} className={inputClass} />
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={!!team.isDefault} onChange={toggleDefault} className="size-5 accent-primary" />
+                {t('Default team')}
+              </label>
+              <div className="flex items-center gap-2">
+                <span>{t('Subs per set')}</span>
+                <button onClick={() => updateTeam({ subLimit: Math.max(0, team.subLimit - 1) })} className={buttonClass} aria-label="−">−</button>
+                <output>{team.subLimit}</output>
+                <button onClick={() => updateTeam({ subLimit: team.subLimit + 1 })} className={buttonClass} aria-label="+">+</button>
+              </div>
+            </div>
+            <RosterEditor key={team.id} players={team.players}
+              onChange={player => updateTeam({ players: team.players.map(p => p.id === player.id ? player : p) })}
+              onAdd={() => updateTeam({ players: [...team.players, newRosterPlayer(team.players)] })} />
+          </>
+        )}
+        <div className="flex gap-2">
+          <button onClick={onClose} className={buttonClass}>{t('Cancel')}</button>
+          <button onClick={() => onSave(draft)} className={primaryClass}>{t('Save')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

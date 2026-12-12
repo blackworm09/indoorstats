@@ -29,6 +29,122 @@ export interface OppCourt {
   rotation: number | null; // setter's position
 }
 
+export type OppSelection = number | 'libero' | null;
+
+export function validOppSelection(
+  c: OppCourt,
+  selection: OppSelection,
+  receiving: boolean,
+  selectedLiberoNum?: string
+): OppSelection {
+  if (selection === 'libero') {
+    return receiving && c.liberoPos !== null &&
+      c.liberoNum === selectedLiberoNum ? selection : null;
+  }
+
+  if (selection !== null && c.liberoPos !== null &&
+      c.posSlot[c.liberoPos - 1] === selection) return null;
+
+  if (!receiving && selection !== null &&
+      (!c.has || !c.posSlot.includes(selection) ||
+        c.nums[selection] === undefined)) return null;
+
+  return selection;
+}
+
+export interface OppPick {
+  key: string;
+  slot: Exclude<OppSelection, null>;
+  receiving: boolean;
+  num: string;
+}
+
+/** IDS-117: Keep reception selection stable across side events. */
+export function oppReceptionStepKey(
+  state: GameState,
+  set: number
+): string {
+  const stored = state.pending;
+
+  if (stored?.set === set) {
+    return JSON.stringify([
+      'opp-reception', set, 'stored',
+      stored.id, stored.step,
+      stored.actions.length, stored.history.length
+    ]);
+  }
+
+  // Side events such as rotations and substitutions do not
+  // start a new rally. Actual rally events do.
+  for (let i = state.events.length - 1; i >= 0; i--) {
+    const event = state.events[i];
+
+    if (event.set !== set) continue;
+
+    if (event.kind === 'stat' ||
+        event.kind === 'point' ||
+        event.kind === 'oppAttack') {
+      return JSON.stringify([
+        'opp-reception', set, 'fresh', event.id
+      ]);
+    }
+  }
+
+  return JSON.stringify([
+    'opp-reception', set, 'fresh', null
+  ]);
+}
+
+// Discard invalid opponent picks rather than merely hiding them.
+// Back or Undo must not reactivate the discarded selection.
+export function reconcileOppPick(
+  c: OppCourt,
+  pick: OppPick | null,
+  stepKey: string,
+  receiving: boolean
+): OppPick | null {
+  if (!pick) return null;
+
+  if (pick.receiving !== receiving || pick.key !== stepKey) return null;
+
+  if (validOppSelection(c, pick.slot, receiving, pick.num) === null) {
+    return null;
+  }
+
+  const currentNum = pick.slot === 'libero'
+    ? c.liberoNum
+    : c.nums[pick.slot];
+
+  return currentNum === pick.num ? pick : null;
+}
+
+// The libero is not the regular player occupying the replaced slot.
+export function oppPassAttribution(
+  c: OppCourt,
+  selection: OppSelection
+): Pick<StatEvent, 'oppPassSlot' | 'oppPassNum'> {
+  if (selection === null) return {};
+
+  if (selection === 'libero') {
+    if (c.liberoPos === null) return {};
+
+    const num = c.liberoNum.trim();
+    if (!num || num === '?' ||
+        c.nums.some(n => n.trim() === num) ||
+        (c.libero.mode === 'two' &&
+          c.libero.rec.trim() === c.libero.def.trim())) return {};
+
+    return { oppPassNum: num };
+  }
+
+  if (c.liberoPos !== null &&
+      c.posSlot[c.liberoPos - 1] === selection) return {};
+
+  const num = c.nums[selection];
+  return num === undefined ? {} :
+    { oppPassSlot: selection, oppPassNum: num };
+}
+
 const scorer = (e: MatchEvent): TeamSide | null => (e.kind === 'point' ? e.team : e.kind === 'stat' ? e.point : null);
 const rot1 = (a: number[], d: number) => { const n = ((d % 6) + 6) % 6; return a.map((_, i) => a[(i + n) % 6]); };
 
@@ -140,11 +256,14 @@ export function oppPassRows(state: GameState, set: number | null, c: OppCourt | 
   const empty = (): Record<ScaleCode, number> => ({ '=': 0, '/': 0, '-': 0, '!': 0, '+': 0, '#': 0 });
   const team: OppPassRow = { id: 'team', name: 'Team', n: 0, counts: empty() };
   const by: Record<string, OppPassRow> = {};
+  const liberoNums = c?.libero.mode === 'two'
+    ? [c.libero.rec, c.libero.def]
+    : c?.libero.mode === 'one' ? [c.libero.rec] : [];
   for (const e of evs) {
     team.n++; team.counts[e.oppPass!]++;
     const num = e.oppPassNum;
     if (!num || num === '?') continue;
-    const now = !c ? true : set !== null && e.set === set && e.oppPassSlot !== undefined ? c.nums[e.oppPassSlot] === num : c.nums.includes(num);
+    const now = !c ? true : set !== null && e.set === set && e.oppPassSlot !== undefined ? c.nums[e.oppPassSlot] === num : c.nums.includes(num) || (e.oppPassSlot === undefined && liberoNums.includes(num));
     if (!now) continue;
     const r = (by[num] ??= { id: num, name: `#${num}`, n: 0, counts: empty() });
     r.n++; r.counts[e.oppPass!]++;

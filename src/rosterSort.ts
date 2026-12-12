@@ -2,12 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Player } from './types';
 
-function numberKey(value: string): number {
-  const number = value.trim();
-  return /^\d+$/.test(number) && Number.isFinite(Number(number))
-    ? Number(number)
-    : Infinity;
-}
+import { compareJerseys } from './roster';
 
 // IDS-80: Sort the presentation, never the stored roster.
 // Original order matters for lineup and libero defaults.
@@ -19,9 +14,9 @@ export function sortRosterRows(
     .map((player, originalIndex) => ({
       player,
       originalIndex,
-      key: numberKey(lockedNumbers.get(player.id) ?? player.number),
+      number: lockedNumbers.get(player.id) ?? player.number,
     }))
-    .sort((a, b) => a.key - b.key || a.originalIndex - b.originalIndex);
+    .sort((a, b) => compareJerseys(a.number, b.number) || a.originalIndex - b.originalIndex);
 }
 
 export function useRosterSort(

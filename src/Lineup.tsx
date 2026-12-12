@@ -14,6 +14,7 @@ interface LineupSheetProps {
   initial: SetLineup;
   onSave: (lineup: SetLineup, scoutOpp: boolean) => void;
   onClose: (() => void) | null; // null = must set a lineup first
+  onBackToRoster?: (lineup: SetLineup) => void;
 }
 
 type Step = 1 | 2; // first serve is picked on the live screen when tracking starts
@@ -49,7 +50,7 @@ const nameOf = (players: Player[], id: string | null | undefined) => {
   return players[i].name.trim() || playerLabel(players[i], i);
 };
 
-export function LineupSheet({ players, setNum, initial, onSave, onClose }: LineupSheetProps) {
+export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackToRoster }: LineupSheetProps) {
   const [lineup, setLineup] = useState<SetLineup>(initial);
   const [customLiberoReplaces, setCustomLiberoReplaces] = useState(() => hasCustomLiberoReplaces(initial, players));
   const [pendingLiberoReplaces, setPendingLiberoReplaces] = useState<PendingLiberoReplacement[]>([]);
@@ -188,10 +189,10 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose }: Lineu
         {/* COURT */}
         <section className="lg:w-[46%] p-4 lg:p-7 flex flex-col gap-4 lg:gap-5 border-b lg:border-b-0 lg:border-r border-line">
           <div className="flex items-center justify-between">
-            <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{t('Set {n}', { n: setNum })}</span>
+            <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{onBackToRoster ? `3/3 · ${t('Lineup')}` : t('Set {n}', { n: setNum })}</span>
             <div className="flex items-center gap-3">
               <span className="font-display text-sm font-bold tracking-[0.12em] text-mute">{step}/2</span>
-              {onClose && <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>}
+              {onClose && <button onClick={onClose} aria-label={t('Cancel')} className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>}
             </div>
           </div>
           <div className="border-t-[3px] border-ink pt-4">
@@ -284,6 +285,9 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose }: Lineu
             {step > 1 && (
               <button onClick={() => setStep((step - 1) as Step)}
                 className="w-28 h-14 rounded-lg border border-line font-display text-base font-bold tracking-[0.12em] uppercase">{t("Back")}</button>
+            )}
+            {step === 1 && onBackToRoster && (
+              <button onClick={() => onBackToRoster(lineup)} className="px-3 h-14 rounded-lg border border-line font-display font-bold uppercase">{t('Match roster')}</button>
             )}
             {step === 1 ? (
               <button onClick={() => canNext[1] && goLibero()} disabled={!canNext[1]}

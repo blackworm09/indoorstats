@@ -1,40 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { XCircle, Trophy, Plus, Trash2, Minus, Maximize, Undo2, Redo2, Home as HomeIcon } from 'lucide-react';
+import { Trophy, Maximize, Undo2, Redo2, Home as HomeIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { GameState, MatchEvent, PendingRally, Player, Role, TeamSide, ROLE_LABEL, ROLE_SHORT, ROLES, SetLineup, TIMEOUTS_PER_SET } from './types';
+import { GameState, MatchEvent, PendingRally, Player, TeamSide, ROLE_LABEL, SetLineup, TIMEOUTS_PER_SET } from './types';
 import {
   calculateStats, currentSetNumber, formatMatchDate, getSetLimit,
   playerLabel, scoreForSet, formatValue, rotationTable, statsByPosition,
-  isMatchOver, willFinishMatch, getSetEndWinner, completeSet, countRosterPlayers,
+  isMatchOver, willFinishMatch, getSetEndWinner, completeSet, legalSubsIn, validMatchDate, localDate,
 } from './utils';
 import RallyView from './RallyView';
 import ReportView from './ReportView';
 import { courtState, defaultLineup } from './court';
 import { LineupSheet } from './Lineup';
-import { InfoDot } from './RallyView';
 import { attackByPhase, attackByRotation, historyLog, passRows, serveRows, winLoss } from './analysis';
 import { computeAlerts } from './alerts';
-import { hasData, loadCurrentTeamId, loadMatches, loadTeams, newId, SavedMatch, saveCurrentTeamId, saveMatches, saveTeams, Team } from './storage';
+import { newId, openLocalData, Team } from './storage';
 import { getLang, Lang, setLang, t } from './i18n';
 import { Home, Setup } from './Home';
 import { OppLineupSheet } from './OppViews';
-import { defaultOppLineup, effOf, OPP_CATS, oppDistribution, oppPassRows, OppPhase } from './opp';
-import { OppLineup } from './types';
-import { useRosterSort } from './rosterSort';
-
-const MATCH_KEY = 'indoorstats_match';
-const ROSTER_KEY = 'indoorstats_roster';
+import { oppCourt, defaultOppLineup, effOf, OPP_CATS, oppDistribution, oppPassRows, OppPhase } from './opp';
+import { OppLineup, OpponentRosterPlayer } from './types';
+import { activePlayers, lineupIds, usableLineup, validLineup, validateRoster } from './roster';
+import { hasMatch, inactiveCourtReference } from './matchRoster';
+import { TeamManagement } from './TeamManagement';
+import { LiveMatchEditor } from './LiveMatchEditor';
+import { emptyOpponentDraft, OpponentSetupFlow } from './OpponentRosterEditor';
+import { usableOpponentLineup, validOpponentLineup, validOpponentRoster, validOpponentRosterEvent } from './opponentRoster';
+import { buttonClass, primaryClass } from './RosterEditor';
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-
-// First 6 fill P1..P6 of the default lineup (S, OH, MB, OPP, OH, MB), then libero, then bench
-const DEFAULT_ROLES: [Role, boolean][] = [
-  ['setter', true], ['outside', true], ['middle', true], ['opposite', true], ['outside', true], ['middle', true], ['libero', true],
-  ['setter', false], ['outside', false], ['middle', false], ['opposite', false], ['outside', false], ['middle', false], ['libero', false],
-];
-
-const defaultRoster = (): Player[] =>
-  DEFAULT_ROLES.map(([role, onCourt], i) => ({ id: uid('p'), name: '', number: '', role, onCourt, slot: i + 1 }));
 
 function freshState(players: Player[]): GameState {
   return {
@@ -42,7 +35,7 @@ function freshState(players: Player[]): GameState {
     events: [],
     setHistory: [],
     sets: { own: 0, opponent: 0 },
-    matchDate: new Date().toISOString(),
+    matchDate: localDate(),
     opponentName: '',
     autoScore: true,
     subLimit: 8,
@@ -52,31 +45,9 @@ function freshState(players: Player[]): GameState {
   };
 }
 
-const ROSTER_SIZE = 14;
-
-// Older saves may have fewer slots: top up to 14 with bench hitters
-function padRoster(players: Player[]): Player[] {
-  const withSlots = players.map((p, i) => ({ ...p, slot: p.slot ?? i + 1 }));
-  const extra = Math.max(0, ROSTER_SIZE - players.length);
-  return [...withSlots, ...Array.from({ length: extra }, (_, k) => ({ id: uid('p'), name: '', number: '', role: 'outside' as Role, onCourt: false, slot: players.length + k + 1 }))];
-}
-
 // Pre-rotation saves used a single 'hitter' role
-const migrateRoles = (players: Player[]): Player[] =>
-  players.map(p => ((p.role as string) === 'hitter' ? { ...p, role: 'outside' as Role } : p));
-
-function loadState(): GameState {
-  try {
-    const saved = localStorage.getItem(MATCH_KEY);
-    if (saved) {
-      const s: GameState = { ...freshState(defaultRoster()), ...JSON.parse(saved) };
-      return { ...s, players: padRoster(migrateRoles(s.players)), lineups: s.lineups ?? {} };
-    }
-    const roster = localStorage.getItem(ROSTER_KEY);
-    if (roster) return freshState(padRoster(migrateRoles(JSON.parse(roster))));
-  } catch { /* ignore */ }
-  return freshState(defaultRoster());
-}
+const readPlayers = (players: Player[]): Player[] =>
+  players.map((p, index) => ({ ...p, slot: p.slot ?? index + 1, role: (p.role as string) === 'hitter' ? 'outside' : p.role }));
 
 // Events between rallies: Undo takes them off alone
 const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'rotate', 'timeout', 'oppSub', 'oppRotate', 'oppLibero'];
@@ -84,75 +55,69 @@ const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'rotate', 'timeout', 'oppSub', 
 type ConfirmState = { message: string; confirmLabel: string; onConfirm: () => void } | null;
 
 export default function App() {
-  const [gameState, setGameState] = useState<GameState>(loadState);
-  const [view, setView] = useState<'home' | 'setup' | 'track' | 'report'>('home');
+  const [local] = useState(openLocalData);
+  const [gameState, setGameState] = useState<GameState>(() => {
+    const state = local.active;
+    if (!state) return freshState([]);
+    const teamId = state.teamId ?? local.legacyTeamId ?? undefined;
+    return {
+      ...freshState([]), ...state, players: readPlayers(state.players), lineups: state.lineups ?? {}, teamId,
+      teamName: state.teamName ?? local.teams?.find(team => team.id === teamId)?.name,
+    };
+  });
+  const lastSaved = useRef(gameState);
+  const [storageFailed, setStorageFailed] = useState(false);
+  const [view, setView] = useState<'home' | 'setup' | 'teams' | 'track' | 'report'>('home');
   const [showConfig, setShowConfig] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [showOppLineup, setShowOppLineup] = useState(false);
+  const [opponentDraft, setOpponentDraft] = useState(emptyOpponentDraft);
   const [setEndWinner, setSetEndWinner] = useState<TeamSide | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
   const [showLineup, setShowLineup] = useState(false);
   const [lang, setLangState] = useState<Lang>(getLang);
   const changeLang = (l: Lang) => { setLang(l); setLangState(l); };
 
-  // Teams: the current roster is the first team on a fresh install
   const [teams, setTeams] = useState<Team[]>(() => {
-    const saved = loadTeams();
-    return saved.length ? saved : [{ id: newId('t'), name: 'My team', players: gameState.players, subLimit: gameState.subLimit }];
+    return local.teams?.length ? local.teams.map(team => ({
+      ...team, subLimit: team.subLimit ?? 8, players: readPlayers(team.players),
+    })) : [{
+      id: gameState.teamId ?? local.legacyTeamId ?? newId('t'), name: t('My team'),
+      players: readPlayers(local.roster ?? local.active?.players ?? []), subLimit: 8,
+    }];
   });
-  const [teamId, setTeamId] = useState<string>(() => {
-    const want = gameState.teamId ?? loadCurrentTeamId();
-    return teams.some(x => x.id === want) ? want! : teams[0].id;
-  });
-  const team = teams.find(x => x.id === teamId) ?? teams[0];
-  const rosterSort = useRosterSort(gameState.players, showConfig, teamId);
-  const [matches, setMatches] = useState<SavedMatch[]>(loadMatches);
+  const [matches, setMatches] = useState(local.matches);
   const [reportMatchId, setReportMatchId] = useState<string | null>(null); // null = this match
 
-  // Roster edits are saved to the current team
+  const notify = (message: string) => setConfirmState({ message: t(message), confirmLabel: 'OK', onConfirm: () => {} });
+  const storageMessage = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
+  const persistMatch = (next: GameState, archive?: Parameters<typeof local.saveActive>[1]) => {
+    if (!local.saveActive(next, archive)) { notify(storageMessage); return false; }
+    lastSaved.current = next;
+    setStorageFailed(false);
+    setGameState(next);
+    return true;
+  };
   useEffect(() => {
-    setTeams(prev => {
-      const next = prev.map(x => (x.id === teamId ? { ...x, players: gameState.players, subLimit: gameState.subLimit } : x));
-      saveTeams(next);
-      return next;
-    });
-    saveCurrentTeamId(teamId);
-  }, [gameState.players, gameState.subLimit, teamId]);
+    if (gameState === lastSaved.current) return;
+    const saved = local.saveActive(gameState);
+    if (saved) lastSaved.current = gameState;
+    setStorageFailed(!saved);
+  }, [gameState, local]);
 
-  const matchStarted = hasData(gameState);
+  const matchStarted = hasMatch(gameState);
+  const matchTeam = teams.find(team => team.id === gameState.teamId);
+  const roster = activePlayers(gameState);
   const viewedState = (reportMatchId && matches.find(m => m.id === reportMatchId)?.state) || gameState;
-  const switchTeam = (id: string) => {
-    const tm = teams.find(x => x.id === id);
-    if (!tm || matchStarted) return; // switching team mid-match is not allowed: start a new match first
-    setTeamId(id);
-    setGameState(prev => ({ ...freshState(padRoster(tm.players)), subLimit: tm.subLimit, opponentName: prev.opponentName, teamId: id }));
-  };
-  const addTeam = () => {
-    const tm: Team = { id: newId('t'), name: t('Team {n}', { n: teams.length + 1 }), players: defaultRoster(), subLimit: 8 };
-    setTeams(prev => { const next = [...prev, tm]; saveTeams(next); return next; });
-    if (!matchStarted) { setTeamId(tm.id); setGameState(prev => ({ ...freshState(tm.players), opponentName: prev.opponentName, teamId: tm.id })); }
-  };
-  const renameTeam = (name: string) => setTeams(prev => { const next = prev.map(x => (x.id === teamId ? { ...x, name } : x)); saveTeams(next); return next; });
-  const deleteTeam = (id: string) => {
-    const tm = teams.find(x => x.id === id);
-    if (!tm || id === teamId) return;
-    setConfirmState({
-      message: t('Delete team {name}? Saved matches stay.', { name: tm.name }),
-      confirmLabel: t('Delete'),
-      onConfirm: () => setTeams(prev => { const next = prev.filter(x => x.id !== id); saveTeams(next); return next; }),
-    });
-  };
   const deleteMatch = (id: string) => setConfirmState({
     message: t('Delete this saved match? This cannot be undone.'),
     confirmLabel: t('Delete'),
-    onConfirm: () => { setMatches(prev => { const next = prev.filter(m => m.id !== id); saveMatches(next); return next; }); setReportMatchId(null); },
+    onConfirm: () => {
+      if (!local.deleteArchive(id)) { notify(storageMessage); return; }
+      setMatches(prev => prev.filter(m => m.id !== id));
+      setReportMatchId(null);
+    },
   });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(MATCH_KEY, JSON.stringify(gameState));
-      localStorage.setItem(ROSTER_KEY, JSON.stringify(gameState.players));
-    } catch { /* ignore */ }
-  }, [gameState]);
 
   const setNum = currentSetNumber(gameState);
   const setLimit = getSetLimit(setNum);
@@ -186,19 +151,39 @@ export default function App() {
     if (needsLineup && !showConfig && view === 'track') setShowLineup(true);
   }, [needsLineup, showConfig, view]);
 
+  const openOpponentLineup = () => {
+    if (gameState.oppRoster?.length && gameState.oppLineups?.[setNum]
+      && (currentSetEvents.length || gameState.pending?.set === setNum)) {
+      notify('Use substitutions to change the opponent lineup once play has started.');
+      return;
+    }
+    setOpponentDraft(emptyOpponentDraft());
+    setShowOppLineup(true);
+  };
+
   const saveLineup = (lineup: SetLineup, scoutOpp: boolean) => {
-    setGameState(prev => ({ ...prev, lineups: { ...prev.lineups, [setNum]: lineup }, templateLineup: lineup, pending: null }));
-    setTeams(prev => { const next = prev.map(x => (x.id === teamId ? { ...x, lastLineup: lineup } : x)); saveTeams(next); return next; });
+    if (!validLineup(lineup, roster)) return;
+    if (!persistMatch({ ...gameState, lineups: { ...gameState.lineups, [setNum]: lineup }, templateLineup: lineup, pending: null })) return;
     setShowLineup(false);
-    if (scoutOpp) setShowOppLineup(true);
+    if (scoutOpp) openOpponentLineup();
     flash(`Set ${setNum} lineup saved`);
   };
-  const saveOppLineup = (lu: OppLineup) => {
-    setGameState(prev => ({ ...prev, oppScout: true, oppLineups: { ...(prev.oppLineups ?? {}), [setNum]: lu } }));
-    setShowOppLineup(false);
+  const saveOppLineup = (lu: OppLineup, opponentRoster = gameState.oppRoster) => {
+    if (opponentRoster && (!validOpponentRoster(opponentRoster) || !validOpponentLineup(lu, opponentRoster))) return;
+    if (persistMatch({
+      ...gameState, oppRoster: opponentRoster, oppScout: true,
+      oppLineups: { ...(gameState.oppLineups ?? {}), [setNum]: lu },
+    })) setShowOppLineup(false);
+  };
+  const addOpponentPlayer = (player: OpponentRosterPlayer): boolean => {
+    if (!gameState.oppRoster?.length || matchOver) return false;
+    const next = [...gameState.oppRoster, { id: player.id, name: player.name.trim(), number: player.number.trim(), role: player.role }];
+    if (!validOpponentRoster(next)) return false;
+    return persistMatch({ ...gameState, oppRoster: next });
   };
   // Their sub / rotation fix / libero change. A number that was '?' also fixes this set's earlier attacks of that player
   const handleOppEvent = (e: MatchEvent) => setGameState(prev => {
+    if (prev.oppRoster?.length && !validOpponentRosterEvent(oppCourt(prev, e.set), prev.oppRoster, e)) return prev;
     let events = prev.events;
     if (e.kind === 'oppSub' && e.fix) events = events.map(x => (x.kind === 'oppAttack' && x.set === e.set && x.slot === e.slot && x.num === '?' ? { ...x, num: e.num } : x));
     return { ...prev, events: [...events, e] };
@@ -226,10 +211,15 @@ export default function App() {
   const pushEvent = (e: MatchEvent) => setGameState(prev => ({ ...prev, events: [...prev.events, e] }));
 
   const handleSub = (inId: string, outId: string) => {
-    const inP = gameState.players.find(p => p.id === inId);
-    const outP = gameState.players.find(p => p.id === outId);
-    if (!inP || !outP) return;
+    const inP = roster.find(p => p.id === inId);
+    const outP = roster.find(p => p.id === outId);
+    if (!inP || !outP || inId === outId) return;
     const counts = inP.role !== 'libero' && outP.role !== 'libero';
+    if (gameState.activeRosterIds !== undefined) {
+      if (!court.display.includes(outId)) return;
+      if (counts && !legalSubsIn(gameState, setNum, outId, court.positions).includes(inId)) return;
+      if (!counts && (inP.role !== 'libero' || outP.role !== 'libero')) return;
+    }
     // Incoming player takes the outgoing player's court position (see court.ts replay)
     setGameState(prev => ({
       ...prev,
@@ -240,6 +230,11 @@ export default function App() {
 
   // Back = last action: one step back in the rally; right after a point it reopens that rally at its final rating
   const handleBack = () => {
+    const snapshot = gameState.lastRally?.pending;
+    if (!gameState.pending && snapshot?.actions.some(e => e.kind === 'stat' && !roster.some(p => p.id === e.playerId))) {
+      notify('Reactivate the required player before restoring this court state.');
+      return;
+    }
     setGameState(prev => {
       const s = currentSetNumber(prev);
       const p = prev.pending && prev.pending.set === s ? prev.pending : null;
@@ -299,6 +294,7 @@ export default function App() {
   const handleUndo = () => {
     const next = undoRallyOf(gameState);
     if (next === gameState) return;
+    if (inactiveCourtReference(next)) { notify('Reactivate the required player before restoring this court state.'); return; }
     setRedoStack(r => [...r, gameState]);
     undoResult.current = next;
     setGameState(next);
@@ -329,12 +325,13 @@ export default function App() {
 
   // Undo a set end (e.g. the last point of the match was a mistake): the set is open again
   const reopenLastSet = () => {
-    setGameState(prev => {
-      const last = prev.setHistory[prev.setHistory.length - 1];
-      if (!last) return prev;
-      const winner: TeamSide = last.own > last.opponent ? 'own' : 'opponent';
-      return { ...prev, setHistory: prev.setHistory.slice(0, -1), sets: { ...prev.sets, [winner]: Math.max(0, prev.sets[winner] - 1) } };
-    });
+    const last = gameState.setHistory.at(-1);
+    if (!last) return;
+    const winner: TeamSide = last.own > last.opponent ? 'own' : 'opponent';
+    const next = { ...gameState, setHistory: gameState.setHistory.slice(0, -1),
+      sets: { ...gameState.sets, [winner]: Math.max(0, gameState.sets[winner] - 1) } };
+    if (inactiveCourtReference(next)) { notify('Reactivate the required player before restoring this court state.'); return; }
+    setGameState(next);
   };
 
   const manualEndSet = () => {
@@ -361,30 +358,35 @@ export default function App() {
       });
     } else setView('setup');
   };
-  const startMatch = (id: string, opponent: string) => {
-    if (matchStarted) {
-      const saved: SavedMatch = { id: newId('m'), teamId, teamName: team.name, savedAt: Date.now(), state: { ...gameState, pending: null, teamId } };
-      const next = [saved, ...matches];
-      // Browser storage is full: keep the match in the app, warn, and don't clear it
-      if (!saveMatches(next)) {
-        setConfirmState({ message: t('Storage on this device is full. Delete old matches in Analysis, then try again.'), confirmLabel: t('OK'), onConfirm: () => {} });
-        return;
-      }
-      setMatches(next);
-    }
-    const tm = teams.find(x => x.id === id) ?? team;
-    const template = tm.lastLineup ?? (tm.id === teamId ? gameState.lineups[1] ?? gameState.templateLineup ?? null : null);
-    setTeamId(tm.id);
-    setGameState(prev => ({
-      ...freshState(padRoster(tm.id === teamId ? prev.players : tm.players)),
-      autoScore: prev.autoScore,
-      subLimit: tm.subLimit,
-      teamId: tm.id,
-      opponentName: opponent,
-      templateLineup: template,
-    }));
+  const prepareMatch = (team: Team, players: Player[], opponent: string, date: string): GameState => {
+    const previous = gameState.teamId === team.id ? gameState : matches.find(m => m.teamId === team.id)?.state;
+    return {
+      ...freshState(players),
+      activeRosterIds: players.map(p => p.id), matchDate: date, opponentName: opponent,
+      teamId: team.id, teamName: team.name, subLimit: team.subLimit, autoScore: gameState.autoScore,
+      templateLineup: previous?.templateLineup ?? previous?.lineups[1] ?? team.lastLineup ?? null,
+    };
+  };
+  const startMatch = (draft: GameState, lineup: SetLineup,
+    opponent?: { roster: OpponentRosterPlayer[]; lineup: OppLineup }) => {
+    if (!draft.teamId || !draft.opponentName.trim() || !validMatchDate(draft.matchDate)
+      || !validateRoster(draft.players).valid || !validLineup(lineup, draft.players)
+      || (opponent && (!validOpponentRoster(opponent.roster) || !validOpponentLineup(opponent.lineup, opponent.roster)))) return false;
+    const archive = matchStarted || (local.active && gameState.opponentName.trim()) ? {
+      id: newId('m'), teamId: gameState.teamId ?? null, teamName: gameState.teamName ?? t('Team'),
+      savedAt: Date.now(), state: gameState,
+    } : undefined;
+    const next: GameState = {
+      ...draft, lineups: { 1: lineup }, templateLineup: lineup, oppRoster: opponent?.roster ?? [],
+      ...(opponent ? { oppScout: true, oppLineups: { 1: opponent.lineup } } : {}),
+    };
+    if (!persistMatch(next, archive)) return false;
+    if (archive) setMatches(prev => [archive, ...prev]);
     setReportMatchId(null);
+    setShowLineup(false);
+    setShowOppLineup(false);
     setView('track');
+    return true;
   };
 
   const handleExport = (gameState: GameState) => {
@@ -474,20 +476,6 @@ export default function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  // Roster editing
-  const updatePlayer = (id: string, patch: Partial<Player>) =>
-    setGameState(prev => ({ ...prev, players: prev.players.map(p => (p.id === id ? { ...p, ...patch } : p)) }));
-  const addPlayer = () =>
-    setGameState(prev => ({ ...prev, players: [...prev.players, { id: uid('p'), name: '', number: '', role: 'outside', onCourt: false, slot: Math.max(0, ...prev.players.map(p => p.slot ?? 0)) + 1 }] }));
-  const removePlayer = (id: string) => {
-    const hasStats = gameState.events.some(e => (e.kind === 'stat' && e.playerId === id) || (e.kind === 'sub' && (e.inId === id || e.outId === id)));
-    const doRemove = () => setGameState(prev => ({ ...prev, players: prev.players.filter(p => p.id !== id) }));
-    if (hasStats) {
-      setConfirmState({ message: t('This player has stats in the current match. Remove anyway? Their stats will drop out of the report.'), confirmLabel: t('Remove'), onConfirm: doRemove });
-    } else doRemove();
-  };
-
-
   function renderConfirm() {
     return (
       <>
@@ -495,7 +483,7 @@ export default function App() {
       <AnimatePresence>
         {confirmState && (
           <div className="fixed inset-0 z-[300] flex items-center justify-center p-6 bg-black/80">
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+            <motion.div role="dialog" aria-modal="true" initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
               className="bg-surface border border-line p-6 rounded-2xl w-full max-w-sm space-y-5">
               <p className="text-base">{confirmState.message}</p>
               <div className="flex gap-2">
@@ -515,119 +503,42 @@ export default function App() {
       </>
     );
   }
-  function renderTeamWindow() {
+  const openMatch = (id: string | null) => { setReportMatchId(id); setView('report'); };
+  const confirmModal = renderConfirm();
+  const storageNotice = (local.invalid || storageFailed) && (
+    <div role="alert" className="bg-card px-4 py-2 text-bad text-sm">
+      {t(local.invalid ? 'Some local data could not be read. The original data is retained.' : storageMessage)}
+      {storageFailed && <button className="ml-3 underline" onClick={() => persistMatch(gameState)}>{t('Retry')}</button>}
+    </div>
+  );
+  if (view === 'home' || view === 'setup' || view === 'teams') {
     return (
       <>
-      {/* TEAM WINDOW */}
-      <AnimatePresence>
-        {showConfig && (
-          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/80">
-            <motion.div initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} transition={{ duration: 0.15 }}
-              className="bg-surface border border-line p-5 sm:p-7 lg:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-xl lg:max-w-5xl shadow-2xl space-y-5 lg:space-y-3 max-h-[96dvh] overflow-y-auto">
-              <div className="flex flex-wrap justify-between items-center gap-x-5 gap-y-3">
-                <span className="font-display text-3xl font-bold uppercase tracking-[0.04em]">{t('Team')}</span>
-                {/* Team switcher */}
-                <div className="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-                {teams.map(x => (
-                  <div key={x.id} className={`h-10 flex items-center rounded-lg ${x.id === teamId ? 'border-[1.5px] border-ink' : 'border border-line'} ${x.id !== teamId && matchStarted ? 'opacity-35' : ''}`}>
-                    <button onClick={() => switchTeam(x.id)} disabled={x.id !== teamId && matchStarted}
-                      className={`h-full px-3.5 font-display font-bold uppercase tracking-[0.06em] ${x.id === teamId ? 'text-ink' : ''}`}>{x.name || t('Team')}</button>
-                    {x.id !== teamId && !matchStarted && (
-                      <button onClick={() => deleteTeam(x.id)} aria-label={t('Delete')} className="mr-1.5 w-7 h-7 shrink-0 rounded-md border border-line flex items-center justify-center text-mute hover:text-bad"><Trash2 className="w-3.5 h-3.5" /></button>
-                    )}
-                  </div>
-                ))}
-                <button onClick={addTeam} className="h-10 px-3 rounded-lg border border-dashed border-line font-display font-bold uppercase text-sm text-mute flex items-center gap-1"><Plus className="w-4 h-4" /> {t('Team')}</button>
-                {matchStarted && teams.length > 1 && <InfoDot light text={t('To switch team, start a new match first.')} />}
+        {storageNotice}
+        {view === 'home' && <Home state={gameState} running={matchStarted && !matchOver} over={matchStarted && matchOver} matches={matches}
+          onResume={() => setView('track')} onNew={newMatch} onOpen={openMatch} onTeam={() => setView('teams')}
+          onSettings={() => setShowSettings(true)} onHistory={() => openMatch(matchOver || !matches.length ? null : matches[0].id)} />}
+        {view === 'setup' && <Setup teams={teams} prepare={prepareMatch} onStart={startMatch} onClose={() => setView('home')} />}
+        {view === 'teams' && <TeamManagement teams={teams} onClose={() => setView('home')}
+          onSave={next => {
+            if (!local.saveTeams(next)) { notify(storageMessage); return; }
+            setTeams(next);
+            setView('home');
+          }} confirmDefault={(name, change) => setConfirmState({
+            message: t('{team} will no longer be the default team.', { team: name }), confirmLabel: t('Apply'), onConfirm: change,
+          })} />}
+        {showSettings && (
+          <div className="fixed inset-0 z-[100] bg-black/80 grid place-items-center p-5">
+            <div role="dialog" aria-modal="true" aria-label={t('Settings')} className="bg-surface text-ink border border-line rounded-xl p-5 space-y-3 w-full max-w-sm">
+              <h2 className="font-display text-2xl font-bold uppercase">{t('Settings')}</h2>
+              <div className="flex gap-2" role="group" aria-label={t('Language')}>
+                {(['de', 'en'] as Lang[]).map(l => <button key={l} onClick={() => changeLang(l)} aria-pressed={lang === l}
+                  className={lang === l ? primaryClass : buttonClass}>{l}</button>)}
               </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="flex rounded-lg border border-line overflow-hidden" role="group" aria-label="Language">
-                    {(['de', 'en'] as Lang[]).map(l => (
-                      <button key={l} onClick={() => changeLang(l)}
-                        className={`h-9 px-3 font-display font-bold text-sm tracking-[0.1em] uppercase ${lang === l ? 'bg-ink text-[#0D0F12]' : 'text-mute'}`}>{l}</button>
-                    ))}
-                  </div>
-                  <button onClick={() => setShowConfig(false)} aria-label="Close" className="w-9 h-9 rounded-lg border border-line flex items-center justify-center"><XCircle className="w-5 h-5" /></button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <input type="text" value={team.name} onChange={e => renameTeam(e.target.value)} placeholder={t('Team name')} aria-label={t('Team name')}
-                  className="bg-card border border-line focus:border-primary h-11 px-3 rounded-lg outline-none font-display font-bold uppercase" />
-                <input type="text" value={gameState.opponentName} onChange={e => setGameState(prev => ({ ...prev, opponentName: e.target.value }))}
-                  placeholder={t('Opponent')} aria-label={t('Opponent')}
-                  className="bg-card border border-line focus:border-secondary h-11 px-3 rounded-lg outline-none font-display font-bold uppercase" />
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-y-1.5 lg:gap-x-6">
-                <span data-roster-count className="col-span-full text-right font-display text-lg font-bold tabular-nums text-primary">{countRosterPlayers(gameState.players)}/{ROSTER_SIZE}</span>
-                {rosterSort.rows.map(({ player: p, originalIndex: idx }) => (
-                  <div key={p.id} data-roster-row={p.id} className="flex gap-2 items-center">
-                    <input type="text" inputMode="numeric" value={p.number} maxLength={3}
-                      onFocus={() => rosterSort.beginNumberEdit(p.id, p.number)}
-                      onKeyDown={e => {
-                        if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey &&
-                            !e.altKey && !e.metaKey && !e.nativeEvent.isComposing &&
-                            rosterSort.advanceToName(p.id, e.currentTarget)) {
-                          e.preventDefault();
-                        }
-                      }}
-                      onBlur={e => rosterSort.endNumberEdit(p.id, e.currentTarget)}
-                      onChange={e => updatePlayer(p.id, { number: e.target.value.replace(/[^0-9]/g, '') })}
-                      placeholder="#" aria-label={t('Jersey number')}
-                      className="w-12 bg-card border border-line focus:border-primary h-10 rounded-lg outline-none font-display font-bold text-center" />
-                    <input type="text" data-roster-name value={p.name} onChange={e => updatePlayer(p.id, { name: e.target.value })}
-                      placeholder={t('Player {n}', { n: p.slot ?? idx + 1 })} aria-label={t('Player name')}
-                      className="flex-1 min-w-0 bg-card border border-line focus:border-primary h-10 px-3 rounded-lg outline-none font-display font-bold uppercase" />
-                    <div className="flex rounded-lg border border-line overflow-hidden shrink-0">
-                      {ROLES.map(r => (
-                        <button key={r} onClick={() => updatePlayer(p.id, { role: r })}
-                          className={`h-10 w-9 sm:w-10 font-display text-xs font-bold ${p.role === r ? 'bg-ink text-[#0B0C0E]' : 'text-mute'}`}>{t(ROLE_SHORT[r])}</button>
-                      ))}
-                    </div>
-                    <button onClick={() => removePlayer(p.id)} aria-label={t('Remove player')} className="w-10 h-10 shrink-0 rounded-lg border border-line flex items-center justify-center text-mute hover:text-bad"><Trash2 className="w-4 h-4" /></button>
-                  </div>
-                ))}
-                <button onClick={addPlayer}
-                  className="w-full h-10 border border-dashed border-line rounded-lg font-display text-sm font-bold uppercase tracking-[0.1em] text-mute flex items-center justify-center gap-1.5">
-                  <Plus className="w-4 h-4" /> {t('Add player')}
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-                <span className="font-display text-sm font-bold uppercase tracking-[0.12em] text-mute">{t('Subs per set')}</span>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setGameState(prev => ({ ...prev, subLimit: Math.max(0, prev.subLimit - 1) }))} aria-label="−" className="w-9 h-9 border border-line rounded-lg flex items-center justify-center"><Minus className="w-4 h-4" /></button>
-                  <span className="w-6 text-center font-display text-lg font-bold">{gameState.subLimit}</span>
-                  <button onClick={() => setGameState(prev => ({ ...prev, subLimit: prev.subLimit + 1 }))} aria-label="+" className="w-9 h-9 border border-line rounded-lg flex items-center justify-center"><Plus className="w-4 h-4" /></button>
-                </div>
-              
-                <div className="flex gap-2 w-full lg:w-auto lg:ml-auto">
-                  <button onClick={newMatch}
-                    className="h-14 lg:h-12 px-4 rounded-lg border border-line font-display font-bold uppercase text-sm tracking-[0.1em]">{t('New match')}</button>
-                  <button onClick={() => setShowConfig(false)}
-                    className="flex-1 lg:flex-none lg:w-56 h-14 lg:h-12 bg-ink text-[#0D0F12] rounded-lg font-display font-bold uppercase text-lg tracking-[0.12em]">{t('Done')}</button>
-                </div>
-              </div>
-            </motion.div>
+              <button onClick={() => setShowSettings(false)} className={buttonClass}>{t('Done')}</button>
+            </div>
           </div>
         )}
-      </AnimatePresence>
-      </>
-    );
-  }
-  const openMatch = (id: string | null) => { setReportMatchId(id); setView('report'); };
-  const teamWindow = renderTeamWindow();
-  const confirmModal = renderConfirm();
-  if (view === 'home' || view === 'setup') {
-    return (
-      <>
-        {view === 'home'
-          ? <Home team={team} state={gameState} running={(matchStarted || Object.keys(gameState.lineups ?? {}).length > 0) && !matchOver} over={matchStarted && matchOver} matches={matches}
-              onResume={() => setView('track')} onNew={newMatch} onOpen={openMatch} onTeam={() => setShowConfig(true)} />
-          : <Setup teams={teams} teamId={teamId} onStart={startMatch} onClose={() => setView('home')} />}
-        {teamWindow}
         {confirmModal}
       </>
     );
@@ -636,14 +547,15 @@ export default function App() {
   return (
     <div className="h-[100dvh] flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black">
       {/* HEADER */}
-      <header className="flex items-center gap-2 sm:gap-3 xl:gap-6 px-3 sm:px-4 xl:px-6 h-14 sm:h-16 border-b border-line bg-surface sticky top-0 z-50">
-        <button onClick={() => setView('home')} data-nav="home" aria-label={t('Home')} className="h-10 sm:h-11 w-10 sm:w-11 shrink-0 rounded-lg border border-line flex items-center justify-center text-mute"><HomeIcon className="w-5 h-5" /></button>
+      <header className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3 xl:gap-6 px-3 sm:px-4 xl:px-6 min-h-14 py-2 border-b border-line bg-surface sticky top-0 z-50">
+          <button onClick={() => { setShowLineup(false); setShowOppLineup(false); setView('home'); }} data-nav="home" aria-label={t('Home')} className="h-10 sm:h-11 w-10 sm:w-11 shrink-0 rounded-lg border border-line flex items-center justify-center text-mute"><HomeIcon className="w-5 h-5" /></button>
         <nav className="flex items-center gap-2">
           {([['track', 'Live'], ['report', 'Analysis']] as const).map(([v, label]) => (
-            <button key={v} onClick={() => setView(v)} data-nav={v}
+            <button key={v} onClick={() => setView(v)} data-nav={v} disabled={v === 'track' && !matchStarted}
               className={`h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] ${view === v ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
           ))}
-          <button onClick={() => setShowConfig(true)} data-nav="team" className="h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border border-line font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] text-mute">{t("Team")}</button>
+          {(view === 'track' || (view === 'report' && !reportMatchId && matchStarted)) && !matchOver && <button onClick={() => setShowConfig(true)} data-nav="team"
+            className="h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border border-line font-display font-bold uppercase text-[13px] lg:text-[15px] text-mute">{t('Match roster')}</button>}
         </nav>
         <div className="flex-1 flex items-center justify-center gap-2 sm:gap-3">
           <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary hidden xl:inline">{t("US")}</span>
@@ -661,7 +573,7 @@ export default function App() {
               className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Redo2 className="w-4 h-4" /></button>
           </div>
         )}
-        {(['own', 'opponent'] as TeamSide[]).map(team => {
+        {view === 'track' && (['own', 'opponent'] as TeamSide[]).map(team => {
           const n = timeoutsUsed(team);
           return (
             <button key={team} onClick={() => callTimeout(team)} disabled={matchOver || n >= TIMEOUTS_PER_SET}
@@ -671,11 +583,12 @@ export default function App() {
             </button>
           );
         })}
-        <button onClick={manualEndSet} disabled={matchOver}
-          className="h-9 px-3 rounded-md border border-line font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-30">{t("End set")}</button>
+        {view === 'track' && <button onClick={manualEndSet} disabled={matchOver}
+          className="h-9 px-3 rounded-md border border-line font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-30">{t("End set")}</button>}
         <button onClick={() => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch { /* not supported */ } }}
           aria-label="Fullscreen" className="h-9 w-9 rounded-md border border-line hidden lg:flex items-center justify-center text-mute"><Maximize className="w-4 h-4" /></button>
       </header>
+      {storageNotice}
 
       {/* MAIN */}
       <main key={lang} className="flex-1 flex flex-col overflow-y-auto lg:overflow-hidden min-h-0">
@@ -702,10 +615,18 @@ export default function App() {
               canBack={canBack}
               onRotate={rotateCourt}
               court={court}
-              onOpenLineup={() => setShowLineup(true)}
+              onOpenLineup={() => {
+                const lineup = gameState.lineups[setNum];
+                if (lineup && lineupIds(lineup).some(id => id && !roster.some(p => p.id === id))) {
+                  notify('Reactivate the required player before editing this lineup.');
+                  return;
+                }
+                setShowLineup(true);
+              }}
               onFirstServe={team => setGameState(prev => prev.lineups?.[setNum] ? ({ ...prev, lineups: { ...prev.lineups, [setNum]: { ...prev.lineups[setNum], firstServe: team } } }) : prev)}
               onOppEvent={handleOppEvent}
-              onOpenOppLineup={() => setShowOppLineup(true)}
+              onOpenOppLineup={openOpponentLineup}
+              onAddOpponentPlayer={addOpponentPlayer}
             />
             )}
           </div>
@@ -734,7 +655,7 @@ export default function App() {
 
       {/* SET END MODAL */}
       <AnimatePresence>
-        {setEndWinner && (
+        {view === 'track' && setEndWinner && (
           <div className="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-black/80">
             <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
               className="bg-surface border border-line p-7 rounded-2xl w-full max-w-sm text-center space-y-5">
@@ -760,24 +681,34 @@ export default function App() {
 
       {/* LINEUP SHEET */}
       <AnimatePresence>
-        {showLineup && !matchOver && (
+        {view === 'track' && showLineup && !matchOver && (
           <LineupSheet
             key={`lineup-${setNum}`}
-            players={gameState.players}
+            players={roster}
             setNum={setNum}
-            initial={gameState.lineups[setNum] ?? defaultLineup(gameState, setNum)}
+            initial={gameState.lineups[setNum] ? usableLineup(gameState.lineups[setNum], roster) : defaultLineup(gameState, setNum)}
             onSave={saveLineup}
             onClose={() => setShowLineup(false)}
           />
         )}
       </AnimatePresence>
 
-      {showOppLineup && !matchOver && (
-        <OppLineupSheet key={`opp-${setNum}`} setNum={setNum} initial={defaultOppLineup(gameState, setNum)} onSave={saveOppLineup} onClose={() => setShowOppLineup(false)} />
+      {view === 'track' && showOppLineup && !matchOver && (
+        gameState.oppRoster?.length === 0 ? (
+          <OpponentSetupFlow key={setNum} setNum={setNum} draft={opponentDraft} onChange={setOpponentDraft}
+            onSave={(roster, lineup) => saveOppLineup(lineup, roster)} onClose={() => setShowOppLineup(false)} />
+        ) : (
+          <OppLineupSheet key={setNum} setNum={setNum} roster={gameState.oppRoster}
+            initial={gameState.oppRoster ? usableOpponentLineup(defaultOppLineup(gameState, setNum), gameState.oppRoster) : defaultOppLineup(gameState, setNum)}
+            onSave={saveOppLineup} onClose={() => setShowOppLineup(false)} />
+        )
       )}
 
       {confirmModal}
-      {teamWindow}
+      {(view === 'track' || (view === 'report' && !reportMatchId && matchStarted)) && showConfig && !matchOver && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []}
+        onSave={next => { if (persistMatch(next)) setShowConfig(false); }}
+        onClose={() => setShowConfig(false)}
+        confirm={(message, apply) => setConfirmState({ message, confirmLabel: t('Apply'), onConfirm: apply })} />}
     </div>
   );
 }
