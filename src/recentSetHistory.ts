@@ -27,7 +27,7 @@ interface HistoryTimeout {
   team: TeamSide;
 }
 
-function pointCause(event: PointEvent | StatEvent): PointCause | undefined {
+export function pointCause(event: PointEvent | StatEvent): PointCause | undefined {
   if (event.kind === 'point') {
     switch (event.reason) {
       case 'opp_ace': return 'ace';

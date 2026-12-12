@@ -1,7 +1,7 @@
 // Stage 4: numbers for the Analysis tab
 import { GameState, ScaleCode, StatEvent } from './types';
 import { attackInfo, effOf, EffLine, N_MIN, Phase } from './alerts';
-import { countedSetIds, playerLabel, rotationTable } from './utils';
+import { countedSetIds, playerLabel, receptionAttacks, rotationTable } from './utils';
 import { t } from './i18n';
 
 export const inSet = (state: GameState, set: number | null): GameState =>
@@ -41,8 +41,14 @@ export function attackByRotation(state: GameState, set: number | null): { rows: 
 // ---------- Attack × pass phase ----------
 export interface PhaseRow { id: string; name: string; byPhase: Record<Phase, EffLine> }
 
-export function attackByPhase(state: GameState, set: number | null): PhaseRow[] {
-  const info = attackInfo(inSet(state, set));
+export function attackByPhase(state: GameState, set: number | null, receptionOnly = false): PhaseRow[] {
+  const scoped = inSet(state, set);
+  const info = receptionOnly ? receptionAttacks(scoped.events).flatMap<{ ev: StatEvent; phase: Phase }>(({ attack, pass }) => {
+    const code = passCode(pass);
+    if (code === '#' || code === '+') return [{ ev: attack, phase: 'in' }];
+    if (code === '!' || code === '-') return [{ ev: attack, phase: 'out' }];
+    return [];
+  }) : attackInfo(scoped);
   const line = (list: typeof info): Record<Phase, EffLine> => ({
     in: effOf(list.filter(a => a.phase === 'in').map(a => a.ev)),
     out: effOf(list.filter(a => a.phase === 'out').map(a => a.ev)),

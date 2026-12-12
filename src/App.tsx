@@ -9,6 +9,8 @@ import {
 } from './utils';
 import RallyView from './RallyView';
 import ReportView from './ReportView';
+import QuickAnalysisView from './QuickAnalysisView';
+import { analysisScore } from './quickAnalysis';
 import { courtState, defaultLineup } from './court';
 import { LineupSheet } from './Lineup';
 import { attackByPhase, attackByRotation, historyLog, passRows, serveRows, winLoss } from './analysis';
@@ -88,6 +90,9 @@ export default function App() {
   });
   const [matches, setMatches] = useState(local.matches);
   const [reportMatchId, setReportMatchId] = useState<string | null>(null); // null = this match
+  const [analysisMode, setAnalysisMode] = useState<'quick' | 'detail'>('detail');
+  const [analysisSet, setAnalysisSet] = useState<number | null>(null);
+  const [betweenSets, setBetweenSets] = useState(false);
 
   const notify = (message: string) => setConfirmState({ message: t(message), confirmLabel: 'OK', onConfirm: () => {} });
   const storageMessage = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
@@ -115,7 +120,7 @@ export default function App() {
     onConfirm: () => {
       if (!local.deleteArchive(id)) { notify(storageMessage); return; }
       setMatches(prev => prev.filter(m => m.id !== id));
-      setReportMatchId(null);
+      selectReportMatch(null);
     },
   });
 
@@ -123,6 +128,25 @@ export default function App() {
   const setLimit = getSetLimit(setNum);
   const score = useMemo(() => scoreForSet(gameState.events, setNum), [gameState.events, setNum]);
   const matchOver = isMatchOver(gameState.sets);
+  const selectReportMatch = (id: string | null) => {
+    setReportMatchId(id);
+    setAnalysisSet(null);
+  };
+  const openLiveAnalysis = (completedSet?: number, final = matchOver, mode: 'quick' | 'detail' = final ? 'detail' : 'quick') => {
+    setReportMatchId(null);
+    setAnalysisMode(mode);
+    setAnalysisSet(final ? null : completedSet ?? setNum);
+    setBetweenSets(!final && completedSet !== undefined);
+    setView('report');
+  };
+  const resumeTracking = () => {
+    setBetweenSets(false);
+    setView('track');
+  };
+  const showAnalysis = (mode: 'quick' | 'detail') => {
+    if (view === 'report') setAnalysisMode(mode);
+    else openLiveAnalysis(undefined, matchOver, mode);
+  };
   const currentSetEvents = gameState.events.filter(e => e.set === setNum);
   const court = useMemo(() => courtState(gameState, setNum), [gameState, setNum]);
   const needsLineup = !court.hasLineup && !matchOver;
@@ -191,8 +215,14 @@ export default function App() {
 
   const timeoutsUsed = (team: TeamSide) => currentSetEvents.filter(e => e.kind === 'timeout' && e.team === team).length;
   const callTimeout = (team: TeamSide) => {
-    if (matchOver || timeoutsUsed(team) >= TIMEOUTS_PER_SET) return;
-    pushEvent({ kind: 'timeout', id: uid('e'), set: setNum, team, timestamp: Date.now() });
+    if (view !== 'track' || matchOver || timeoutsUsed(team) >= TIMEOUTS_PER_SET) return;
+    const event: MatchEvent = { kind: 'timeout', id: uid('e'), set: setNum, team, timestamp: Date.now() };
+    setGameState(prev => {
+      if (currentSetNumber(prev) !== setNum || isMatchOver(prev.sets)
+        || prev.events.filter(e => e.set === setNum && e.kind === 'timeout' && e.team === team).length >= TIMEOUTS_PER_SET) return prev;
+      return { ...prev, events: [...prev.events, event] };
+    });
+    openLiveAnalysis();
   };
 
   const rotateCourt = (delta: number) => {
@@ -320,7 +350,9 @@ export default function App() {
   const closeSet = (winner: TeamSide) => {
     setGameState(prev => completeSet(prev, winner));
     setSetEndWinner(null);
-    if (willFinishMatch(gameState.sets, winner)) setTimeout(() => setView('report'), 300);
+    setShowLineup(false);
+    setShowOppLineup(false);
+    openLiveAnalysis(setNum, willFinishMatch(gameState.sets, winner));
   };
 
   // Undo a set end (e.g. the last point of the match was a mistake): the set is open again
@@ -503,7 +535,12 @@ export default function App() {
       </>
     );
   }
-  const openMatch = (id: string | null) => { setReportMatchId(id); setView('report'); };
+  const openMatch = (id: string | null) => {
+    selectReportMatch(id);
+    setAnalysisMode('detail');
+    setBetweenSets(false);
+    setView('report');
+  };
   const confirmModal = renderConfirm();
   const storageNotice = (local.invalid || storageFailed) && (
     <div role="alert" className="bg-card px-4 py-2 text-bad text-sm">
@@ -516,7 +553,7 @@ export default function App() {
       <>
         {storageNotice}
         {view === 'home' && <Home state={gameState} running={matchStarted && !matchOver} over={matchStarted && matchOver} matches={matches}
-          onResume={() => setView('track')} onNew={newMatch} onOpen={openMatch} onTeam={() => setView('teams')}
+          onResume={resumeTracking} onNew={newMatch} onOpen={openMatch} onTeam={() => setView('teams')}
           onSettings={() => setShowSettings(true)} onHistory={() => openMatch(matchOver || !matches.length ? null : matches[0].id)} />}
         {view === 'setup' && <Setup teams={teams} prepare={prepareMatch} onStart={startMatch} onClose={() => setView('home')} />}
         {view === 'teams' && <TeamManagement teams={teams} onClose={() => setView('home')}
@@ -544,47 +581,77 @@ export default function App() {
     );
   }
 
+  const headerScore = view === 'report' ? analysisScore(viewedState, analysisSet) : score;
+  const matchRosterAvailable = !matchOver && (view === 'track' || (!reportMatchId && matchStarted));
+  const nextSetAvailable = view === 'report' && !reportMatchId && betweenSets && !matchOver;
+  const reportSelector = matches.length > 0 ? (
+    <select value={reportMatchId ?? ''} onChange={e => selectReportMatch(e.target.value || null)} aria-label={t('Match')}
+      className="h-10 max-w-full bg-card border border-line rounded-lg px-3 font-display font-bold uppercase tracking-[0.06em] text-sm outline-none focus:border-ink">
+      <option value="">{t('This match')} · {gameState.sets.own}–{gameState.sets.opponent}</option>
+      {matches.map(m => (
+        <option key={m.id} value={m.id}>
+          {formatMatchDate(m.state.matchDate)} · {m.teamName}{m.state.opponentName ? ` vs ${m.state.opponentName}` : ''} · {m.state.sets.own}–{m.state.sets.opponent}
+        </option>
+      ))}
+    </select>
+  ) : null;
   return (
-    <div className="h-[100dvh] flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black">
+    <div lang={lang} className="h-[100dvh] flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black">
       {/* HEADER */}
-      <header className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3 xl:gap-6 px-3 sm:px-4 xl:px-6 min-h-14 py-2 border-b border-line bg-surface sticky top-0 z-50">
-          <button onClick={() => { setShowLineup(false); setShowOppLineup(false); setView('home'); }} data-nav="home" aria-label={t('Home')} className="h-10 sm:h-11 w-10 sm:w-11 shrink-0 rounded-lg border border-line flex items-center justify-center text-mute"><HomeIcon className="w-5 h-5" /></button>
-        <nav className="flex items-center gap-2">
-          {([['track', 'Live'], ['report', 'Analysis']] as const).map(([v, label]) => (
-            <button key={v} onClick={() => setView(v)} data-nav={v} disabled={v === 'track' && !matchStarted}
-              className={`h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border font-display font-bold tracking-[0.06em] lg:tracking-[0.1em] uppercase text-[13px] lg:text-[15px] ${view === v ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
+      <header className="sticky top-0 z-50 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1 lg:px-4">
+        <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)_auto] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2">
+          <button onClick={() => { setShowLineup(false); setShowOppLineup(false); setView('home'); }} data-nav="home" aria-label={t('Home')} className="w-11 min-h-11 rounded-lg border border-line flex items-center justify-center text-mute"><HomeIcon className="w-5 h-5" /></button>
+          {([
+            { id: 'track', label: 'Live', active: view === 'track', select: resumeTracking },
+            { id: 'quick', label: 'Quick Analysis', active: view === 'report' && analysisMode === 'quick', select: () => showAnalysis('quick') },
+            { id: 'detail', label: 'Detail Analysis', active: view === 'report' && analysisMode === 'detail', select: () => showAnalysis('detail') },
+          ] as const).map(({ id, label, active, select }) => (
+            <button key={id} onClick={select} data-nav={id} aria-current={active ? 'page' : undefined} disabled={id === 'track' && !matchStarted}
+              className={`min-h-11 min-w-0 rounded-lg border px-1.5 sm:px-3 font-display font-bold uppercase leading-tight tracking-wide text-sm disabled:opacity-40 [overflow-wrap:anywhere] ${active ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
           ))}
-          {(view === 'track' || (view === 'report' && !reportMatchId && matchStarted)) && !matchOver && <button onClick={() => setShowConfig(true)} data-nav="team"
-            className="h-10 sm:h-11 px-2.5 lg:px-4 rounded-lg border border-line font-display font-bold uppercase text-[13px] lg:text-[15px] text-mute">{t('Match roster')}</button>}
+          <button onClick={() => setShowConfig(true)} data-nav="team" aria-label={t('Match roster')} disabled={!matchRosterAvailable}
+            className="min-h-11 rounded-lg border border-line px-2 sm:px-3 font-display font-bold tracking-wide uppercase text-sm text-mute disabled:opacity-40">{t('Team')}</button>
         </nav>
-        <div className="flex-1 flex items-center justify-center gap-2 sm:gap-3">
+        <div className="flex flex-1 items-center justify-center gap-1 sm:gap-3">
           <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary hidden xl:inline">{t("US")}</span>
-          <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums leading-none">{score.own}</span>
+          <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
           <span className="font-display text-2xl text-mute leading-none">:</span>
-          <span className="font-display text-3xl sm:text-4xl font-bold tabular-nums leading-none">{score.opponent}</span>
+          <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
           <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary hidden xl:inline">{t("THEM")}</span>
-          <span className="font-display text-[11px] font-semibold tracking-[0.12em] text-mute ml-2 hidden xl:inline whitespace-nowrap">{t('SET')} {matchOver ? '–' : setNum} · {gameState.sets.own}–{gameState.sets.opponent} · {t('TO {n}', { n: setLimit })}</span>
+          {view === 'report' ? (
+            <span className="ml-2 whitespace-nowrap font-display text-[11px] font-semibold tracking-[0.12em] text-mute">
+              {analysisSet === null ? t('Match points') : t('Set {n}', { n: analysisSet })}
+            </span>
+          ) : (
+            <span className="font-display text-[11px] font-semibold tracking-[0.12em] text-mute ml-2 hidden xl:inline whitespace-nowrap">
+              {`${t('SET')} ${matchOver ? '–' : setNum} · ${gameState.sets.own}–${gameState.sets.opponent}`}{view === 'track' && ` · ${t('TO {n}', { n: setLimit })}`}
+            </span>
+          )}
         </div>
-        {view === 'track' && !matchOver && (
-          <div className="flex gap-1.5">
-            <button onClick={handleUndo} disabled={!canUndo} data-undo-rally aria-label={t('Undo last rally')} title={t('Undo last rally')}
-              className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Undo2 className="w-4 h-4" /></button>
-            <button onClick={handleRedo} disabled={!redoStack.length} data-redo-rally aria-label={t('Redo')} title={t('Redo')}
-              className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Redo2 className="w-4 h-4" /></button>
+        {view === 'track' && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {!matchOver && <>
+              <button onClick={handleUndo} disabled={!canUndo} data-undo-rally aria-label={t('Undo last rally')} title={t('Undo last rally')}
+                className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Undo2 className="w-4 h-4" /></button>
+              <button onClick={handleRedo} disabled={!redoStack.length} data-redo-rally aria-label={t('Redo')} title={t('Redo')}
+                className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Redo2 className="w-4 h-4" /></button>
+            </>}
+            {(['own', 'opponent'] as TeamSide[]).map(team => {
+              const n = timeoutsUsed(team);
+              return (
+                <button key={team} onClick={() => callTimeout(team)} disabled={matchOver || n >= TIMEOUTS_PER_SET}
+                  aria-label={t(team === 'own' ? 'Our timeout' : 'Their timeout')}
+                  className={`h-9 px-2.5 rounded-md border font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-35 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}>
+                  {t('TO')} {n}/{TIMEOUTS_PER_SET}
+                </button>
+              );
+            })}
+            <button onClick={manualEndSet} disabled={matchOver}
+              className="h-9 px-2.5 rounded-md border border-line font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-30">{t("End set")}</button>
           </div>
         )}
-        {view === 'track' && (['own', 'opponent'] as TeamSide[]).map(team => {
-          const n = timeoutsUsed(team);
-          return (
-            <button key={team} onClick={() => callTimeout(team)} disabled={matchOver || n >= TIMEOUTS_PER_SET}
-              aria-label={team === 'own' ? 'Our timeout' : 'Their timeout'}
-              className={`h-9 px-2.5 rounded-md border font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-35 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}>
-              {t('TO')} {n}/{TIMEOUTS_PER_SET}
-            </button>
-          );
-        })}
-        {view === 'track' && <button onClick={manualEndSet} disabled={matchOver}
-          className="h-9 px-3 rounded-md border border-line font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-30">{t("End set")}</button>}
+        {nextSetAvailable && <button type="button" onClick={resumeTracking} data-next-set
+          className="ml-auto min-h-11 rounded-md bg-ink px-3 font-display font-bold uppercase tracking-wide text-background">{t('Next set')}</button>}
         <button onClick={() => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch { /* not supported */ } }}
           aria-label="Fullscreen" className="h-9 w-9 rounded-md border border-line hidden lg:flex items-center justify-center text-mute"><Maximize className="w-4 h-4" /></button>
       </header>
@@ -592,15 +659,15 @@ export default function App() {
 
       {/* MAIN */}
       <main key={lang} className="flex-1 flex flex-col overflow-y-auto lg:overflow-hidden min-h-0">
-        {view === 'track' ? (
-          <div className="flex-1 flex flex-col bg-background min-h-0 w-full">
+          {/* Keep the scout mounted during analysis, including uncommitted selections. */}
+          {matchStarted && <div className={view === 'track' ? 'flex-1 flex flex-col bg-background min-h-0 w-full' : 'hidden'}>
             {matchOver ? (
               <div className="flex-1 flex flex-col items-center justify-center gap-6 p-6 text-center">
                 <span className="font-display text-sm font-bold tracking-[0.14em] uppercase text-mute">{t('Match over')}</span>
                 <span className={`font-display text-7xl font-bold tabular-nums ${gameState.sets.own > gameState.sets.opponent ? 'text-primary' : 'text-secondary'}`}>{gameState.sets.own}–{gameState.sets.opponent}</span>
                 <span className="font-display text-lg font-semibold tracking-[0.08em] text-mute">{gameState.setHistory.map(x => `${x.own}:${x.opponent}`).join('  ·  ')}</span>
                 <div className="flex flex-wrap justify-center gap-2 mt-2">
-                  <button onClick={() => setView('report')} className="h-14 px-6 rounded-lg bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg">{t('Analysis')}</button>
+                  <button onClick={() => openLiveAnalysis()} className="h-14 px-6 rounded-lg bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg">{t('Analysis')}</button>
                   <button onClick={newMatch} className="h-14 px-6 rounded-lg border border-line font-display font-bold uppercase tracking-[0.12em]">{t('New match')}</button>
                   <button onClick={reopenLastSet} className="h-14 px-6 rounded-lg border border-line text-mute font-display font-bold uppercase tracking-[0.12em]">{t('Reopen set {n}', { n: gameState.setHistory.length })}</button>
                 </div>
@@ -629,26 +696,24 @@ export default function App() {
               onAddOpponentPlayer={addOpponentPlayer}
             />
             )}
-          </div>
-        ) : (
-          <div className="flex-1 bg-background overflow-y-auto">
-            <ReportView
+          </div>}
+        {view === 'report' && (
+          <div className="min-h-0 flex-1 flex flex-col bg-background">
+            <div key={analysisMode} className="min-h-0 flex-1 overflow-y-auto">
+            {analysisMode === 'quick' ? (
+              <QuickAnalysisView gameState={viewedState} setFilter={analysisSet} onSetFilter={setAnalysisSet}
+                selector={reportSelector}
+                completedSet={betweenSets && !reportMatchId ? gameState.setHistory.length : null} />
+            ) : <ReportView
               gameState={viewedState}
+              setFilter={analysisSet}
+              onSetFilter={setAnalysisSet}
               onExport={() => handleExport(viewedState)}
               onReset={reportMatchId ? () => deleteMatch(reportMatchId) : newMatch}
               past={!!reportMatchId}
-              selector={matches.length > 0 ? (
-                <select value={reportMatchId ?? ''} onChange={e => setReportMatchId(e.target.value || null)} aria-label={t('Match')}
-                  className="h-10 max-w-full bg-card border border-line rounded-lg px-3 font-display font-bold uppercase tracking-[0.06em] text-sm outline-none focus:border-ink">
-                  <option value="">{t('This match')} · {gameState.sets.own}–{gameState.sets.opponent}</option>
-                  {matches.map(m => (
-                    <option key={m.id} value={m.id}>
-                      {formatMatchDate(m.state.matchDate)} · {m.teamName}{m.state.opponentName ? ` vs ${m.state.opponentName}` : ''} · {m.state.sets.own}–{m.state.sets.opponent}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-            />
+              selector={reportSelector}
+            />}
+            </div>
           </div>
         )}
       </main>
@@ -669,7 +734,7 @@ export default function App() {
               <div className="space-y-2">
                 <button onClick={() => closeSet(setEndWinner)}
                   className="w-full h-14 bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg rounded-lg">
-                  {willFinishMatch(gameState.sets, setEndWinner) ? t('Finish match') : t('Next set')}
+                  {willFinishMatch(gameState.sets, setEndWinner) ? t('Finish match') : t('End set')}
                 </button>
                 <button onClick={handleUndo}
                   className="w-full h-12 border border-line font-display font-bold uppercase tracking-[0.1em] text-sm rounded-lg">{t('Undo last point')}</button>
@@ -705,7 +770,7 @@ export default function App() {
       )}
 
       {confirmModal}
-      {(view === 'track' || (view === 'report' && !reportMatchId && matchStarted)) && showConfig && !matchOver && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []}
+      {matchRosterAvailable && showConfig && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []}
         onSave={next => { if (persistMatch(next)) setShowConfig(false); }}
         onClose={() => setShowConfig(false)}
         confirm={(message, apply) => setConfirmState({ message, confirmLabel: t('Apply'), onConfirm: apply })} />}
