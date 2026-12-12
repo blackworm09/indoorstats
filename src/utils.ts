@@ -139,24 +139,48 @@ export interface PlayerStats {
   set: SkillLine;
 }
 
-// Set attempts/assists only count when the setter clearly set the ball: the first attack
-// after our pass rated #, + or !. Out of system (− or /) and transition balls are left out.
+// Why: A saved rally can support a reception context without observing each touch.
+// Refs: IDS-119
+export function receptionAttacks(events: MatchEvent[]) {
+  const rallies = new Map<string, { pass?: StatEvent; invalid?: boolean; attacked?: boolean }>();
+  const result: { attack: StatEvent; pass: StatEvent; index: number }[] = [];
+  events.forEach((event, index) => {
+    if (!event.rallyId) return;
+    const key = `${event.set}:${event.rallyId}`;
+    const rally = rallies.get(key) ?? {};
+    if (event.kind === 'stat' && event.skill === 'pass') {
+      if (rally.pass) rally.invalid = true;
+      rally.pass = event;
+    } else if (event.kind === 'oppAttack' || (event.kind === 'stat' && event.skill === 'serve')) {
+      rally.invalid = true;
+    } else if (event.kind === 'stat' && event.skill === 'attack') {
+      if (!rally.attacked && !rally.invalid && rally.pass) result.push({ attack: event, pass: rally.pass, index });
+      rally.attacked = true;
+    }
+    if (event.kind === 'point' || (event.kind === 'stat' && event.point)) rally.invalid = true;
+    rallies.set(key, rally);
+  });
+  return result;
+}
+
+// Only the saved, nominal setter on the first attack after a #/+ pass receives credit.
+// Refs: IDS-119
 export function countedSetIds(state: GameState): Set<string> {
   const ok = new Set<string>();
-  const passCode: Record<string, string> = {};
-  const attacked = new Set<string>();
-  let prev: StatEvent | null = null;
-  state.events.forEach(e => {
-    if (e.kind !== 'stat') return;
-    if (e.skill === 'pass' && e.rallyId) passCode[e.rallyId] = e.code ?? (e.grade === 'plus' ? '+' : e.grade === 'minus' ? '=' : '!');
-    if (e.skill === 'attack' && e.rallyId) {
-      const first = !attacked.has(e.rallyId);
-      attacked.add(e.rallyId);
-      const pc = passCode[e.rallyId];
-      if (first && prev && prev.skill === 'set' && prev.rallyId === e.rallyId && (pc === '#' || pc === '+' || pc === '!')) ok.add(prev.id);
-    }
-    prev = e;
-  });
+  for (const { attack, pass, index } of receptionAttacks(state.events)) {
+    if (!(pass.code === '#' || pass.code === '+' || (!pass.code && pass.grade === 'plus'))) continue;
+    const credit = state.events[index - 1];
+    if (credit?.kind !== 'stat' || credit.skill !== 'set' || credit.set !== attack.set || credit.rallyId !== attack.rallyId
+      || credit.playerId === attack.playerId || credit.grade !== attack.grade
+      || (credit.code && attack.code && credit.code !== attack.code)) continue;
+    const earlier = state.events[index - 2];
+    if (earlier?.kind === 'stat' && earlier.skill === 'set' && earlier.set === attack.set && earlier.rallyId === attack.rallyId) continue;
+    const court = courtState(state, attack.set, index);
+    const setters = setterPositions(state, court.positions);
+    if (setters.length > 1 || (court.hasLineup && !court.positions.includes(credit.playerId))) continue;
+    if (setters.length === 1 && court.positions[setters[0] - 1] !== credit.playerId) continue;
+    ok.add(credit.id);
+  }
   return ok;
 }
 
@@ -376,9 +400,15 @@ export function suggestedServer(events: MatchEvent[], set: number): string | nul
 // The setter on court gets the credit for a teammate's attack. No credit when she attacks herself.
 export function setterFor(state: GameState, attackerId: string): string | null {
   const court = courtState(state, currentSetNumber(state));
-  const setterId = court.positions.find(id => id && state.players.find(p => p.id === id)?.role === 'setter') ?? null;
+  const setters = setterPositions(state, court.positions);
+  const setterId = setters.length === 1 ? court.positions[setters[0] - 1] : null;
   if (!setterId || setterId === attackerId) return null;
   return setterId;
+}
+
+export function setterPositions(state: GameState, positions: (string | null)[]): number[] {
+  const setters = new Set(state.players.filter(player => player.role === 'setter').map(player => player.id));
+  return positions.flatMap((id, index) => id && setters.has(id) ? [index + 1] : []);
 }
 
 // Recycles per player (for the quick-tap button badge)

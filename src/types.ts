@@ -96,8 +96,14 @@ export type OppCat = 'OH' | 'OPP' | 'MB' | 'PIPE' | 'S'; // who attacked: front 
 export const OPP_DEFAULT_ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP', 'OH', 'MB']; // P1..P6
 // Libero: one for the whole set, or two by phase (rec = when they receive, i.e. we serve; def = when they serve)
 export interface OppLibero { mode: 'none' | 'one' | 'two'; rec: string; def: string; replaces: number[] } // replaces = starting slots (0-5)
-// Starting lineup per set: slot i starts at P(i+1). nums '' = not entered, '?' = unknown
-export interface OppLineup { nums: string[]; roles: OppRole[]; libero: OppLibero }
+// Slot i is P(i+1) at capture. An absent capture preserves legacy Live replay.
+export interface OppLineup {
+  nums: string[];
+  roles: OppRole[];
+  libero: OppLibero;
+  // An optional permutation offset keeps captured slot identities stable when the anchor moves back.
+  capture?: { kind: 'start' } | { kind: 'current'; afterEventId: string | null; at: number; positionOffset?: number };
+}
 
 export interface OppAttackEvent {
   kind: 'oppAttack'; id: string; rallyId?: string; set: number;
@@ -157,7 +163,7 @@ export interface GameState {
   alertLog?: AlertLogEntry[]; // every time an alert showed up on the live screen
   oppRoster?: OpponentRosterPlayer[];        // undefined = legacy opponent input
   oppScout?: boolean;                       // opponent scouting is on for this match
-  oppLineups?: Record<number, OppLineup>;    // their starting lineup per set
+  oppLineups?: Record<number, OppLineup>;    // their captured lineup per set
   lastRally?: { set: number; rallyId: string; pending: PendingRally } | null; // state before the final tap of the last rally (Back reopens it)
 }
 

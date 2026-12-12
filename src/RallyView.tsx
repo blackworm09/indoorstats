@@ -132,7 +132,10 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const oc: OppCourt = useMemo(() => oppCourt(gameState, setNum), [gameState, setNum]);
 
   const serverSuggestion = rally?.step === 'our_serve' ? court.display[0] : null;
-  const stepKey = rally ? `${rally.id}-${rally.step}-${rally.actions.length}-${rally.history.length}` : 'none';
+  // Timeouts do not start a new rally or clear a selection before its first action.
+  const actionsBeforeRally = gameState.events.filter(event => event.kind !== 'timeout').length;
+  const selectionRally = stored?.id ?? `standby-${setNum}-${actionsBeforeRally}`;
+  const stepKey = rally ? `${selectionRally}-${rally.step}-${rally.actions.length}-${rally.history.length}` : 'none';
   const selected = pick.key === stepKey ? pick.id : (serverSuggestion ?? null);
   const setSelected = (id: string | null) => setPick({ key: stepKey, id });
   const receiving = oppOn && rally?.step === 'our_serve';
@@ -518,9 +521,9 @@ const toneOfStat = (e: StatEvent): Tone => {
 };
 
 // W-L next to the jersey number: grey, coloured from ±3
-function WL({ v }: { v: number }) {
+export function WL({ v, className = 'ml-1.5 text-[11px] align-[1px]' }: { v: number; className?: string }) {
   const tone = v >= 3 ? 'text-good' : v <= -3 ? 'text-bad' : 'text-mute';
-  return <span data-wl={v} className={`ml-1.5 font-display text-[11px] font-bold align-[1px] ${tone}`}>{v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '±0'}</span>;
+  return <span data-wl={v} className={`font-display font-bold ${className} ${tone}`}>{v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '±0'}</span>;
 }
 
 function Dots({ list }: { list: StatEvent[] }) {

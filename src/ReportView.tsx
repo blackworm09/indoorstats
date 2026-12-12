@@ -1,11 +1,14 @@
 import { t } from './i18n';
-import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, Download, GripVertical, RotateCcw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import { useMemo } from 'react';
+import { AlertTriangle, Download, RotateCcw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import { GameState, ROLE_SHORT, Role, ScaleCode } from './types';
-import { currentSetNumber, formatMatchDate, scoreForSet } from './utils';
 import { EffLine, N_MIN } from './alerts';
-import { attackBreakdown, attackByPhase, attackByRotation, bestFirst, historyLog, impactReport, passRows, pointSources, Rating, ScaleRow, serveRows, setterRows } from './analysis';
+import { attackBreakdown, attackByPhase, attackByRotation, bestFirst, historyLog, impactReport, passRows, Rating, ScaleRow, serveRows, setterRows } from './analysis';
+import { pointDistribution } from './pointDistribution';
 import { ATTACK_SCALE, InfoDot, PASS_SCALE, SERVE_SCALE, TONE_CLASS } from './RallyView';
+import AnalysisHeader from './AnalysisHeader';
+import { LayoutControls, LayoutSlot, useAnalysisLayout } from './AnalysisLayout';
+import PointsDistribution from './PointsDistribution';
 
 interface ReportViewProps {
   gameState: GameState;
@@ -13,6 +16,8 @@ interface ReportViewProps {
   onReset: () => void;     // this match: new match. Saved match: delete it
   past?: boolean;          // viewing a saved match
   selector?: React.ReactNode;
+  setFilter: number | null;
+  onSetFilter: (set: number | null) => void;
 }
 
 const pct = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`);
@@ -22,64 +27,6 @@ const share = (a: number, b: number) => (b ? a / b : null);
 const LAYOUT_KEY = 'indoorstats_analysis_layout';
 const DEFAULT_ORDER = ['players', 'rotation', 'phase', 'passing', 'serving', 'points', 'setter', 'history', 'impact'];
 const DEFAULT_WIDE: Record<string, boolean> = { players: true };
-type Layout = ReturnType<typeof useAnalysisLayout>;
-function useAnalysisLayout() {
-  const load = () => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null');
-      if (raw && Array.isArray(raw.order)) {
-        const order = raw.order.filter((x: string) => DEFAULT_ORDER.includes(x));
-        DEFAULT_ORDER.forEach(x => { if (!order.includes(x)) order.push(x); });
-        return { order: order as string[], wide: { ...DEFAULT_WIDE, ...(raw.wide || {}) } as Record<string, boolean> };
-      }
-    } catch { /* ignore */ }
-    return { order: DEFAULT_ORDER.slice(), wide: { ...DEFAULT_WIDE } };
-  };
-  const [saved, setSaved] = useState(load);
-  const [editing, setEditing] = useState(false);
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [overId, setOverId] = useState<string | null>(null);
-  const save = (next: { order: string[]; wide: Record<string, boolean> }) => {
-    setSaved(next);
-    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  };
-  const move = (id: string, to: number) => {
-    const o = saved.order.filter(x => x !== id);
-    o.splice(Math.max(0, Math.min(o.length, to)), 0, id);
-    save({ ...saved, order: o });
-  };
-  return {
-    order: saved.order, wide: saved.wide, editing, dragId, overId, setDragId, setOverId, move,
-    toggle: () => { setEditing(e => !e); setDragId(null); setOverId(null); },
-    reset: () => save({ order: DEFAULT_ORDER.slice(), wide: { ...DEFAULT_WIDE } }),
-    resize: (id: string) => save({ ...saved, wide: { ...saved.wide, [id]: !saved.wide[id] } }),
-  };
-}
-
-function LayoutSlot({ id, index, layout, children }: { id: string; index: number; layout: Layout; children: React.ReactNode }) {
-  const wide = !!layout.wide[id];
-  const over = layout.overId === id && layout.dragId && layout.dragId !== id;
-  const btn = 'w-10 h-10 rounded-lg border border-[#3A404A] flex items-center justify-center text-ink';
-  return (
-    <div data-card={id} draggable={layout.editing}
-      onDragStart={e => { if (!layout.editing) return; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); } catch { /* ignore */ } layout.setDragId(id); }}
-      onDragOver={e => { if (!layout.dragId) return; e.preventDefault(); if (layout.overId !== id) layout.setOverId(id); }}
-      onDrop={e => { e.preventDefault(); const d = layout.dragId; if (d && d !== id) layout.move(d, layout.order.indexOf(id)); layout.setDragId(null); layout.setOverId(null); }}
-      onDragEnd={() => { layout.setDragId(null); layout.setOverId(null); }}
-      className={`relative min-w-0 self-start ${wide ? 'xl:col-span-2' : ''} ${layout.editing ? `rounded-xl p-3 cursor-grab outline-offset-0 ${over ? 'outline outline-2 outline-ink' : 'outline-dashed outline-1 outline-[#4A515C]'}` : ''} ${layout.dragId === id ? 'opacity-35' : ''}`}>
-      {children}
-      {layout.editing && (
-        <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5 p-1.5 rounded-xl bg-background/95 border border-[#3A404A]">
-          <GripVertical className="w-4 h-4 text-mute mx-1" aria-hidden="true" />
-          <button onClick={() => layout.move(id, index - 1)} aria-label={t('Move earlier')} className={btn}><ArrowLeft className="w-4 h-4" /></button>
-          <button onClick={() => layout.move(id, index + 1)} aria-label={t('Move later')} className={btn}><ArrowRight className="w-4 h-4" /></button>
-          <button onClick={() => layout.resize(id)} data-resize={id} className="h-10 px-3 rounded-lg border border-[#3A404A] font-display font-bold text-xs tracking-[0.08em] uppercase">{wide ? t('Narrow') : t('Wide')}</button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function Card({ title, info, children, className = '' }: { title: string; info: string; children: React.ReactNode; className?: string }) {
   return (
     <section className={`border-t border-line pt-4 flex flex-col gap-4 min-w-0 ${className}`}>
@@ -133,12 +80,7 @@ function ScaleCounts({ row, scale }: { row: ScaleRow; scale: typeof PASS_SCALE }
   return <>{scale.map(sc => <span key={sc.code} className={`text-center font-display text-base tabular-nums ${row.counts[sc.code] ? '' : 'text-mute/40'}`}>{row.counts[sc.code]}</span>)}</>;
 }
 
-export default function ReportView({ gameState, onExport, onReset, past, selector }: ReportViewProps) {
-  const [setFilter, setSetFilter] = useState<number | null>(null);
-  const setNum = currentSetNumber(gameState);
-  const setsWithData = Array.from(new Set(gameState.events.map(e => e.set))).sort((a, b) => a - b);
-  const setScores = [...gameState.setHistory, ...(setsWithData.includes(setNum) ? [scoreForSet(gameState.events, setNum)] : [])];
-
+export default function ReportView({ gameState, onExport, onReset, past, selector, setFilter, onSetFilter }: ReportViewProps) {
   const heat = useMemo(() => { const h = attackByRotation(gameState, setFilter); return { ...h, rows: bestFirst(h.rows, r => r.all) }; }, [gameState, setFilter]);
   const phase = useMemo(() => {
     const rows = attackByPhase(gameState, setFilter);
@@ -157,15 +99,11 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
   const attackRows = useMemo(() => attackBreakdown(gameState, setFilter), [gameState, setFilter]);
   const impact = useMemo(() => impactReport(gameState, setFilter), [gameState, setFilter]);
   const setters = useMemo(() => setterRows(gameState, setFilter), [gameState, setFilter]);
-  const points = useMemo(() => pointSources(gameState, setFilter), [gameState, setFilter]);
+  const points = useMemo(() => pointDistribution(gameState, setFilter), [gameState, setFilter]);
 
-  const filterBtn = (label: string, value: number | null) => (
-    <button key={label} onClick={() => setSetFilter(value)}
-      className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-[0.1em] uppercase ${setFilter === value ? 'border border-ink text-ink' : 'border border-line text-mute'}`}>{t(label)}</button>
-  );
   const th = 'font-display text-[13px] font-bold tracking-[0.12em] uppercase text-mute';
   const name = 'font-display text-lg font-bold uppercase truncate';
-  const layout = useAnalysisLayout();
+  const layout = useAnalysisLayout(LAYOUT_KEY, DEFAULT_ORDER, DEFAULT_WIDE);
 
   const cardBlocks: Record<string, React.ReactNode> = {
     players: (
@@ -287,36 +225,11 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
     ),
     points: (
         <Card title={t("Points distribution")} info={t("What each team scored its points from. Errors = points from the other team's errors. Bright bar = that team won the row, right column = difference for us.")}>
-          {points.distribution.every(([, u, th2]) => u + th2 === 0) ? <Empty /> : (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5" data-points>
-              <span className="font-display text-[13px] font-bold tracking-[0.12em] uppercase text-right text-primary">{t('Us')}</span><span /><span className="font-display text-[13px] font-bold tracking-[0.12em] uppercase text-secondary">{t('Them')}</span><span />
-              {(() => {
-                const max = Math.max(1, ...points.distribution.flatMap(([, u, o]) => [u, o]));
-                return points.distribution.map(([label, us, them]) => {
-                  const isErrorRow = ['Attack errors', 'Service errors', 'Other faults'].includes(label);
-                  const d = us - them;
-                  return (
-                    <div key={label} className="contents" data-point-row={label}>
-                      <div className="flex items-center justify-end gap-2">
-                        <span className={`font-display text-lg font-bold tabular-nums ${us >= them ? '' : 'text-mute'}`}>{us}</span>
-                        <div className={`h-5 rounded-l ${isErrorRow ? "bg-secondary" : "bg-primary"}`} style={{ width: `${(us / max) * 82}%`, opacity: us >= them ? 1 : 0.38 }} />
-                      </div>
-                      <span className="font-display text-sm lg:text-[15px] font-bold tracking-[0.06em] uppercase text-center whitespace-nowrap px-1">{t(label)}</span>
-                      <div className="flex items-center gap-2">
-                        <div className={`h-5 rounded-r ${isErrorRow ? "bg-primary" : "bg-secondary"}`} style={{ width: `${(them / max) * 82}%`, opacity: them >= us ? 1 : 0.38 }} />
-                        <span className={`font-display text-lg font-bold tabular-nums ${them >= us ? '' : 'text-mute'}`}>{them}</span>
-                      </div>
-                      <span className={`font-display text-base font-bold tabular-nums text-right ${d > 0 ? 'text-good' : d < 0 ? 'text-bad' : 'text-mute'}`}>{d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0'}</span>
-                    </div>
-                  );
-                });
-              })()}
-            </div>
-          )}
+          <PointsDistribution result={points} />
         </Card>
     ),
     setter: (
-        <Card title={t("Setter")} info={t("Counts only the first attack after our pass #, + or !. Out of system and transition are left out. Assist = the attack was a kill. Eff = attack efficiency of the hitters she set.")}>
+        <Card title={t("Setter")} info={t("Nominal setter · first recorded attack after #/+ reception. Assist counts kills. Eff is the net efficiency of those attacks.")}>
           {setters.length === 0 ? <Empty /> : (
             <div className="grid grid-cols-[110px_repeat(3,72px)] gap-x-2 gap-y-2 items-center">
               <span /><span className={`${th} text-right`}>{t("Sets")}</span><span className={`${th} text-right`}>{t("Assists")}</span><span className={`${th} text-right`}>{t("Eff")}</span>
@@ -411,30 +324,10 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
 
   return (
     <div className="p-4 lg:p-7 flex flex-col gap-7 pb-16">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="font-display text-sm font-semibold tracking-[0.12em] uppercase text-mute">
-            {formatMatchDate(gameState.matchDate)}{gameState.opponentName ? ` · vs ${gameState.opponentName}` : ''}
-          </div>
-          <div className="flex items-baseline gap-4 mt-1">
-            <span className="font-display text-4xl font-bold tabular-nums">{gameState.sets.own}–{gameState.sets.opponent}</span>
-            <span className="font-display text-sm font-semibold tracking-[0.08em] text-mute">
-              {setScores.map((s, i) => `${s.own}–${s.opponent}`).join('  ·  ')}
-            </span>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-1.5 items-center">
-          {layout.editing && (
-            <button onClick={layout.reset} className="h-9 px-3.5 rounded-md border border-line font-display text-sm font-bold tracking-[0.1em] uppercase text-mute">{t('Reset')}</button>
-          )}
-          <button onClick={layout.toggle} data-layout-edit
-            className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-[0.1em] uppercase mr-2 ${layout.editing ? 'bg-ink text-[#0D0F12] border border-ink' : 'border border-line text-ink'}`}>{layout.editing ? t('Done') : t('Edit layout')}</button>
-          {selector}
-          {filterBtn('Match', null)}
-          {setsWithData.map(s => filterBtn(t('Set {n}', { n: s }), s))}
-        </div>
-      </div>
+      <AnalysisHeader gameState={gameState} setFilter={setFilter} onSetFilter={onSetFilter}>
+        <LayoutControls layout={layout} />
+        {selector}
+      </AnalysisHeader>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-x-9 gap-y-7" data-layout={layout.editing ? 'edit' : 'view'}>
         {layout.order.map((id, i) => (
