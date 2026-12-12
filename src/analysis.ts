@@ -108,50 +108,6 @@ export function setterRows(state: GameState, set: number | null) {
   });
 }
 
-// ---------- Where points come from ----------
-export function pointSources(state: GameState, set: number | null) {
-  const s = inSet(state, set);
-  const st = stats(s);
-  const pts = s.events.filter(e => e.kind === 'point');
-  const count = (f: (e: StatEvent) => boolean) => st.filter(f).length;
-  const reason = (r: string) => pts.filter(e => e.kind === 'point' && e.reason === r).length;
-  const other = (team: 'own' | 'opponent') => pts.filter(e => e.kind === 'point' && e.team === team && (!e.reason || e.reason === 'other')).length;
-  const atkCode = (e: StatEvent) => e.code ?? (e.grade === 'plus' ? 'kill' : e.grade === 'minus' ? 'err' : 'play');
-  const ourKills = count(e => e.skill === 'attack' && atkCode(e) === 'kill');
-  const ourAces = count(e => e.skill === 'serve' && serveCode(e) === '#');
-  const ourErr = count(e => e.skill === 'attack' && atkCode(e) === 'err');
-  const ourBlocked = count(e => e.skill === 'attack' && atkCode(e) === 'blk');
-  const ourServeErr = count(e => e.skill === 'serve' && serveCode(e) === '=');
-  return {
-    // Points distribution: what each team scored from. Errors = points from the OTHER team's errors.
-    distribution: [
-      ['Kills', ourKills, reason('opp_attack_point')],
-      ['Aces', ourAces, reason('opp_ace')],
-      ['Blocks', reason('opp_blocked'), ourBlocked],
-      ['Attack errors', reason('opp_attack_error'), ourErr],
-      ['Service errors', reason('opp_serve_error'), ourServeErr],
-      ['Other faults', other('own'), reason('own_error') + other('opponent')],
-    ] as [string, number, number][],
-    won: [
-      ['Attack kills', count(e => e.skill === 'attack' && atkCode(e) === 'kill')],
-      ['Aces', count(e => e.skill === 'serve' && serveCode(e) === '#')],
-      ['Blocks', reason('opp_blocked')],
-      ['Their attack errors', reason('opp_attack_error')],
-      ['Their serve errors', reason('opp_serve_error')],
-      ['Their other faults', other('own')],
-    ] as [string, number][],
-    lost: [
-      ['Their kills', reason('opp_attack_point')],
-      ['Their aces', reason('opp_ace')],
-      ['Our attack errors', count(e => e.skill === 'attack' && atkCode(e) === 'err')],
-      ['Our attacks blocked', count(e => e.skill === 'attack' && atkCode(e) === 'blk')],
-      ['Our serve errors', count(e => e.skill === 'serve' && serveCode(e) === '=')],
-      ['Unforced errors', reason('own_error')],
-      ['Our other faults', other('opponent')],
-    ] as [string, number][],
-  };
-}
-
 // ---------- Sorting: best to worst, players under N_MIN at the bottom ----------
 export function bestFirst<T>(rows: T[], line: (r: T) => EffLine): T[] {
   return [...rows].sort((a, b) => {

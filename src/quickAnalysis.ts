@@ -1,7 +1,7 @@
 import { courtState } from './court';
-import { oppCourt } from './opp';
-import { pointCause } from './recentSetHistory';
-import type { GameState, MatchEvent, TeamSide } from './types';
+import { oppCourt, opponentCaptureBoundary } from './opp';
+import { pointWinner, terminalPoints } from './pointDistribution';
+import type { GameState, TeamSide } from './types';
 import { scoreForSet, setterPositions } from './utils';
 
 type Tally = { won: number; total: number };
@@ -20,13 +20,6 @@ const count = (line: Tally, winner: TeamSide) => {
   line.total++;
   if (winner === 'own') line.won++;
 };
-const winnerOf = (event: MatchEvent) => event.kind === 'point' ? event.team : event.kind === 'stat' ? event.point : null;
-
-const sources = ['Kills', 'Aces', 'Blocks', 'Attack errors', 'Service errors', 'Other faults', 'Cause unspecified'] as const;
-const sourceOf = {
-  attack: 'Kills', ace: 'Aces', block: 'Blocks', attackError: 'Attack errors',
-  serveError: 'Service errors', opponentError: 'Other faults', ownError: 'Other faults',
-} as const;
 
 export function analysisSets(state: GameState) {
   const completed = state.setHistory.map((_, index) => index + 1);
@@ -42,36 +35,28 @@ export function analysisScore(state: GameState, set: number | null) {
   }, { own: 0, opponent: 0 });
 }
 
-// Why: Use pre-point replay for both teams. A missing first server can leave one
-// team's positions uncertain after the first point, even when later phases are known.
+// Why: In Quick, opponent positions are known only after a verified capture.
+// A later capture resolves earlier rotation uncertainty for subsequent rallies.
 // Refs: IDS-119
 export function quickPoints(state: GameState, set: number | null) {
-  const seen = new Set<string>();
-  const events = state.events.filter(event => {
-    if (set !== null && event.set !== set) return false;
-    if (!winnerOf(event) || !event.rallyId) return true;
-    const key = `${event.set}:${event.rallyId}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const { points } = terminalPoints(state.events, set);
+  const events = state.events.filter((event, index) => (set === null || event.set === set)
+    && (!pointWinner(event) || points.has(index)));
   const replay = { ...state, events };
-  const distribution = sources.map(label => ({ label, own: 0, opponent: 0 }));
   const phaseTotals = { so: tally(), bp: tally(), unknown: 0 };
   const previous = new Map<number, TeamSide>();
-  const uncertain = new Map<number, TeamSide>();
+  const uncertain = new Map<number, { team: TeamSide; index: number }>();
+  const boundaries = new Map(analysisSets(state).map(number => [
+    number, opponentCaptureBoundary(events, number, state.oppLineups?.[number]?.capture),
+  ]));
   const rotations = new Map<number, QuickRotation>();
-  const totals = { own: 0, opponent: 0 };
   let unknownRotation = 0;
   let unknownOpponent = 0;
 
   events.forEach((event, index) => {
     if (event.kind !== 'stat' && event.kind !== 'point') return;
-    const winner = winnerOf(event);
+    const winner = pointWinner(event);
     if (!winner) return;
-    const cause = pointCause(event);
-    distribution[sources.indexOf(cause ? sourceOf[cause] : 'Cause unspecified')][winner]++;
-    totals[winner]++;
 
     const firstServe = state.lineups?.[event.set]?.firstServe ?? null;
     const serving = previous.get(event.set) ?? firstServe;
@@ -82,9 +67,12 @@ export function quickPoints(state: GameState, set: number | null) {
     const own = courtState(replay, event.set, index);
     const opponent = oppCourt(replay, event.set, index);
     const ownSetters = setterPositions(state, own.positions);
-    const affectedTeam = uncertain.get(event.set);
-    const ownRotation = ownSetters.length === 1 && affectedTeam !== 'own' ? ownSetters[0] : null;
-    const opponentRotation = opponent.has && affectedTeam !== 'opponent'
+    const uncertainRotation = uncertain.get(event.set);
+    const ownRotation = ownSetters.length === 1 && uncertainRotation?.team !== 'own' ? ownSetters[0] : null;
+    const boundary = boundaries.get(event.set) ?? 0;
+    const captured = !!state.oppLineups?.[event.set]?.capture && index >= boundary;
+    const opponentUncertain = uncertainRotation?.team === 'opponent' && uncertainRotation.index >= boundary;
+    const opponentRotation = captured && opponent.has && !opponentUncertain
       && opponent.roles.filter(role => role === 'S').length === 1 ? opponent.rotation : null;
 
     if (ownRotation === null) {
@@ -108,13 +96,11 @@ export function quickPoints(state: GameState, set: number | null) {
       }
     }
 
-    if (!serving) uncertain.set(event.set, winner);
+    if (!serving) uncertain.set(event.set, { team: winner, index });
     previous.set(event.set, winner);
   });
 
-  const score = analysisScore(state, set);
-  const scoreMatches = score.own === totals.own && score.opponent === totals.opponent;
-  return { distribution, phaseTotals, rotations: [...rotations.values()], unknownRotation, unknownOpponent, totals, scoreMatches };
+  return { phaseTotals, rotations: [...rotations.values()], unknownRotation, unknownOpponent };
 }
 
 export function rotationExtremes(rows: QuickRotation[]) {

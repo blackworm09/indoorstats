@@ -134,7 +134,8 @@ export function OppLiberoPanel({ libero, onChange, slots, roster }: { libero: Op
 }
 
 // ---------- Their lineup: 2 steps like ours ----------
-export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster }: {
+export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current }: {
+  current?: boolean;
   setNum: number; initial: OppLineup; onSave: (l: OppLineup) => void; onClose: () => void;
   roster?: OpponentRosterPlayer[]; onBackToRoster?: (lineup: OppLineup) => void;
 }) {
@@ -176,6 +177,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
               <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
             </div>
           </div>
+          {current && <p className="text-sm text-mute">{t('Enter the current court positions.')}</p>}
           <div className="border-t-[3px] border-secondary pt-4">
             {COURT_LAYOUT.map((row, r) => (
               <div key={r} className={`grid grid-cols-3 gap-2 ${r === 1 ? 'mt-4 pt-4 border-t border-dashed border-line' : ''}`}>

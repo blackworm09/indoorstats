@@ -1,13 +1,16 @@
 import { t } from './i18n';
+import type { pointDistribution } from './pointDistribution';
 
 type Props = {
-  rows: [label: string, own: number, opponent: number][];
+  result: ReturnType<typeof pointDistribution>;
   compact?: boolean;
 };
 
-export default function PointsDistribution({ rows, compact }: Props) {
+export default function PointsDistribution({ result, compact }: Props) {
+  const { rows, unknown, totals, scoreMatches, conflicts } = result;
   const max = Math.max(1, ...rows.flatMap(([, own, opponent]) => [own, opponent]));
   return (
+    <>
     <div className={`grid items-center ${compact ? 'grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)_2rem] gap-x-2 gap-y-1' : 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_2.5rem] gap-x-3 gap-y-2.5'}`} data-points>
       <span className="font-display text-[13px] font-bold tracking-[0.12em] uppercase text-right text-primary">{t('Us')}</span><span /><span className="font-display text-[13px] font-bold tracking-[0.12em] uppercase text-secondary">{t('Them')}</span><span />
       {rows.map(([label, own, opponent]) => {
@@ -31,5 +34,11 @@ export default function PointsDistribution({ rows, compact }: Props) {
         );
       })}
     </div>
+    {(unknown.own > 0 || unknown.opponent > 0) && (
+      <p className="text-sm text-mute">{t('Points with unknown cause: {own}:{opponent}', unknown)}</p>
+    )}
+    {conflicts > 0 && <p className="text-sm text-mute">{t('Rallies with conflicting point records: {n}', { n: conflicts })}</p>}
+    {!scoreMatches && <p className="text-sm text-mute">{t('Recorded points differ from the score.')} ({totals.own}:{totals.opponent})</p>}
+    </>
   );
 }

@@ -100,6 +100,8 @@ export const DE: Record<string, string> = {
   "Own team": "Eigenes Team",
   "Cause unspecified": "Punktursache unbekannt",
   "Points with unknown cause: {own}:{opponent}": "Punkte mit unbekannter Ursache: {own}:{opponent}",
+  "Rallies with conflicting point records: {n}": "Ballwechsel mit widersprüchlicher Punkterfassung: {n}",
+  "Enter the current court positions.": "Bitte die aktuellen Feldpositionen eintragen.",
   "Not recorded": "Nicht erfasst",
   "Attack point": "Angriffspunkt",
   "Block point": "Blockpunkt",

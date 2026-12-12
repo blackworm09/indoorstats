@@ -10,7 +10,8 @@ import { OppLineup, OpponentRosterPlayer } from './types';
 export type OpponentDraft = { roster: OpponentRosterPlayer[]; lineup: OppLineup | null };
 export const emptyOpponentDraft = (): OpponentDraft => ({ roster: [], lineup: null });
 
-export function OpponentSetupFlow({ setNum, draft, onChange, onSave, onClose, onBack }: {
+export function OpponentSetupFlow({ setNum, current, draft, onChange, onSave, onClose, onBack }: {
+  current?: boolean;
   setNum: number;
   draft: OpponentDraft;
   onChange: (draft: OpponentDraft) => void;
@@ -27,7 +28,7 @@ export function OpponentSetupFlow({ setNum, draft, onChange, onSave, onClose, on
     onChange({ ...draft, lineup });
     setLineupOpen(false);
   };
-  if (lineupOpen) return <OppLineupSheet setNum={setNum} initial={draft.lineup ?? emptyOppLineup()}
+  if (lineupOpen) return <OppLineupSheet setNum={setNum} current={current} initial={draft.lineup ?? emptyOppLineup()}
     roster={roster} onSave={lineup => onSave(roster, lineup)} onClose={onClose} onBackToRoster={backToRoster} />;
 
   return (

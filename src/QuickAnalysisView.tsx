@@ -6,6 +6,7 @@ import AnalysisHeader from './AnalysisHeader';
 import { LayoutControls, LayoutSlot, useAnalysisLayout } from './AnalysisLayout';
 import PointHistory from './PointHistory';
 import PointsDistribution from './PointsDistribution';
+import { pointDistribution } from './pointDistribution';
 import { analysisSets, quickPoints, rotationExtremes, type QuickRotation, type RotationPhase } from './quickAnalysis';
 import type { GameState, Player } from './types';
 
@@ -212,6 +213,7 @@ function receptionCell(count: number, total: number, color: string): Cell {
 export default function QuickAnalysisView({ gameState, setFilter, onSetFilter, selector, completedSet }: Props) {
   const data = useMemo(() => ({
     points: quickPoints(gameState, setFilter),
+    distribution: pointDistribution(gameState, setFilter),
     attacks: attackBreakdown(gameState, setFilter),
     passes: passRows(gameState, setFilter),
     serves: serveRows(gameState, setFilter),
@@ -235,7 +237,6 @@ export default function QuickAnalysisView({ gameState, setFilter, onSetFilter, s
   const sets = analysisSets(gameState);
   const historySet = setFilter ?? completedSet ?? sets[sets.length - 1];
   const layout = useAnalysisLayout('indoorstats_quick_analysis_layout', defaultOrder, defaultWide);
-  const uncovered = points.distribution.find(row => row.label === 'Cause unspecified');
   const blocks = {
     history: (
       <PointHistory events={gameState.events} set={historySet} analysis
@@ -278,11 +279,7 @@ export default function QuickAnalysisView({ gameState, setFilter, onSetFilter, s
     rotation: <RotationSection points={points} />,
     points: (
       <Section title="Points distribution">
-        <PointsDistribution compact rows={points.distribution.filter(row => row.label !== 'Cause unspecified').map(row => [row.label, row.own, row.opponent])} />
-        {uncovered && (uncovered.own > 0 || uncovered.opponent > 0) && (
-          <p className="text-sm text-mute">{t('Points with unknown cause: {own}:{opponent}', uncovered)}</p>
-        )}
-        {!points.scoreMatches && <p className="text-sm text-mute">{t('Recorded points differ from the score.')} ({points.totals.own}:{points.totals.opponent})</p>}
+        <PointsDistribution compact result={data.distribution} />
       </Section>
     ),
     first: (

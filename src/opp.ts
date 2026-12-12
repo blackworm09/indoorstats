@@ -1,5 +1,6 @@
 // Opponent scouting: their lineup, rotation replay and set distribution
 import { GameState, MatchEvent, OppAttackEvent, ScaleCode, StatEvent, OppCat, OppLibero, OppLineup, OppRole, OPP_DEFAULT_ROLES, TeamSide } from './types';
+import { terminalPoints } from './pointDistribution';
 
 export const emptyOppLibero = (): OppLibero => ({ mode: 'none', rec: '', def: '', replaces: [] });
 export const emptyOppLineup = (): OppLineup => ({ nums: ['', '', '', '', '', ''], roles: [...OPP_DEFAULT_ROLES], libero: { ...emptyOppLibero(), replaces: [2, 5] } });
@@ -148,6 +149,56 @@ export function oppPassAttribution(
 const scorer = (e: MatchEvent): TeamSide | null => (e.kind === 'point' ? e.team : e.kind === 'stat' ? e.point : null);
 const rot1 = (a: number[], d: number) => { const n = ((d % 6) + 6) % 6; return a.map((_, i) => a[(i + n) % 6]); };
 
+export function opponentCaptureBoundary(events: readonly MatchEvent[], set: number, capture: OppLineup['capture']): number {
+  if (capture?.kind !== 'current' || capture.afterEventId === null) return 0;
+  const index = events.findIndex(event => event.set === set && event.id === capture.afterEventId);
+  if (index >= 0) return index + 1;
+  // Undo can remove the boundary event. Only later, timestamped changes can then follow the capture.
+  const later = events.findIndex(event => event.set === set && event.timestamp > capture.at);
+  return later < 0 ? events.length : later;
+}
+
+export function isCurrentOpponentLineup(state: GameState, set: number) {
+  return state.events.some(event => event.set === set) ||
+    (state.pending?.set === set && state.pending.actions.length > 0);
+}
+
+function inPositionOrder(c: OppCourt): OppLineup {
+  return {
+    nums: c.posSlot.map(slot => c.nums[slot]),
+    roles: c.posSlot.map(slot => c.roles[slot]),
+    libero: { ...c.libero, replaces: c.libero.replaces.map(slot => c.posSlot.indexOf(slot)) },
+  };
+}
+
+export function opponentLineupForCapture(state: GameState, set: number) {
+  if (state.oppLineups?.[set] && isCurrentOpponentLineup(state, set)) return inPositionOrder(oppCourt(state, set));
+  return defaultOppLineup(state, set);
+}
+
+// IDS-119 RV-B01: infer no pre-capture roles from a first or contradictory late snapshot.
+export function captureOpponentLineup(state: GameState, set: number, lineup: OppLineup, at: number): OppLineup {
+  if (!isCurrentOpponentLineup(state, set)) return { ...lineup, capture: { kind: 'start' } };
+  const events = state.events.filter(event => event.set === set);
+  const previous = state.oppLineups?.[set];
+  const { points, conflicts } = terminalPoints(events, set);
+  if (previous?.capture && state.lineups?.[set]?.firstServe && !conflicts
+    && points.size === events.filter(scorer).length) {
+    const court = oppCourt(state, set);
+    // Invert the replayed slot permutation to compare in the old anchor's coordinates.
+    // Substitutions can only be verified here because the prior recorded roles are available.
+    const order = court.nums.map((_, slot) => court.posSlot.indexOf(slot));
+    const sameSlots = order.every((position, slot) => lineup.nums[position] === court.nums[slot]
+      && lineup.roles[position] === court.roles[slot]);
+    const sameLibero = lineup.libero.mode === court.libero.mode && lineup.libero.rec === court.libero.rec
+      && lineup.libero.def === court.libero.def
+      && lineup.libero.replaces.length === court.libero.replaces.length
+      && lineup.libero.replaces.every(position => court.libero.replaces.includes(court.posSlot[position]));
+    if (sameSlots && sameLibero) return previous;
+  }
+  return { ...lineup, capture: { kind: 'current', afterEventId: events.at(-1)?.id ?? null, at } };
+}
+
 export function oppCourt(state: GameState, set: number, uptoExclusive?: number): OppCourt {
   const lu = state.oppLineups?.[set];
   const firstServe = state.lineups?.[set]?.firstServe ?? null;
@@ -158,9 +209,14 @@ export function oppCourt(state: GameState, set: number, uptoExclusive?: number):
   let libero = { ...lu.libero, replaces: [...lu.libero.replaces] };
   let serving: TeamSide | null = firstServe;
   const end = uptoExclusive ?? state.events.length;
+  const boundary = opponentCaptureBoundary(state.events, set, lu.capture);
   for (let i = 0; i < end; i++) {
     const e = state.events[i];
     if (e.set !== set) continue;
+    if (i < boundary) {
+      serving = scorer(e) ?? serving;
+      continue;
+    }
     if (e.kind === 'oppSub') { nums[e.slot] = e.num; roles[e.slot] = e.role; continue; }
     if (e.kind === 'oppRotate') { posSlot = rot1(posSlot, e.delta); continue; }
     if (e.kind === 'oppLibero') { libero = { ...e.libero, replaces: [...e.libero.replaces] }; continue; }

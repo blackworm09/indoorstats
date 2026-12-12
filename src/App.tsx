@@ -19,7 +19,7 @@ import { newId, openLocalData, Team } from './storage';
 import { getLang, Lang, setLang, t } from './i18n';
 import { Home, Setup } from './Home';
 import { OppLineupSheet } from './OppViews';
-import { oppCourt, defaultOppLineup, effOf, OPP_CATS, oppDistribution, oppPassRows, OppPhase } from './opp';
+import { oppCourt, captureOpponentLineup, isCurrentOpponentLineup, opponentLineupForCapture, effOf, OPP_CATS, oppDistribution, oppPassRows, OppPhase } from './opp';
 import { OppLineup, OpponentRosterPlayer } from './types';
 import { activePlayers, lineupIds, usableLineup, validLineup, validateRoster } from './roster';
 import { hasMatch, inactiveCourtReference } from './matchRoster';
@@ -196,7 +196,7 @@ export default function App() {
     if (opponentRoster && (!validOpponentRoster(opponentRoster) || !validOpponentLineup(lu, opponentRoster))) return;
     if (persistMatch({
       ...gameState, oppRoster: opponentRoster, oppScout: true,
-      oppLineups: { ...(gameState.oppLineups ?? {}), [setNum]: lu },
+      oppLineups: { ...(gameState.oppLineups ?? {}), [setNum]: captureOpponentLineup(gameState, setNum, lu, Date.now()) },
     })) setShowOppLineup(false);
   };
   const addOpponentPlayer = (player: OpponentRosterPlayer): boolean => {
@@ -410,7 +410,7 @@ export default function App() {
     } : undefined;
     const next: GameState = {
       ...draft, lineups: { 1: lineup }, templateLineup: lineup, oppRoster: opponent?.roster ?? [],
-      ...(opponent ? { oppScout: true, oppLineups: { 1: opponent.lineup } } : {}),
+      ...(opponent ? { oppScout: true, oppLineups: { 1: { ...opponent.lineup, capture: { kind: 'start' } } } } : {}),
     };
     if (!persistMatch(next, archive)) return false;
     if (archive) setMatches(prev => [archive, ...prev]);
@@ -760,11 +760,11 @@ export default function App() {
 
       {view === 'track' && showOppLineup && !matchOver && (
         gameState.oppRoster?.length === 0 ? (
-          <OpponentSetupFlow key={setNum} setNum={setNum} draft={opponentDraft} onChange={setOpponentDraft}
+          <OpponentSetupFlow key={setNum} setNum={setNum} current={isCurrentOpponentLineup(gameState, setNum)} draft={opponentDraft} onChange={setOpponentDraft}
             onSave={(roster, lineup) => saveOppLineup(lineup, roster)} onClose={() => setShowOppLineup(false)} />
         ) : (
-          <OppLineupSheet key={setNum} setNum={setNum} roster={gameState.oppRoster}
-            initial={gameState.oppRoster ? usableOpponentLineup(defaultOppLineup(gameState, setNum), gameState.oppRoster) : defaultOppLineup(gameState, setNum)}
+          <OppLineupSheet key={setNum} setNum={setNum} roster={gameState.oppRoster} current={isCurrentOpponentLineup(gameState, setNum)}
+            initial={gameState.oppRoster ? usableOpponentLineup(opponentLineupForCapture(gameState, setNum), gameState.oppRoster) : opponentLineupForCapture(gameState, setNum)}
             onSave={saveOppLineup} onClose={() => setShowOppLineup(false)} />
         )
       )}

@@ -3,7 +3,8 @@ import { useMemo } from 'react';
 import { AlertTriangle, Download, RotateCcw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import { GameState, ROLE_SHORT, Role, ScaleCode } from './types';
 import { EffLine, N_MIN } from './alerts';
-import { attackBreakdown, attackByPhase, attackByRotation, bestFirst, historyLog, impactReport, passRows, pointSources, Rating, ScaleRow, serveRows, setterRows } from './analysis';
+import { attackBreakdown, attackByPhase, attackByRotation, bestFirst, historyLog, impactReport, passRows, Rating, ScaleRow, serveRows, setterRows } from './analysis';
+import { pointDistribution } from './pointDistribution';
 import { ATTACK_SCALE, InfoDot, PASS_SCALE, SERVE_SCALE, TONE_CLASS } from './RallyView';
 import AnalysisHeader from './AnalysisHeader';
 import { LayoutControls, LayoutSlot, useAnalysisLayout } from './AnalysisLayout';
@@ -98,7 +99,7 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
   const attackRows = useMemo(() => attackBreakdown(gameState, setFilter), [gameState, setFilter]);
   const impact = useMemo(() => impactReport(gameState, setFilter), [gameState, setFilter]);
   const setters = useMemo(() => setterRows(gameState, setFilter), [gameState, setFilter]);
-  const points = useMemo(() => pointSources(gameState, setFilter), [gameState, setFilter]);
+  const points = useMemo(() => pointDistribution(gameState, setFilter), [gameState, setFilter]);
 
   const th = 'font-display text-[13px] font-bold tracking-[0.12em] uppercase text-mute';
   const name = 'font-display text-lg font-bold uppercase truncate';
@@ -224,8 +225,7 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
     ),
     points: (
         <Card title={t("Points distribution")} info={t("What each team scored its points from. Errors = points from the other team's errors. Bright bar = that team won the row, right column = difference for us.")}>
-          {points.distribution.every(([, own, opponent]) => own + opponent === 0)
-            ? <Empty /> : <PointsDistribution rows={points.distribution} />}
+          <PointsDistribution result={points} />
         </Card>
     ),
     setter: (

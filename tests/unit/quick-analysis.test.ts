@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { attackByPhase, setterRows } from '../../src/analysis';
-import { emptyOppLineup } from '../../src/opp';
+import { captureOpponentLineup, emptyOppLineup, oppCourt, opponentLineupForCapture } from '../../src/opp';
+import { pointDistribution } from '../../src/pointDistribution';
 import { analysisScore, quickPoints, rotationExtremes, type QuickRotation } from '../../src/quickAnalysis';
-import type { AttackCode, MatchEvent, OppRole, ScaleCode, StatEvent, TeamSide } from '../../src/types';
+import type { AttackCode, MatchEvent, OppLineup, OppRole, ScaleCode, StatEvent, TeamSide } from '../../src/types';
 import { calculateStats } from '../../src/utils';
 import { attack, makeGame, point } from '../fixtures/game';
 
@@ -10,8 +11,10 @@ const correction = (id: string, set: number, kind: 'rotate' | 'oppRotate', delta
   ({ id, set, kind, delta, timestamp: 1000 });
 const points = (set: number, stem: string, team: TeamSide, count: number) =>
   Array.from({ length: count }, (_, i) => point(stem + i, team, set));
-const opponent = (pos: number) => ({
+const opponent = (pos: number): OppLineup => ({
   ...emptyOppLineup(),
+  nums: ['11', '12', '13', '14', '15', '16'],
+  capture: { kind: 'start' },
   roles: Array.from({ length: 6 }, (_, index): OppRole => index === pos - 1 ? 'S' : 'OH'),
 });
 
@@ -26,15 +29,15 @@ describe('quick analysis point and rotation coverage', () => {
       attack('blocked', 'blk', 'opponent'),
       point('legacy', 'opponent'),
     ]);
-    const result = quickPoints(state, 1);
+    const result = pointDistribution(state, 1);
     expect(result.totals).toEqual({ own: 2, opponent: 2 });
     expect(result.scoreMatches).toBe(false);
-    expect(result.distribution.filter(row => row.own || row.opponent)).toEqual([
-      { label: 'Kills', own: 1, opponent: 0 },
-      { label: 'Blocks', own: 1, opponent: 1 },
-      { label: 'Cause unspecified', own: 0, opponent: 1 },
+    expect(result.rows.filter(([, own, opponent]) => own || opponent)).toEqual([
+      ['Kills', 1, 0],
+      ['Blocks', 1, 1],
     ]);
-    expect(quickPoints(makeGame(state.events.filter(e => e.id !== 'duplicate')), 1).scoreMatches).toBe(true);
+    expect(result.unknown).toEqual({ own: 0, opponent: 1 });
+    expect(pointDistribution(makeGame(state.events.filter(e => e.id !== 'duplicate')), 1).scoreMatches).toBe(true);
   });
 
   it('combines SO and BP from counts and preserves per-phase opponent matchups', () => {
@@ -64,7 +67,7 @@ describe('quick analysis point and rotation coverage', () => {
     expect(two.rotations[0].bp.opponents.get(2)).toEqual({ won: 1, total: 2 });
     expect(match.rotations.find(row => row.rotation === 3)?.bp.opponents).toEqual(new Map([[1, { won: 5, total: 6 }], [2, { won: 1, total: 1 }]]));
     expect(match.phaseTotals).toMatchObject({ so: { won: 2, total: 7 }, bp: { won: 7, total: 9 } });
-    expect(match.scoreMatches).toBe(true);
+    expect(pointDistribution(state, null).scoreMatches).toBe(true);
     expect(analysisScore(state, null)).toEqual({ own: 9, opponent: 7 });
   });
 
@@ -100,6 +103,79 @@ describe('quick analysis point and rotation coverage', () => {
     const after = quickPoints(state, 1);
     expect(after.rotations[0].bp.opponents).toEqual(new Map([[3, { won: 1, total: 1 }], [5, { won: 1, total: 1 }]]));
     expect(quickPoints(JSON.parse(JSON.stringify(state)), 1)).toEqual(after);
+  });
+});
+
+describe('opponent lineup capture (IDS-119 RV-B01)', () => {
+  const sub = (id: string, slot: number, role: OppRole): MatchEvent =>
+    ({ kind: 'oppSub', id, set: 1, slot, role, num: '2' + slot, timestamp: 1000 });
+  const latePoints = [point('own', 'own'), point('their-side-out', 'opponent'), point('own-again', 'own')];
+
+  it('uses the late capture for Live and later points without replaying prior side-outs', () => {
+    const state = makeGame(latePoints);
+    state.oppLineups = { 1: captureOpponentLineup(state, 1, opponent(1), 2000) };
+    expect(state.oppLineups[1].capture).toEqual({ kind: 'current', afterEventId: 'own-again', at: 2000 });
+    expect(oppCourt(state, 1)).toMatchObject({ rotation: 1, serving: 'own', posSlot: [0, 1, 2, 3, 4, 5] });
+    expect(quickPoints(state, 1).unknownOpponent).toBe(3);
+
+    const resumed = { ...state, events: [
+      ...latePoints, { ...point('new-side-out', 'opponent'), timestamp: 3000 },
+      { ...point('new-reception', 'own'), timestamp: 4000 },
+    ] };
+    expect(oppCourt(resumed, 1)).toMatchObject({ rotation: 6, posSlot: [1, 2, 3, 4, 5, 0] });
+    const rotations = quickPoints(resumed, 1).rotations;
+    expect(rotations.some(row => row.bp.opponents.get(1)?.total === 1)).toBe(true);
+    expect(rotations.some(row => row.so.opponents.get(6)?.won === 1)).toBe(true);
+    expect(quickPoints(resumed, 1).unknownOpponent).toBe(3);
+    expect(quickPoints(JSON.parse(JSON.stringify(resumed)), 1)).toEqual(quickPoints(resumed, 1));
+
+    const undone = { ...state, events: latePoints.slice(0, -1) };
+    expect(oppCourt(undone, 1).rotation).toBe(1);
+    expect(quickPoints(undone, 1).unknownOpponent).toBe(2);
+    expect(oppCourt({ ...undone, events: [...undone.events, ...resumed.events.slice(3)] }, 1).rotation).toBe(1);
+    expect(oppCourt(resumed, 1).rotation).toBe(6);
+  });
+
+  it('inverts the P1/P6 permutation against a trusted early capture and rejects an unverified replacement', () => {
+    const state = makeGame(latePoints);
+    const start = captureOpponentLineup(makeGame(), 1, opponent(1), 500);
+    expect(start.capture).toEqual({ kind: 'start' });
+    state.oppLineups = { 1: start };
+    const current = opponentLineupForCapture(state, 1);
+    expect(current.roles.indexOf('S') + 1).toBe(6);
+    expect(current.nums).toEqual(['12', '13', '14', '15', '16', '11']);
+    expect(captureOpponentLineup(state, 1, current, 2000)).toEqual(start);
+    expect(quickPoints(state, 1).unknownOpponent).toBe(0);
+    expect(captureOpponentLineup(state, 1, opponent(3), 2000).capture?.kind).toBe('current');
+
+    state.oppLineups[1] = { ...start, capture: undefined };
+    expect(oppCourt(state, 1).rotation).toBe(6); // Legacy Live behavior
+    expect(quickPoints(state, 1).unknownOpponent).toBe(3);
+    expect(captureOpponentLineup(state, 1, current, 2000).capture?.kind).toBe('current');
+    state.oppLineups[1] = start;
+    state.lineups[1].firstServe = null;
+    expect(captureOpponentLineup(state, 1, current, 2000).capture?.kind).toBe('current');
+  });
+
+  it('keeps a same-slot setter change, excludes two or zero setters, and records the opposite-slot double switch', () => {
+    const state = makeGame([
+      sub('same-slot', 0, 'S'), point('a', 'own'),
+      sub('new-setter', 3, 'S'), point('ambiguous', 'own'),
+      sub('old-setter-out', 0, 'OH'), point('opposite-slot', 'own'),
+      sub('last-setter-out', 3, 'OH'), point('no-setter', 'own'),
+    ]);
+    state.lineups[1].firstServe = 'own';
+    state.oppLineups = { 1: opponent(1) };
+    expect(quickPoints(state, 1).rotations[0].bp.opponents).toEqual(new Map([
+      [1, { won: 1, total: 1 }], [null, { won: 2, total: 2 }], [4, { won: 1, total: 1 }],
+    ]));
+    const current = opponentLineupForCapture(state, 1);
+    expect(captureOpponentLineup(state, 1, current, 2000)).toEqual(state.oppLineups[1]);
+    // The same substitution events cannot establish previous occupants without a prior anchor.
+    state.oppLineups = undefined;
+    state.oppLineups = { 1: captureOpponentLineup(state, 1, current, 2000) };
+    expect(quickPoints(state, 1).unknownOpponent).toBe(4);
+    expect(quickPoints(state, 1).phaseTotals.bp).toEqual({ won: 4, total: 4 });
   });
 });
 
