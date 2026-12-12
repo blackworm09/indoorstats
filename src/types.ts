@@ -101,7 +101,8 @@ export interface OppLineup {
   nums: string[];
   roles: OppRole[];
   libero: OppLibero;
-  capture?: { kind: 'start' } | { kind: 'current'; afterEventId: string | null; at: number };
+  // An optional permutation offset keeps captured slot identities stable when the anchor moves back.
+  capture?: { kind: 'start' } | { kind: 'current'; afterEventId: string | null; at: number; positionOffset?: number };
 }
 
 export interface OppAttackEvent {

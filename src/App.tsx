@@ -19,7 +19,7 @@ import { newId, openLocalData, Team } from './storage';
 import { getLang, Lang, setLang, t } from './i18n';
 import { Home, Setup } from './Home';
 import { OppLineupSheet } from './OppViews';
-import { oppCourt, captureOpponentLineup, isCurrentOpponentLineup, opponentLineupForCapture, effOf, OPP_CATS, oppDistribution, oppPassRows, OppPhase } from './opp';
+import { oppCourt, captureOpponentLineup, isCurrentOpponentLineup, opponentLineupForCapture, rewindOpponentCapture, effOf, OPP_CATS, oppDistribution, oppPassRows, OppPhase } from './opp';
 import { OppLineup, OpponentRosterPlayer } from './types';
 import { activePlayers, lineupIds, usableLineup, validLineup, validateRoster } from './roster';
 import { hasMatch, inactiveCourtReference } from './matchRoster';
@@ -265,19 +265,21 @@ export default function App() {
       notify('Reactivate the required player before restoring this court state.');
       return;
     }
-    setGameState(prev => {
-      const s = currentSetNumber(prev);
-      const p = prev.pending && prev.pending.set === s ? prev.pending : null;
-      if (p && p.history.length > 0) {
-        const h = p.history[p.history.length - 1];
-        return { ...prev, pending: { ...p, step: h.step, actions: p.actions.slice(0, h.actionCount), trail: (p.trail ?? []).slice(0, h.trailCount ?? 0), history: p.history.slice(0, -1) } };
-      }
-      const lr = prev.lastRally;
-      if (!lr || lr.set !== s) return prev;
-      const inSet = prev.events.filter(e => e.set === s);
-      if (inSet[inSet.length - 1]?.rallyId !== lr.rallyId) return prev; // something happened since (sub, timeout)
-      return { ...prev, events: prev.events.filter(e => e.rallyId !== lr.rallyId), pending: lr.pending, lastRally: null };
-    });
+    const prev = gameState;
+    const s = currentSetNumber(prev);
+    const p = prev.pending && prev.pending.set === s ? prev.pending : null;
+    if (p && p.history.length > 0) {
+      const h = p.history[p.history.length - 1];
+      setGameState({ ...prev, pending: { ...p, step: h.step, actions: p.actions.slice(0, h.actionCount), trail: (p.trail ?? []).slice(0, h.trailCount ?? 0), history: p.history.slice(0, -1) } });
+      return;
+    }
+    const lr = prev.lastRally;
+    if (!lr || lr.set !== s) return;
+    const inSet = prev.events.filter(e => e.set === s);
+    if (inSet[inSet.length - 1]?.rallyId !== lr.rallyId) return; // something happened since (sub, timeout)
+    const next = rewindOpponentCapture(prev, { ...prev, events: prev.events.filter(e => e.rallyId !== lr.rallyId), pending: lr.pending, lastRally: null });
+    if (!next) { notify('Cannot safely undo across the opponent lineup capture.'); return; }
+    setGameState(next);
   };
   const canBack = (() => {
     const p = gameState.pending && gameState.pending.set === setNum ? gameState.pending : null;
@@ -322,8 +324,10 @@ export default function App() {
     if (gameState !== undoResult.current && redoStack.length) setRedoStack([]);
   }, [gameState]); // eslint-disable-line react-hooks/exhaustive-deps
   const handleUndo = () => {
-    const next = undoRallyOf(gameState);
-    if (next === gameState) return;
+    const candidate = undoRallyOf(gameState);
+    if (candidate === gameState) return;
+    const next = rewindOpponentCapture(gameState, candidate);
+    if (!next) { notify('Cannot safely undo across the opponent lineup capture.'); return; }
     if (inactiveCourtReference(next)) { notify('Reactivate the required player before restoring this court state.'); return; }
     setRedoStack(r => [...r, gameState]);
     undoResult.current = next;

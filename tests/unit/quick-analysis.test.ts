@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attackByPhase, setterRows } from '../../src/analysis';
-import { captureOpponentLineup, emptyOppLineup, oppCourt, opponentLineupForCapture } from '../../src/opp';
+import { captureOpponentLineup, emptyOppLineup, oppCourt, opponentLineupForCapture, rewindOpponentCapture } from '../../src/opp';
 import { pointDistribution } from '../../src/pointDistribution';
 import { analysisScore, quickPoints, rotationExtremes, type QuickRotation } from '../../src/quickAnalysis';
 import type { AttackCode, MatchEvent, OppLineup, OppRole, ScaleCode, StatEvent, TeamSide } from '../../src/types';
@@ -129,7 +129,8 @@ describe('opponent lineup capture (IDS-119 RV-B01)', () => {
     expect(quickPoints(resumed, 1).unknownOpponent).toBe(3);
     expect(quickPoints(JSON.parse(JSON.stringify(resumed)), 1)).toEqual(quickPoints(resumed, 1));
 
-    const undone = { ...state, events: latePoints.slice(0, -1) };
+    const undone = rewindOpponentCapture(state, { ...state, events: latePoints.slice(0, -1) })!;
+    expect(undone).not.toBeNull();
     expect(oppCourt(undone, 1).rotation).toBe(1);
     expect(quickPoints(undone, 1).unknownOpponent).toBe(2);
     expect(oppCourt({ ...undone, events: [...undone.events, ...resumed.events.slice(3)] }, 1).rotation).toBe(1);

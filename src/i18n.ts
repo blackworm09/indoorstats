@@ -42,6 +42,7 @@ export const DE: Record<string, string> = {
   "This player is needed on court, as a libero or for a return substitution.": "Diese Spielerin wird auf dem Feld, als Libera oder für einen Rückwechsel benötigt.",
   "The roster change could not be applied safely.": "Die Kaderänderung konnte nicht sicher übernommen werden.",
   "Reactivate the required player before restoring this court state.": "Aktiviere die betroffene Spielerin erneut, bevor du diesen Feldzustand wiederherstellst.",
+  "Cannot safely undo across the opponent lineup capture.": "Diese Aktion kann nicht sicher rückgängig gemacht werden, da die frühere Gegneraufstellung nicht eindeutig rekonstruierbar ist.",
   "Reactivate the required player before editing this lineup.": "Aktiviere die betroffene Spielerin erneut, bevor du diese Aufstellung bearbeitest.",
   "Some local data could not be read. The original data is retained.": "Ein Teil der lokalen Daten konnte nicht gelesen werden. Die Originaldaten bleiben erhalten.",
   "Changes could not be saved on this device. Check available storage or reload if another tab changed the data.": "Die Änderungen konnten auf diesem Gerät nicht gespeichert werden. Prüfe den freien Speicher oder lade neu, falls ein anderer Tab die Daten geändert hat.",

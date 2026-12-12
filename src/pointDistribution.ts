@@ -47,12 +47,14 @@ export function terminalPoints(events: readonly MatchEvent[], set: number | null
     }
   });
   let conflicts = 0;
+  const winnerConflicts = new Set<number>();
   for (const { first, differentWinner, causes } of rallies.values()) {
     if (differentWinner || causes.size > 1) conflicts++;
     // A conflicting winner cannot award a point. Conflicting causes retain the known winner.
-    if (!differentWinner) points.set(first.index, { ...first, cause: causes.size === 1 ? [...causes][0] : undefined });
+    if (differentWinner) winnerConflicts.add(first.index);
+    else points.set(first.index, { ...first, cause: causes.size === 1 ? [...causes][0] : undefined });
   }
-  return { points, conflicts };
+  return { points, conflicts, winnerConflicts };
 }
 
 const categories = ['Kills', 'Aces', 'Blocks', 'Attack errors', 'Service errors', 'Other faults'] as const;

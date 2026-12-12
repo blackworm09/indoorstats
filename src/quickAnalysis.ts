@@ -36,42 +36,62 @@ export function analysisScore(state: GameState, set: number | null) {
 }
 
 // Why: In Quick, opponent positions are known only after a verified capture.
-// A later capture resolves earlier rotation uncertainty for subsequent rallies.
-// Refs: IDS-119
+// A later capture resolves earlier opponent rotation uncertainty for subsequent rallies.
+// Refs: IDS-119 RV-B01a/b
 export function quickPoints(state: GameState, set: number | null) {
-  const { points } = terminalPoints(state.events, set);
-  const events = state.events.filter((event, index) => (set === null || event.set === set)
-    && (!pointWinner(event) || points.has(index)));
+  const { points, winnerConflicts } = terminalPoints(state.events, set);
+  const replayIndices = new Map<number, number>();
+  const events = state.events.filter((event, index) => {
+    if ((set !== null && event.set !== set) || (pointWinner(event) && !points.has(index))) return false;
+    replayIndices.set(index, replayIndices.size);
+    return true;
+  });
   const replay = { ...state, events };
   const phaseTotals = { so: tally(), bp: tally(), unknown: 0 };
-  const previous = new Map<number, TeamSide>();
+  const previous = new Map<number, TeamSide | null>();
   const uncertain = new Map<number, { team: TeamSide; index: number }>();
+  const lastConflict = new Map<number, number>();
   const boundaries = new Map(analysisSets(state).map(number => [
-    number, opponentCaptureBoundary(events, number, state.oppLineups?.[number]?.capture),
-  ]));
+    number, opponentCaptureBoundary(state.events, number, state.oppLineups?.[number]?.capture),
+  ] as const));
+  // The capture's original event may itself be deduplicated. Translate the original boundary,
+  // not its ID or timestamp in the filtered replay.
+  const replayBoundaries = new Map([...boundaries].map(([number, boundary]) => [number,
+    boundary === null ? null : [...replayIndices.keys()].filter(index => index < boundary).length,
+  ] as const));
   const rotations = new Map<number, QuickRotation>();
   let unknownRotation = 0;
   let unknownOpponent = 0;
 
-  events.forEach((event, index) => {
-    if (event.kind !== 'stat' && event.kind !== 'point') return;
-    const winner = pointWinner(event);
-    if (!winner) return;
+  state.events.forEach((event, index) => {
+    if (set !== null && event.set !== set) return;
+    if (winnerConflicts.has(index)) {
+      previous.set(event.set, null);
+      lastConflict.set(event.set, index);
+      return;
+    }
+    const point = points.get(index);
+    if (!point) return;
+    const winner = point.winner;
+    const replayIndex = replayIndices.get(index)!;
 
     const firstServe = state.lineups?.[event.set]?.firstServe ?? null;
-    const serving = previous.get(event.set) ?? firstServe;
+    const serving = previous.has(event.set) ? previous.get(event.set) : firstServe;
     const phase: Phase | null = serving === 'own' ? 'bp' : serving === 'opponent' ? 'so' : null;
     if (phase) count(phaseTotals[phase], winner);
     else phaseTotals.unknown++;
 
-    const own = courtState(replay, event.set, index);
-    const opponent = oppCourt(replay, event.set, index);
+    const own = courtState(replay, event.set, replayIndex);
+    const opponent = oppCourt(replay, event.set, replayIndex, replayBoundaries.get(event.set));
     const ownSetters = setterPositions(state, own.positions);
     const uncertainRotation = uncertain.get(event.set);
-    const ownRotation = ownSetters.length === 1 && uncertainRotation?.team !== 'own' ? ownSetters[0] : null;
-    const boundary = boundaries.get(event.set) ?? 0;
-    const captured = !!state.oppLineups?.[event.set]?.capture && index >= boundary;
-    const opponentUncertain = uncertainRotation?.team === 'opponent' && uncertainRotation.index >= boundary;
+    const conflictIndex = lastConflict.get(event.set);
+    const ownRotation = ownSetters.length === 1 && uncertainRotation?.team !== 'own' && conflictIndex === undefined ? ownSetters[0] : null;
+    const boundary = boundaries.get(event.set);
+    const captured = !!state.oppLineups?.[event.set]?.capture && boundary != null && index >= boundary;
+    const opponentUncertain = boundary == null ||
+      (uncertainRotation?.team === 'opponent' && uncertainRotation.index >= boundary) ||
+      (conflictIndex !== undefined && conflictIndex >= boundary);
     const opponentRotation = captured && opponent.has && !opponentUncertain
       && opponent.roles.filter(role => role === 'S').length === 1 ? opponent.rotation : null;
 
