@@ -28,6 +28,29 @@ export function hasCustomLiberoReplaces(lineup: SelectionLineup, players: Player
     (selected.length !== defaults.length || selected.some(id => !defaults.includes(id)));
 }
 
+// Why: IDS-130 lets the scout pick whom the libero replaces by tapping the court.
+// One replacement per court row (front P2–P4, back P1/P5/P6), so tapping a player
+// takes over the selection of her row. Refs: IDS-130
+const FRONT_ROW_SLOTS = new Set([1, 2, 3]);
+const isFrontRow = (slot: number) => FRONT_ROW_SLOTS.has(slot);
+
+export function toggleReplacedSlotByRow(replaces: readonly number[], slot: number): number[] {
+  if (!Number.isInteger(slot) || slot < 0 || slot > 5) return [...replaces];
+  if (replaces.includes(slot)) return replaces.filter(s => s !== slot);
+  return [...replaces.filter(s => isFrontRow(s) !== isFrontRow(slot)), slot].slice(-2);
+}
+
+export function toggleLiberoReplaceByRow(
+  replaces: readonly string[],
+  positions: SetLineup['positions'],
+  id: string,
+): string[] {
+  const slot = positions.indexOf(id);
+  if (slot < 0) return [...replaces];
+  const slots = replaces.map(r => positions.indexOf(r)).filter(s => s >= 0);
+  return toggleReplacedSlotByRow(slots, slot).map(s => positions[s]).filter((r): r is string => !!r);
+}
+
 export function reconcileLiberoReplaces(
   lineup: SelectionLineup,
   positions: SetLineup['positions'],
