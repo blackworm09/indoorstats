@@ -96,8 +96,8 @@ export default function App() {
 
   const notify = (message: string) => setConfirmState({ message: t(message), confirmLabel: 'OK', onConfirm: () => {} });
   const storageMessage = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
-  const persistMatch = (next: GameState, archive?: Parameters<typeof local.saveActive>[1]) => {
-    if (!local.saveActive(next, archive)) { notify(storageMessage); return false; }
+  const persistMatch = (next: GameState, archive?: Parameters<typeof local.saveActive>[1], notifyFailure = true) => {
+    if (!local.saveActive(next, archive)) { if (notifyFailure) notify(storageMessage); return false; }
     lastSaved.current = next;
     setStorageFailed(false);
     setGameState(next);
@@ -775,9 +775,9 @@ export default function App() {
 
       {confirmModal}
       {matchRosterAvailable && showConfig && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []}
-        onSave={next => { if (persistMatch(next)) setShowConfig(false); }}
-        onClose={() => setShowConfig(false)}
-        confirm={(message, apply) => setConfirmState({ message, confirmLabel: t('Apply'), onConfirm: apply })} />}
+        getSavedState={() => lastSaved.current}
+        onSave={(expected, next) => lastSaved.current === expected && persistMatch(next, undefined, false)}
+        onClose={() => setShowConfig(false)} />}
     </div>
   );
 }

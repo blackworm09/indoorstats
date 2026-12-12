@@ -182,8 +182,10 @@ export function Setup({ teams, prepare, onStart, onClose }: {
             </>
           ) : (
             <>
-              <RosterEditor players={pool} onChange={updatePlayer} onAdd={addPlayer} selected={selected} onToggle={toggle} />
-              {!canLineup && <p className="text-mute">{t('Select at least six non-libero players for the lineup.')}</p>}
+              <RosterEditor players={pool} onChange={updatePlayer} onAdd={addPlayer} selected={selected} onToggle={toggle} checkboxList />
+              <p aria-hidden={canLineup} className={`text-mute ${canLineup ? 'invisible' : ''}`}>
+                {t('Select at least six non-libero players for the lineup.')}
+              </p>
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => setStep(1)} className={buttonClass}>{t('Back')}</button>
                 <button onClick={() => setStep(3)} disabled={!validateRoster(roster).valid || !canLineup}
