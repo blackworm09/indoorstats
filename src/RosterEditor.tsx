@@ -1,4 +1,5 @@
 import { ChartNoAxesColumn, Plus, Trash2 } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { t } from './i18n';
 import { Player, ROLES, ROLE_SHORT } from './types';
 import { useRosterSort } from './rosterSort';
@@ -18,7 +19,7 @@ export const primaryClass = `${buttonClass} bg-ink text-background`;
 interface RosterEditorProps {
   players: Player[];
   onChange: (player: Player) => void;
-  onAdd?: () => void;
+  onAdd?: (player: Player) => void;
   onRemove?: (id: string) => void;
   opponent?: boolean;
   validationRoster?: Player[];
@@ -38,23 +39,91 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
   // IDS-125 / IDS-129: selection changes must not reorder or shift the roster rows.
   const potentialValidation = fullList ? validateRoster(players) : null;
   const roles = opponent ? ROLES.slice(3, 4).concat(ROLES.slice(0, 3), ROLES.slice(4)) : ROLES;
+  const fieldClass = opponent ? inputClass.replace('focus-visible:border-primary', 'focus-visible:border-secondary') : inputClass;
   const available = fullList || selected === undefined ? [] : players.filter(p => !selected.includes(p.id));
+  const editor = useRef<HTMLDivElement>(null);
+  const entryHelpId = useId();
+  const pendingFocus = useRef<string | null>(null);
+  const entryPaused = useRef(false);
+  const canAdd = !!onAdd && ((selected === undefined && !opponent) || active.length < MAX_MATCH_PLAYERS);
+
+  function addPlayer() {
+    if (!canAdd || !onAdd) return;
+    const player = newRosterPlayer(players);
+    pendingFocus.current = player.id;
+    onAdd(player);
+  }
+
+  useLayoutEffect(() => {
+    if (!pendingFocus.current) return;
+    const row = Array.from(editor.current?.querySelectorAll<HTMLElement>('[data-roster-row]') ?? [])
+      .find(element => element.dataset.rosterRow === pendingFocus.current);
+    if (!row) return;
+    pendingFocus.current = null;
+    row.querySelector<HTMLInputElement>('[data-roster-number]')?.focus();
+    row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [players]);
+
+  // IDS-128: keep a keyboard entry path through editable fields in displayed order.
+  // Escape restores ordinary Tab order for checkboxes, roles and editor actions.
+  function handleEntryKey(event: KeyboardEvent<HTMLDivElement>) {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || event.nativeEvent.isComposing
+      || event.altKey || event.ctrlKey || event.metaKey || entryPaused.current) return;
+    const fields = Array.from(event.currentTarget.querySelectorAll<HTMLInputElement>(
+      'input:is([data-roster-number],[data-roster-name]):not(:disabled):not([readonly])',
+    ));
+    const add = event.currentTarget.querySelector<HTMLButtonElement>('[data-roster-add]:not(:disabled)');
+    const order: HTMLElement[] = add ? [...fields, add] : fields;
+    const index = order.indexOf(target);
+    if (index < 0) return;
+    if (event.key === 'Escape') {
+      entryPaused.current = true;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const next = order[index + (event.shiftKey ? -1 : 1)];
+    if (!event.shiftKey && target === fields.at(-1)) {
+      const id = target.closest<HTMLElement>('[data-roster-row]')?.dataset.rosterRow;
+      const player = active.find(p => p.id === id);
+      const checked = validation ?? validateRoster(active);
+      if (canAdd && player && !checked.missing.has(player.id) && !checked.duplicate.has(player.id)
+        && (opponent || player.name.trim()) && !active.some(p => !p.number.trim() && !p.name.trim())) {
+        event.preventDefault();
+        target.blur();
+        addPlayer();
+        return;
+      }
+    }
+    if (next) {
+      event.preventDefault();
+      next.focus();
+    }
+  }
 
   return (
-    <div className="space-y-3">
+    <div ref={editor} className="space-y-3" onKeyDown={handleEntryKey}
+      onBlur={event => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) entryPaused.current = false;
+      }}
+      onPointerDown={() => { entryPaused.current = false; }}>
       {onAdd && <div className="flex items-center justify-between gap-2">
-        <button onClick={onAdd} className={`${buttonClass} inline-flex items-center gap-2 border-dashed`}>
+        <button type="button" data-roster-add onClick={addPlayer} disabled={!canAdd}
+          className={`${buttonClass} inline-flex items-center gap-2 border-dashed`}>
           <Plus className="w-4 h-4" /> {t('Add player')}
         </button>
-        <span data-roster-count className={`font-display text-lg font-bold tabular-nums ${validation?.tooMany ? 'text-bad' : 'text-primary'}`}>
+        <span data-roster-count className={`font-display text-lg font-bold tabular-nums ${validation?.tooMany ? 'text-bad' : opponent ? 'text-secondary' : 'text-primary'}`}>
           {selected === undefined && !opponent ? countRosterPlayers(players) : `${active.length}/${MAX_MATCH_PLAYERS}`}
         </span>
       </div>}
+      <p className="text-sm text-mute" id={entryHelpId}>{t('Press Escape in a player field to reach other controls with Tab.')}</p>
       {(validation?.tooMany || potentialValidation?.tooMany) && (
         <p role="status" aria-hidden={!validation?.tooMany}
           className={`text-bad ${validation?.tooMany ? '' : 'invisible'}`}>{t('Select at most 14 players.')}</p>
       )}
-      <div className={opponent ? "grid gap-2 overflow-x-auto" : fullList ? "grid gap-2" : "grid gap-2 lg:grid-cols-2"}>
+      <div className={fullList ? 'grid gap-2' : opponent ? 'grid gap-2 overflow-x-auto' : 'grid gap-2 lg:grid-cols-2'}>
         {sort.rows.map(({ player: p, originalIndex }) => {
           const issue = validation?.duplicate.has(p.id) ? 'Duplicate jersey number' : validation?.missing.has(p.id) ? 'Jersey number required' : null;
           const potentialIssue = potentialValidation?.duplicate.has(p.id) ? 'Duplicate jersey number'
@@ -69,25 +138,22 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
               {fullList && <label className="flex size-11 items-center justify-center cursor-pointer">
                 <input type="checkbox" checked={included} onChange={() => onToggle?.(p.id)}
                   aria-label={t('Include {player} in match roster', { player: playerLabel(p, originalIndex) })}
-                  className="size-5 accent-primary cursor-pointer" />
+                  className={`size-5 cursor-pointer ${opponent ? 'accent-secondary' : 'accent-primary'}`} />
               </label>}
               <div className={included ? 'min-w-0 space-y-1' : 'min-w-0 space-y-1 opacity-60'}>
-                <div className={opponent ? "flex min-w-[325px] gap-1 items-center" : "flex flex-wrap gap-2 items-center"}>
-                  <input type="text" inputMode="numeric" value={p.number} readOnly={numberFixed} disabled={!included}
-                    onFocus={() => sort.beginNumberEdit(p.id, p.number)}
-                    onKeyDown={e => {
-                      if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey
-                        && !e.nativeEvent.isComposing && sort.advanceToName(p.id, e.currentTarget)) e.preventDefault();
-                    }}
-                    onBlur={e => sort.endNumberEdit(p.id, e.currentTarget)}
+                <div className={opponent && !fullList ? 'flex min-w-[325px] gap-1 items-center' : 'flex flex-wrap gap-2 items-center'}>
+                  <input data-roster-number type="text" inputMode="numeric" value={p.number} readOnly={numberFixed} disabled={!included}
+                    onFocus={() => { if (!numberFixed) sort.beginNumberEdit(p.id, p.number); }}
+                    onBlur={e => { if (opponent || fixed) sort.endNumberEdit(p.id, e.currentTarget); }}
                     onChange={e => onChange({ ...p, number: e.target.value.replace(/[^0-9]/g, '') })}
-                    placeholder="#" aria-label={t('Jersey number')} aria-invalid={!!issue} aria-describedby={issue ? issueId : undefined}
-                    className={`${inputClass} w-14 text-center px-1 ${issue ? 'border-bad' : ''}`} />
+                    placeholder="#" aria-label={t('Jersey number')} aria-invalid={!!issue} aria-describedby={issue ? `${issueId} ${entryHelpId}` : entryHelpId}
+                    className={`${fieldClass} w-14 text-center px-1 ${issue ? 'border-bad' : ''}`} />
                   <input data-roster-name value={p.name} readOnly={fixed} disabled={!included}
-                    aria-describedby={fixed && allowReferencedNumberEdit ? referenceHintId : undefined}
+                    onBlur={e => { if (!opponent) sort.endNumberEdit(p.id, e.currentTarget); }}
+                    aria-describedby={fixed && allowReferencedNumberEdit ? referenceHintId : entryHelpId}
                     title={fixed && allowReferencedNumberEdit ? t('Player details are used in match history.') : undefined} onChange={e => onChange({ ...p, name: e.target.value })}
                     placeholder={opponent ? '' : t('Player {n}', { n: p.slot ?? originalIndex + 1 })} aria-label={t('Player name')}
-                    className={`${inputClass} flex-1 min-w-20`} />
+                    className={`${fieldClass} flex-1 min-w-20`} />
                   <div className="flex gap-2 items-center">
                     <div className="flex rounded-lg border border-line overflow-hidden" role="group" aria-label={t('Role')}
                       aria-describedby={fixed && allowReferencedNumberEdit ? referenceHintId : undefined}

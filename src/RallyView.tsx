@@ -440,7 +440,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
       </section>
 
       {oppSubFor !== null && opponentRoster && (
-        <OpponentChangeSheet key={oppSubFor} court={oc} roster={opponentRoster} target={oppSubFor}
+        <OpponentChangeSheet key={oppSubFor} court={oc} roster={opponentRoster} target={oppSubFor} opponentName={gameState.opponentName}
           onAdd={onAddOpponentPlayer} onClose={() => setOppSubFor(null)}
           onPick={(player, target) => {
             const common = { id: uid('e'), set: setNum, timestamp: Date.now() };

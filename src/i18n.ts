@@ -13,6 +13,17 @@ export function t(s: string, vars?: Record<string, string | number>): string {
 }
 
 export const DE: Record<string, string> = {
+  "Press Escape in a player field to reach other controls with Tab.": "Im Spielerinnenfeld Escape drücken, um mit Tab zu den übrigen Bedienelementen zu gelangen.",
+  "Enter a team name.": "Gib einen Mannschaftsnamen ein.",
+  "Enter opponent manually": "Gegner manuell eingeben",
+  "Opponent lineup": "Gegneraufstellung",
+  "Changing teams clears the own roster and lineup and removes this opponent.": "Der Teamwechsel setzt den eigenen Kader und die eigene Aufstellung zurück und entfernt diesen Gegner.",
+  "Changing the opponent clears the opponent roster and lineup.": "Der Gegnerwechsel setzt den Gegnerkader und die Gegneraufstellung zurück.",
+  "Change opponent": "Gegner wechseln",
+  "Turning off scouting clears the opponent roster and lineup.": "Wenn du das Gegnerscouting ausschaltest, werden Gegnerkader und Gegneraufstellung zurückgesetzt.",
+  "Turn off scouting": "Scouting ausschalten",
+  "Discard the match setup?": "Spielanlage verwerfen?",
+  "Discard": "Verwerfen",
   "Tap a position on the court.": "Position auf dem Feld antippen.",
   "Which libero?": "Welcher Libero?",
   "First libero": "Erster Libero",

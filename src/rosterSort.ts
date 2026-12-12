@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import type { Player } from './types';
 
 import { compareJerseys } from './roster';
@@ -174,28 +173,6 @@ export function useRosterSort(
     }
   }, [locked, open]);
 
-  // IDS-80: Move first, then focus the name field, before paint.
-  function advanceToName(id: string, input: HTMLInputElement): boolean {
-    const row = input.closest<HTMLElement>('[data-roster-row]');
-    const name = row?.querySelector<HTMLInputElement>('[data-roster-name]');
-
-    if (!row || !name || pointer.current !== null) return false;
-
-    input.blur();
-    cancelTimer();
-    pointerTarget.current = null;
-    pending.current.set(id, row);
-
-    flushSync(() => flushPending());
-
-    if (name.isConnected) {
-      name.focus({ preventScroll: true });
-      row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-
-    return true;
-  }
-
   function beginNumberEdit(id: string, number: string) {
     pending.current.delete(id);
 
@@ -208,6 +185,7 @@ export function useRosterSort(
   }
 
   function endNumberEdit(id: string, input: HTMLInputElement) {
+    if (!locked.has(id)) return;
     pending.current.set(id, input.closest<HTMLElement>('[data-roster-row]'));
 
     // Let keyboard focus settle; pointer clicks must complete first.
@@ -218,6 +196,5 @@ export function useRosterSort(
     rows: sortRosterRows(players, locked),
     beginNumberEdit,
     endNumberEdit,
-    advanceToName,
   };
 }

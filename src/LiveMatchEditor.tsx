@@ -4,7 +4,8 @@ import { MatchFields } from './Home';
 import { t } from './i18n';
 import { removalProblem } from './matchRoster';
 import { activePlayers, hasPlayerReference, MAX_MATCH_PLAYERS } from './roster';
-import { buttonClass, newRosterPlayer, primaryClass, RosterEditor } from './RosterEditor';
+import { buttonClass, primaryClass, RosterEditor } from './RosterEditor';
+import { useRosterDialogFocus } from './rosterDialogFocus';
 import { commitRosterDraft, createRosterDraft, planRosterSave, type RosterDraft } from './rosterAutosave';
 import type { GameState, Player } from './types';
 import { playerLabel } from './utils';
@@ -12,9 +13,10 @@ import { playerLabel } from './utils';
 type Decision = { kind: 'remove'; id: string; label: string } | { kind: 'discard' };
 const saveError = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
 
-export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, getSavedState, isStorageCurrent }: {
+export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose, getSavedState, isStorageCurrent }: {
   state: GameState;
   teamPlayers: Player[];
+  teamName?: string;
   onSave: (expected: GameState, next: GameState) => boolean;
   onClose: () => void;
   getSavedState: () => GameState;
@@ -31,6 +33,9 @@ export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, getSavedS
   const [saveFailed, setSaveFailed] = useState(false);
   const [decision, setDecision] = useState<Decision | null>(null);
   const decisionRef = useRef<Decision | null>(null);
+  const dialog = useRosterDialogFocus();
+  const confirmation = useRosterDialogFocus(decision !== null);
+  const confirmationOpener = useRef<HTMLElement | null>(null);
   const backdrop = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const locked = new Set(state.players.filter(p => hasPlayerReference(state, p.id)).map(p => p.id));
   const statisticIds = new Set(getSavedState().events.flatMap(e => e.kind === 'stat' ? [e.playerId] : []));
@@ -47,8 +52,13 @@ export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, getSavedS
   }
 
   function ask(next: Decision | null) {
+    if (next && document.activeElement instanceof HTMLElement) confirmationOpener.current = document.activeElement;
     decisionRef.current = next;
     setDecision(next);
+    if (!next) queueMicrotask(() => {
+      const opener = confirmationOpener.current;
+      if (opener?.isConnected && !opener.closest('[inert]')) opener.focus({ preventScroll: true });
+    });
   }
 
   // IDS-125: refs serialize synchronous input/blur/click transactions even before
@@ -121,11 +131,10 @@ export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, getSavedS
     }
   }
 
-  function addPlayer() {
+  function addPlayer(p: Player) {
     if (decisionRef.current) return;
     const current = draftRef.current;
     if (current.selected.length >= MAX_MATCH_PLAYERS) { setProblem('Select at most 14 players.'); return; }
-    const p = newRosterPlayer(current.players);
     change({ players: [...current.players, p], selected: [...current.selected, p.id] }, false);
   }
 
@@ -166,12 +175,14 @@ export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, getSavedS
       onPointerMove={e => { const p = backdrop.current; if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) p.moved = true; }}
       onPointerCancel={() => { backdrop.current = null; }}
       onClick={e => { const p = backdrop.current; backdrop.current = null; if (e.target === e.currentTarget && p && !p.moved) requestClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={t('Match roster')}
+      <div ref={dialog} role="dialog" aria-modal={!decision} aria-labelledby="live-roster-title" tabIndex={-1} inert={!!decision}
         className="bg-surface text-ink border border-line rounded-t-2xl sm:rounded-2xl max-h-[96dvh] w-full max-w-5xl flex flex-col overflow-hidden"
         onBlur={e => { if (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') tryCommit(); }}
         onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') { e.preventDefault(); e.target.blur(); } }}>
         <header className="flex shrink-0 items-center justify-between gap-3 p-4 border-b border-line">
-          <h2 className="font-display text-3xl font-bold uppercase">{t('Match roster')}</h2>
+          <h2 id="live-roster-title" className="min-w-0 break-words font-display text-3xl font-bold uppercase">
+            {t('Match roster')} · <span className="text-primary">{state.teamName || teamName || t('Team')}</span>
+          </h2>
           <button type="button" className={`${buttonClass} shrink-0 !px-3`} aria-label={t('Close roster')} onClick={requestClose}><X aria-hidden="true" className="size-6" /></button>
         </header>
         <div className="min-h-0 overflow-y-auto p-4 space-y-4">
@@ -195,10 +206,11 @@ export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, getSavedS
         </footer>
       </div>
       {decision && <div className="fixed inset-0 z-[110] bg-black/80 grid place-items-center p-5">
-        <div role="dialog" aria-modal="true" className="bg-surface border border-line rounded-xl p-5 space-y-4 w-full max-w-sm">
-          <p>{decision.kind === 'discard' ? t('Discard unsaved roster changes?') : t('Apply roster changes? The match history for {players} is preserved.', { players: decision.label })}</p>
+        <div ref={confirmation} role="dialog" aria-modal="true" aria-labelledby="roster-confirmation-title" tabIndex={-1}
+          className="bg-surface border border-line rounded-xl p-5 space-y-4 w-full max-w-sm">
+          <p id="roster-confirmation-title">{decision.kind === 'discard' ? t('Discard unsaved roster changes?') : t('Apply roster changes? The match history for {players} is preserved.', { players: decision.label })}</p>
           <div className="flex flex-wrap gap-2">
-            <button autoFocus className={buttonClass} onClick={() => ask(null)}>{t(decision.kind === 'discard' ? 'Keep editing' : 'Cancel')}</button>
+            <button className={buttonClass} onClick={() => ask(null)}>{t(decision.kind === 'discard' ? 'Keep editing' : 'Cancel')}</button>
             <button className={primaryClass} onClick={acceptDecision}>{t(decision.kind === 'discard' ? 'Discard unsaved changes' : 'Apply')}</button>
           </div>
         </div>
