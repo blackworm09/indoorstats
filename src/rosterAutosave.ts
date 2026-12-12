@@ -78,8 +78,11 @@ export function commitRosterDraft(
   draft: RosterDraft,
   approvedRemovals: ReadonlySet<string>,
   persist: (expected: GameState, next: GameState) => boolean,
+  confirmUnchanged?: () => boolean,
 ): Exclude<SavePlan, { kind: 'ready' }> | { kind: 'saved'; state: GameState } | { kind: 'failed' } {
   const plan = planRosterSave(state, draft, approvedRemovals);
+  // A no-op needs no write, but the live editor must not claim a stale snapshot is saved.
+  if (plan.kind === 'unchanged' && confirmUnchanged && !confirmUnchanged()) return { kind: 'failed' };
   if (plan.kind !== 'ready') return plan;
   return persist(state, plan.next) ? { kind: 'saved', state: plan.next } : { kind: 'failed' };
 }

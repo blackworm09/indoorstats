@@ -2,12 +2,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveMatchEditor } from '../../src/LiveMatchEditor';
+import { renderRallyTrail } from '../../src/RallyView';
 import { t } from '../../src/i18n';
 import { commitRosterDraft, createRosterDraft, planRosterSave, type RosterDraft } from '../../src/rosterAutosave';
 import { activePlayers } from '../../src/roster';
 import { calculateStats } from '../../src/utils';
 import { openLocalData } from '../../src/storage';
-import type { GameState, Player } from '../../src/types';
+import type { GameState, PendingRally, Player, StatEvent } from '../../src/types';
 import { attack, makeGame } from '../fixtures/game';
 
 const player = (id: string, number: string): Player => ({ id, number, name: id, role: 'outside' });
@@ -155,7 +156,7 @@ describe('IDS-125 · live roster autosave transaction', () => {
 
 describe('IDS-125 · live roster presentation', () => {
   const render = (state: GameState, saved: GameState) => renderToStaticMarkup(createElement(LiveMatchEditor, {
-    state, teamPlayers: bench, onSave: () => false, onClose: () => {}, getSavedState: () => saved,
+    state, teamPlayers: bench, onSave: () => false, onClose: () => {}, isStorageCurrent: () => true, getSavedState: () => saved,
   }));
 
   it('shows a close action and a confirmed save status without a general save/cancel pair', () => {
@@ -222,7 +223,7 @@ describe('IDS-125 A12–A14 · correction of referenced jersey numbers', () => {
   it('keeps reference-only players without a statistics icon and allows their number field to be edited', () => {
     const state = makeGame([attack('a', 'kill')]);
     const html = renderToStaticMarkup(createElement(LiveMatchEditor, {
-      state, teamPlayers: bench, onSave: () => false, onClose: () => {}, getSavedState: () => state,
+      state, teamPlayers: bench, onSave: () => false, onClose: () => {}, isStorageCurrent: () => true, getSavedState: () => state,
     }));
     const a = html.split('data-roster-row="A"')[1].split('data-roster-row="B"')[0];
     const b = html.split('data-roster-row="B"')[1].split('data-roster-row="C"')[0];
@@ -233,5 +234,95 @@ describe('IDS-125 A12–A14 · correction of referenced jersey numbers', () => {
     expect(a.match(/<input[^>]*data-roster-name[^>]*>/i)?.[0]).toMatch(/readonly/i);
     expect(a).not.toContain('<details');
     expect(b).not.toContain('<details');
+  });
+});
+
+
+describe('IDS-125 RV-B01 · rally breadcrumbs follow player identity', () => {
+  const stat = (id: string, playerId: string, skill: StatEvent['skill'], code: NonNullable<StatEvent['code']>): StatEvent =>
+    ({ kind: 'stat', id, playerId, skill, code, set: 1, rallyId: 'r', grade: 'zero', point: null, timestamp: 1000 });
+  const pending: PendingRally = {
+    id: 'r', set: 1, servingTeam: 'opponent', step: 'opp_attack',
+    actions: [stat('pass', 'A', 'pass', '+'), stat('set', 'A', 'set', 'play'), stat('attack', 'B', 'attack', 'play')],
+    trail: ['#1 A pass +', '#2 B attack in play', 'We dig #1', 'Our freeball'],
+    history: [
+      { step: 'opp_serve', actionCount: 0, trailCount: 0 },
+      { step: 'our_attack', actionCount: 1, trailCount: 1 },
+      { step: 'opp_attack', actionCount: 3, trailCount: 2 },
+      { step: 'our_attack', actionCount: 3, trailCount: 3 },
+    ],
+  };
+
+  it('resolves pending and Back snapshots after number correction, reuse and reload without changing their events or text', () => {
+    const base = { ...makeGame(), pending, lastRally: { set: 1, rallyId: 'r', pending } };
+    memoryStorage(base);
+    const local = openLocalData();
+    const draft = edit(edit(createRosterDraft(base, []), 'A', { number: '12' }), 'B', { number: '1' });
+    const result = commitRosterDraft(base, draft, empty, (_expected, next) => local.saveActive(next));
+    expect(result.kind).toBe('saved');
+    const loaded = openLocalData().active!;
+    const expected = [t('{who} pass {c}', { who: '#12 A', c: '+' }),
+      t('{who} attack {c}', { who: '#1 B', c: t('in play') }), 'We dig #1', 'Our freeball'];
+    expect(renderRallyTrail(loaded.pending!, loaded.players)).toEqual(expected);
+    expect(renderRallyTrail(loaded.lastRally!.pending, loaded.players)).toEqual(expected);
+    expect(loaded.pending).toEqual(pending);
+    expect(loaded.lastRally!.pending).toEqual(pending);
+  });
+
+  it('resolves direct serve crumbs but preserves opponent reception attribution', () => {
+    const players = makeGame().players.map(p => p.id === 'A' ? { ...p, number: '12' } : p);
+    const serve = stat('serve', 'A', 'serve', '!');
+    const rally: PendingRally = {
+      id: 'r', set: 1, servingTeam: 'own', step: 'opp_attack', actions: [serve],
+      trail: ['#1 A serve !'], history: [{ step: 'our_serve', actionCount: 0, trailCount: 0 }],
+    };
+    expect(renderRallyTrail(rally, players)).toEqual([t('{who} serve {c}', { who: '#12 A', c: '!' })]);
+    const opponent = { ...rally, actions: [{ ...serve, oppPass: '!' as const }], trail: ['Their pass !'] };
+    expect(renderRallyTrail(opponent, players)).toEqual(opponent.trail);
+  });
+
+  it('preserves ambiguous legacy crumbs, missing identities and inconsistent action intervals', () => {
+    const players = makeGame().players.map(p => p.id === 'A' ? { ...p, number: '12' } : p);
+    const legacy = { ...pending, history: pending.history.map(({ trailCount, ...h }) => h) };
+    expect(renderRallyTrail(legacy, players)).toEqual(pending.trail);
+    const missing = players.filter(p => p.id !== 'A');
+    expect(renderRallyTrail(pending, missing)[0]).toBe(pending.trail![0]);
+    const invalid = { ...pending, history: pending.history.map((h, i) => i === 1 ? { ...h, actionCount: 0 } : h) };
+    expect(renderRallyTrail(invalid, players)[0]).toBe(pending.trail![0]);
+  });
+});
+
+describe('IDS-125 RV-B02 · no-op recovery checks the confirmed storage snapshot', () => {
+  it('allows recovery to the saved draft after quota failure without a new write, even if writes still fail', () => {
+    const base = makeGame();
+    const memory = memoryStorage(base);
+    const local = openLocalData();
+    const original = createRosterDraft(base, bench);
+    const persist = vi.fn((_expected: GameState, next: GameState) => local.saveActive(next));
+    memory.setQuota(true);
+    expect(commitRosterDraft(base, select(original, 'G'), empty, persist, local.isActiveCurrent).kind).toBe('failed');
+    expect(local.isActiveCurrent()).toBe(true);
+    expect(commitRosterDraft(base, original, empty, persist, local.isActiveCurrent)).toEqual({ kind: 'unchanged' });
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(openLocalData().active).toEqual(base);
+  });
+
+  it('does not confirm an unchanged draft after an external write and does not display a saved status', () => {
+    const base = makeGame();
+    const memory = memoryStorage(base);
+    const local = openLocalData();
+    const original = createRosterDraft(base, bench);
+    const persist = vi.fn((_expected: GameState, next: GameState) => local.saveActive(next));
+    expect(openLocalData().saveActive({ ...base, opponentName: 'Other tab' })).toBe(true);
+    const externalBytes = memory.records.get('indoorstats_match');
+    expect(commitRosterDraft(base, select(original, 'G'), empty, persist, local.isActiveCurrent).kind).toBe('failed');
+    expect(commitRosterDraft(base, original, empty, persist, local.isActiveCurrent).kind).toBe('failed');
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(memory.records.get('indoorstats_match')).toBe(externalBytes);
+    const html = renderToStaticMarkup(createElement(LiveMatchEditor, {
+      state: base, teamPlayers: bench, onSave: persist, onClose: () => {},
+      getSavedState: () => base, isStorageCurrent: local.isActiveCurrent,
+    }));
+    expect(html).toContain(t('Roster not saved'));
   });
 });

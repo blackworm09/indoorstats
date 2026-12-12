@@ -112,6 +112,42 @@ export function gradeFor(skill: Skill, code: RatingCode): Grade {
 const CODE_TEXT: Record<string, string> = { err: 'error', blk: 'blocked', play: 'in play', rec: 'recycle', kill: 'kill', '-': '−' };
 const codeText = (c: RatingCode) => (CODE_TEXT[c] ? t(CODE_TEXT[c]) : c);
 
+
+/** IDS-125 RV-B01: resolve own-player breadcrumbs by action identity, not jersey text.
+ * Keep the stored strings for opponent/team actions and ambiguous legacy history. */
+export function renderRallyTrail(rally: PendingRally, players: readonly Player[]): string[] {
+  const trail = rally.trail ?? [];
+  if (rally.history.length !== trail.length
+    || rally.history.some((h, i) => h?.trailCount !== i
+      || !Number.isSafeInteger(h.actionCount) || h.actionCount < 0 || h.actionCount > rally.actions.length
+      || (i > 0 && h.actionCount < rally.history[i - 1].actionCount))
+    || (trail.length > 0 && rally.history[0].actionCount !== 0)) return trail;
+  return trail.map((original, i) => {
+    const h = rally.history[i];
+    const start = h.actionCount;
+    const end = rally.history[i + 1]?.actionCount ?? rally.actions.length;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+      || start < 0 || end <= start || end > rally.actions.length) return original;
+    const skill = h.step === 'our_serve' ? 'serve' : h.step === 'opp_serve' ? 'pass'
+      : h.step === 'our_attack' ? 'attack' : null;
+    if (!skill) return original;
+    const actions = rally.actions.slice(start, end);
+    if (actions.some(a => a.set !== rally.set || a.rallyId !== rally.id)) return original;
+    const action = actions[actions.length - 1];
+    if (action.kind !== 'stat' || action.skill !== skill || action.point !== null
+      || action.oppPass !== undefined || !action.code) return original;
+    if (skill === 'attack' ? !['play', 'rec'].includes(action.code)
+      : !(skill === 'serve' ? ['/', '-', '!', '+'] : ['/', '-', '!', '+', '#']).includes(action.code)) return original;
+    const setter = actions[0];
+    if (actions.length !== 1 && !(skill === 'attack' && actions.length === 2
+      && setter.kind === 'stat' && setter.skill === 'set' && setter.code === action.code)) return original;
+    const index = players.findIndex(p => p.id === action.playerId);
+    if (index < 0 || players.filter(p => p.id === action.playerId).length !== 1) return original;
+    const key = skill === 'serve' ? '{who} serve {c}' : skill === 'pass' ? '{who} pass {c}' : '{who} attack {c}';
+    return t(key, { who: playerLabel(players[index], index), c: codeText(action.code) });
+  });
+}
+
 const STEP_TITLE: Record<RallyStep, string> = {
   our_serve: 'Their pass', opp_serve: 'Our pass', our_attack: 'Our attack', opp_attack: 'Their attack',
 };
@@ -275,7 +311,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const quickPlayer = roster.find(p => p.id === quickFor);
 
 
-  const crumbs = rally ? [rally.servingTeam === 'own' ? t('We serve') : t('They serve'), ...trailOf(rally)] : [];
+  const crumbs = rally ? [rally.servingTeam === 'own' ? t('We serve') : t('They serve'), ...renderRallyTrail(rally, gameState.players)] : [];
 
   // Their pass (we serve) and their attack: their court. Our server is the player in P1 (preselected)
   const showOpp = oppOn && (rally?.step === 'opp_attack' || rally?.step === 'our_serve');

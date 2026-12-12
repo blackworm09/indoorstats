@@ -776,6 +776,7 @@ export default function App() {
       {confirmModal}
       {matchRosterAvailable && showConfig && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []}
         getSavedState={() => lastSaved.current}
+        isStorageCurrent={local.isActiveCurrent}
         onSave={(expected, next) => lastSaved.current === expected && persistMatch(next, undefined, false)}
         onClose={() => setShowConfig(false)} />}
     </div>

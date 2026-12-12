@@ -12,12 +12,13 @@ import { playerLabel } from './utils';
 type Decision = { kind: 'remove'; id: string; label: string } | { kind: 'discard' };
 const saveError = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
 
-export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, getSavedState }: {
+export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, getSavedState, isStorageCurrent }: {
   state: GameState;
   teamPlayers: Player[];
   onSave: (expected: GameState, next: GameState) => boolean;
   onClose: () => void;
   getSavedState: () => GameState;
+  isStorageCurrent: () => boolean;
 }) {
   const [draft, setDraft] = useState(() => createRosterDraft(state, teamPlayers));
   const draftRef = useRef(draft);
@@ -34,7 +35,8 @@ export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, getSavedS
   const locked = new Set(state.players.filter(p => hasPlayerReference(state, p.id)).map(p => p.id));
   const statisticIds = new Set(getSavedState().events.flatMap(e => e.kind === 'stat' ? [e.playerId] : []));
   const plan = planRosterSave(baseRef.current, draft, approvedRemovals.current);
-  const saved = !saveFailed && plan.kind === 'unchanged' && getSavedState() === baseRef.current && state === baseRef.current;
+  const saved = !saveFailed && plan.kind === 'unchanged' && getSavedState() === baseRef.current
+    && state === baseRef.current && isStorageCurrent();
   const visibleProblem = problem ?? (saveFailed ? saveError : null);
 
   function update(next: RosterDraft) {
@@ -57,9 +59,13 @@ export function LiveMatchEditor({ state, teamPlayers, onSave, onClose, getSavedS
     const base = baseRef.current;
     if (!retry && lastFailure.current === current) return false;
     const result = commitRosterDraft(base, current, approvedRemovals.current, (expected, next) =>
-      latestState.current === expected && getSavedState() === expected && onSave(expected, next));
+      latestState.current === expected && getSavedState() === expected && onSave(expected, next),
+      () => latestState.current === base && getSavedState() === base && isStorageCurrent());
     if (result.kind === 'unchanged') {
       lastFailure.current = null;
+      approvedRemovals.current.clear();
+      setSaveFailed(false);
+      setProblem(null);
       return true;
     }
     if (result.kind === 'invalid') {

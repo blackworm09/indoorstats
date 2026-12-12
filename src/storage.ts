@@ -113,6 +113,11 @@ export function openLocalData() {
     legacyTeamId: loadCurrentTeamId(),
     matches: [...archivedMatches, ...(legacyArchives.value ?? [])],
     invalid: teams.invalid || active.invalid || legacyArchives.invalid || !!roster?.invalid,
+    // IDS-125 RV-B02: a no-op may clear a failed draft only if the confirmed bytes still exist.
+    isActiveCurrent: () => {
+      try { return !active.invalid && active.raw !== null && localStorage.getItem(MATCH_KEY) === active.raw; }
+      catch { return false; }
+    },
     saveTeams: (next: Team[]) => !roster?.invalid && commit(TEAMS_KEY, teams, next),
     // IDS-82 AK82-03/06: commit the replacement and archive together. Legacy archive bytes stay in their original key.
     saveActive: (next: GameState, archive?: SavedMatch) => {
