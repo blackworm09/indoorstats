@@ -1,12 +1,14 @@
 import { t } from './i18n';
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { RotateCcw, RotateCw, X } from 'lucide-react';
+import { RotateCcw, RotateCw } from 'lucide-react';
 import { COURT_LAYOUT, Player, Role, ROLE_SHORT, SetLineup } from './types';
 import { playerLabel } from './utils';
 import { InfoDot } from './RallyView';
 import { hasCustomLiberoReplaces, reconcileLiberoReplaces, toggleLiberoReplaceByRow } from './liberoSelection';
 import type { PendingLiberoReplacement } from './liberoSelection';
+import { LineupPlayerCard } from './LineupPlayerCard';
+import { LineupHeader, SetupActionBar } from './SetupActionBar';
 
 interface LineupSheetProps {
   players: Player[];
@@ -14,8 +16,8 @@ interface LineupSheetProps {
   initial: SetLineup;
   onSave: (lineup: SetLineup, scoutOpp: boolean) => void;
   onClose: (() => void) | null; // null = must set a lineup first
-  onBackToRoster?: (lineup: SetLineup) => void;
-  setup?: { teamName: string; total: 3 | 5; nextOpponent?: string };
+  onBackToRoster?: (lineup: SetLineup, editor: StartingLineupEditor) => void;
+  setup?: { teamName: string; total: 3 | 5; nextOpponent?: string; editor?: StartingLineupEditor };
 }
 
 // After a pick, move counterclockwise around the court (rotation order): P1 → P2 → … → P6 → P1
@@ -52,6 +54,14 @@ const nameOf = (players: Player[], id: string | null | undefined) => {
 
 type LiberoMode = 0 | 1 | 2;
 
+// IDS-134 R5: keep unfinished libero choices in the setup draft only.
+export type StartingLineupEditor = {
+  libMode: LiberoMode;
+  pendingLibero: string | null;
+  customLiberoReplaces: boolean;
+  pendingLiberoReplaces: PendingLiberoReplacement[];
+};
+
 // Why: IDS-130 / IDS-131: a libero carried over from the previous set must be usable at once.
 // Drop ids that are no longer liberos in this roster and fill the default replacements.
 function initialLineup(initial: SetLineup, players: Player[]): SetLineup {
@@ -66,23 +76,27 @@ function initialLineup(initial: SetLineup, players: Player[]): SetLineup {
 }
 
 export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackToRoster, setup }: LineupSheetProps) {
-  const [lineup, setLineup] = useState<SetLineup>(() => initialLineup(initial, players));
-  const [customLiberoReplaces, setCustomLiberoReplaces] = useState(() => hasCustomLiberoReplaces(initialLineup(initial, players), players));
-  const [pendingLiberoReplaces, setPendingLiberoReplaces] = useState<PendingLiberoReplacement[]>([]);
+  const editor = setup?.editor;
+  const [lineup, setLineup] = useState<SetLineup>(() => editor ? initial : initialLineup(initial, players));
+  const [customLiberoReplaces, setCustomLiberoReplaces] = useState(() => editor?.customLiberoReplaces ?? hasCustomLiberoReplaces(lineup, players));
+  const [pendingLiberoReplaces, setPendingLiberoReplaces] = useState(() => editor?.pendingLiberoReplaces ?? []);
   const [slot, setSlot] = useState<number | null>(null); // tap where the setter starts
-  const [libMode, setLibMode] = useState<LiberoMode>(() => {
-    const l = initialLineup(initial, players);
-    return l.libero2Id ? 2 : l.liberoId ? 1 : 0;
-  });
-  const [pendingLibero, setPendingLibero] = useState<string | null>(null); // two liberos: role not chosen yet
-
   const liberos = players.filter(p => p.role === 'libero');
+  const [libMode, setLibMode] = useState<LiberoMode>(() => {
+    if (editor && editor.libMode <= liberos.length) return editor.libMode;
+    return lineup.libero2Id ? 2 : lineup.liberoId ? 1 : 0;
+  });
+  const [pendingLibero, setPendingLibero] = useState<string | null>(() =>
+    libMode === 2 ? liberos.find(player => player.id === editor?.pendingLibero)?.id ?? null : null);
+
   const courtPlayers = players.filter(p => p.role !== 'libero');
   const filled = lineup.positions.filter(Boolean).length;
   const anyLibero = !!(lineup.liberoId || lineup.libero2Id);
 
   const updatePositions = (positions: SetLineup['positions']) => {
-    const selection = reconcileLiberoReplaces(lineup, positions, players, customLiberoReplaces, pendingLiberoReplaces);
+    const selection = reconcileLiberoReplaces(
+      { ...lineup, liberoId: lineup.liberoId ?? lineup.libero2Id }, positions, players, customLiberoReplaces, pendingLiberoReplaces,
+    );
     setLineup({ ...lineup, positions, liberoReplaces: selection.replaces });
     setPendingLiberoReplaces(selection.pending);
   };
@@ -103,6 +117,12 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
     const positions = [...lineup.positions];
     positions[slot - 1] = null;
     updatePositions(positions);
+  };
+  const clearAll = () => {
+    setLineup({ ...lineup, positions: [null, null, null, null, null, null], liberoReplaces: [] });
+    setCustomLiberoReplaces(false);
+    setPendingLiberoReplaces([]);
+    setSlot(null);
   };
 
   // Liberos: liberoId = receive (or the only one), libero2Id = defence. The middles are preselected.
@@ -169,21 +189,13 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
   const suggested = slotRole ? courtPlayers.filter(p => p.role === slotRole).sort(byNumber) : [];
   const others = courtPlayers.filter(p => !suggested.includes(p)).sort(byNumber);
 
-  const pickBtn = (p: Player, primary: boolean) => {
-    const i = players.findIndex(pp => pp.id === p.id);
+  const pickBtn = (p: Player, suggested: boolean) => {
     const at = lineup.positions.indexOf(p.id);
     const here = slot !== null && at === slot - 1;
-    return (
-      <button key={p.id} onClick={() => assign(p.id)}
-        className={`h-14 rounded-lg px-3.5 flex flex-col items-start justify-center transition-all active:scale-95 ${
-          here ? 'border-[1.5px] border-primary bg-primary/10' : primary ? 'border-[1.5px] border-primary' : 'border border-line'
-        } ${at >= 0 && !here ? 'opacity-35' : ''}`}>
-        <span className="font-display text-lg font-bold uppercase leading-tight truncate max-w-full">{p.name.trim() || playerLabel(p, i)}</span>
-        <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">
-          {p.number.trim() ? `#${p.number.trim()} · ` : ''}{t(ROLE_SHORT[p.role])}{at >= 0 && !here ? ` · P${at + 1}` : ''}
-        </span>
-      </button>
-    );
+    const name = p.name.trim() || (!p.number.trim() ? playerLabel(p, players.indexOf(p)) : '');
+    return <LineupPlayerCard key={p.id} number={p.number} name={name} role={p.role} side="own"
+      suggested={suggested} selected={here} occupiedPosition={at >= 0 && !here ? at + 1 : undefined}
+      onPick={() => assign(p.id)} />;
   };
 
   const label = (text: string, accent = false) => (
@@ -214,18 +226,16 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
   }).filter(Boolean).join(` ${t('and')} `);
 
   return (
-    <div className="fixed inset-0 z-[120] bg-background flex flex-col">
+    <div className="fixed inset-0 z-[120] bg-background flex flex-col" data-own-lineup>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}
-        className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+        className="flex-1 min-h-0 flex flex-col">
+        <LineupHeader onClose={onClose} clear={setup ? { run: clearAll, disabled: filled === 0 } : undefined}>
+          {setup ? <>{setup.total === 5 ? 4 : 3}/{setup.total} · {t('Own starting lineup')} · <span className="text-primary">{setup.teamName}</span></> : t('Set {n}', { n: setNum })}
+        </LineupHeader>
+        <div className="min-h-0 flex-1 flex flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-lineup-content>
 
         {/* COURT */}
-        <section className="lg:w-[46%] p-4 lg:p-7 flex flex-col gap-4 lg:gap-5 border-b lg:border-b-0 lg:border-r border-line">
-          <div className="flex items-center justify-between">
-            <span className="min-w-0 break-words font-display text-3xl font-bold tracking-[0.06em] uppercase">
-              {setup ? <>3/{setup.total} · {t('Lineup')} · <span className="text-primary">{setup.teamName}</span></> : t('Set {n}', { n: setNum })}
-            </span>
-            {onClose && <button onClick={onClose} aria-label={t('Cancel')} className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>}
-          </div>
+        <section className="shrink-0 lg:w-[46%] lg:overflow-y-auto p-4 lg:p-7 flex flex-col gap-4 lg:gap-5 border-b lg:border-b-0 lg:border-r border-line">
           <div className="border-t-[3px] border-ink pt-4">
             {COURT_LAYOUT.map((row, r) => (
               <div key={r} className={`grid grid-cols-3 gap-2 ${r === 1 ? 'mt-4 pt-4 border-t border-dashed border-line' : ''}`}>
@@ -255,19 +265,19 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
           </div>
           {filled === 6 && slot === null && (
             <div className="flex items-center gap-2">
-              <button onClick={() => rotateLineup(-1)} aria-label="Rotate back" className="h-10 px-3 rounded-lg border border-line font-display font-bold text-sm flex items-center gap-1.5"><RotateCcw className="w-4 h-4" /> −1</button>
-              <button onClick={() => rotateLineup(1)} aria-label="Rotate forward" className="h-10 px-3 rounded-lg border border-line font-display font-bold text-sm flex items-center gap-1.5"><RotateCw className="w-4 h-4" /> +1</button>
+              <button onClick={() => rotateLineup(-1)} aria-label={t('Rotate back')} className="h-10 px-3 rounded-lg border border-line font-display font-bold text-sm flex items-center gap-1.5"><RotateCcw className="w-4 h-4" /> −1</button>
+              <button onClick={() => rotateLineup(1)} aria-label={t('Rotate forward')} className="h-10 px-3 rounded-lg border border-line font-display font-bold text-sm flex items-center gap-1.5"><RotateCw className="w-4 h-4" /> +1</button>
               <span className="font-display text-xs font-bold tracking-[0.12em] uppercase text-mute ml-1">{t("Rotation")}</span>
             </div>
           )}
-          {filled > 0 && slot !== null && (
-            <button onClick={() => { setLineup({ ...lineup, positions: [null, null, null, null, null, null], liberoReplaces: [] }); setCustomLiberoReplaces(false); setPendingLiberoReplaces([]); setSlot(null); }}
+          {!setup && filled > 0 && slot !== null && (
+            <button onClick={clearAll}
               className="self-start h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">{t("Clear all")}</button>
           )}
         </section>
 
         {/* PANEL */}
-        <section className="flex-1 p-4 lg:p-6 flex flex-col gap-3 lg:overflow-y-auto">
+        <section className="min-w-0 flex-none p-4 lg:p-6 flex flex-col gap-3 lg:flex-1 lg:overflow-y-auto">
           {slot !== null && (
             <>
               <div className="flex items-center justify-between gap-2">
@@ -350,18 +360,21 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
             </div>
           )}
 
-          <div className="mt-auto pt-4 flex flex-wrap gap-2">
-            {onBackToRoster && (
-              <button onClick={() => onBackToRoster(lineup)} className="px-3 h-14 rounded-lg border border-line font-display font-bold uppercase">{t('Match roster')}</button>
-            )}
+        </section>
+        </div>
+        <SetupActionBar navigation={setup && { back: onBackToRoster && (
+          <button onClick={() => onBackToRoster(lineup, { libMode, pendingLibero, customLiberoReplaces, pendingLiberoReplaces })}
+            className="px-3 min-h-14 rounded-lg border border-line font-display font-bold uppercase">
+            {t('Back')} · {t(setup.total === 5 ? 'Opponent match roster' : 'Own match roster')}
+          </button>
+        ) }}>
             {(!setup || setup.nextOpponent) && <button onClick={() => canGo && onSave(lineup, true)} disabled={!canGo} data-scout-opp
-              className="flex-1 min-h-14 min-w-0 break-words px-3 rounded-lg border-[1.5px] border-secondary text-secondary font-display text-base font-bold tracking-[0.1em] uppercase disabled:opacity-35">
-              {setup ? `${t('Next')} · ${t('Opponent roster')} · ${setup.nextOpponent}` : t('Scout opponent')}
+              className={`${setup ? '' : 'flex-1'} min-h-14 min-w-0 break-words px-3 rounded-lg border-[1.5px] border-secondary text-secondary font-display text-base font-bold tracking-[0.1em] uppercase disabled:opacity-35`}>
+              {setup ? `${t('Next')} · ${t('Opponent starting lineup')} · ${setup.nextOpponent}` : t('Scout opponent')}
             </button>}
             {!setup?.nextOpponent && <button onClick={() => canGo && onSave(lineup, false)} disabled={!canGo} data-lineup-go
-              className="flex-1 h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35">{filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}</button>}
-          </div>
-        </section>
+              className={`${setup ? 'min-w-24 px-4' : 'flex-1'} h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35`}>{filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}</button>}
+        </SetupActionBar>
       </motion.div>
     </div>
   );

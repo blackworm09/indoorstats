@@ -1,5 +1,5 @@
 import { ChartNoAxesColumn, Plus, Trash2 } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { t } from './i18n';
 import { Player, ROLES, ROLE_SHORT } from './types';
 import { useRosterSort } from './rosterSort';
@@ -16,28 +16,46 @@ export const inputClass = 'min-w-0 bg-card border border-line rounded-lg h-11 px
 export const buttonClass = 'min-h-11 px-4 rounded-lg border border-line font-display font-bold uppercase disabled:opacity-40';
 export const primaryClass = `${buttonClass} bg-ink text-background`;
 
-interface RosterEditorProps {
+// IDS-134 R5 / IDS-145 A1: the same notice accompanies the two match roster policies.
+export function MatchRosterLimitNotice({ count, own = false }: { count: number; own?: boolean }) {
+  if (count <= MAX_MATCH_PLAYERS) return null;
+  return <p role="status" className="rounded-lg border border-yellow-300/50 bg-yellow-300/10 px-3 py-2 text-sm text-yellow-300">
+    {t(own ? '{n} of {max} own players selected. Deselect players to continue.'
+      : '{n} opponent players selected. This roster exceeds 14 players.', { n: count, max: MAX_MATCH_PLAYERS })}
+  </p>;
+}
+
+type RosterEditorProps = {
   players: Player[];
   onChange: (player: Player) => void;
   onAdd?: (player: Player) => void;
   onRemove?: (id: string) => void;
-  opponent?: boolean;
   validationRoster?: Player[];
   selected?: string[];
   onToggle?: (id: string) => void;
   locked?: ReadonlySet<string>;
   checkboxList?: boolean;
+  toggleOnRowTap?: boolean;
+  showLimitWarning?: boolean;
+  addBelowList?: boolean;
   statisticIds?: ReadonlySet<string>;
   allowReferencedNumberEdit?: boolean;
-}
+} & (
+  // IDS-145 B01: opponent entry points must choose an unlimited roster policy explicitly.
+  { opponent: true; rosterPolicy: 'opponent-match' | 'team' }
+  | { opponent?: false; rosterPolicy?: 'own-match' | 'team' }
+);
 
-export function RosterEditor({ players, onChange, onAdd, selected, onToggle, locked, onRemove, opponent = false, validationRoster, checkboxList = false, statisticIds, allowReferencedNumberEdit = false }: RosterEditorProps) {
+export function RosterEditor({ players, onChange, onAdd, selected, onToggle, locked, onRemove, opponent = false,
+  rosterPolicy = selected === undefined ? 'team' : 'own-match',
+  validationRoster, checkboxList = false, toggleOnRowTap = false, showLimitWarning = true, addBelowList = false,
+  statisticIds, allowReferencedNumberEdit = false }: RosterEditorProps) {
   const active = selected === undefined ? players : players.filter(p => selected.includes(p.id));
   const fullList = checkboxList && selected !== undefined && !!onToggle;
+  const rowTap = fullList && toggleOnRowTap;
   const sort = useRosterSort(fullList ? players : active, true, '');
-  const validation = selected === undefined && !opponent ? null : validateRoster(validationRoster ?? active);
-  // IDS-125 / IDS-129: selection changes must not reorder or shift the roster rows.
-  const potentialValidation = fullList ? validateRoster(players) : null;
+  const validation = selected === undefined && !opponent ? null : validateRoster(validationRoster ?? active, rosterPolicy);
+  const canExceedLimit = fullList && rosterPolicy === 'own-match' && players.length > MAX_MATCH_PLAYERS;
   const roles = opponent ? ROLES.slice(3, 4).concat(ROLES.slice(0, 3), ROLES.slice(4)) : ROLES;
   const fieldClass = opponent ? inputClass.replace('focus-visible:border-primary', 'focus-visible:border-secondary') : inputClass;
   const available = fullList || selected === undefined ? [] : players.filter(p => !selected.includes(p.id));
@@ -45,7 +63,8 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
   const entryHelpId = useId();
   const pendingFocus = useRef<string | null>(null);
   const entryPaused = useRef(false);
-  const canAdd = !!onAdd && ((selected === undefined && !opponent) || active.length < MAX_MATCH_PLAYERS);
+  const rowPress = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const canAdd = !!onAdd && (rosterPolicy !== 'own-match' || active.length < MAX_MATCH_PLAYERS);
 
   function addPlayer() {
     if (!canAdd || !onAdd) return;
@@ -53,6 +72,30 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
     pendingFocus.current = player.id;
     onAdd(player);
   }
+
+  function trackRowPress(event: PointerEvent<HTMLLabelElement>) {
+    const press = rowPress.current;
+    if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) {
+      press.moved = true;
+    }
+  }
+
+  const tapHandlers = rowTap ? {
+    onPointerDown: (event: PointerEvent<HTMLLabelElement>) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      rowPress.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    },
+    onPointerMove: trackRowPress,
+    onPointerUp: trackRowPress,
+    onPointerCancel: (event: PointerEvent<HTMLLabelElement>) => {
+      if (rowPress.current?.id === event.pointerId) rowPress.current.moved = true;
+    },
+    onClick: (event: MouseEvent<HTMLLabelElement>) => {
+      if (event.detail > 0 && rowPress.current?.moved) event.preventDefault();
+      rowPress.current = null;
+    },
+  } : undefined;
 
   useLayoutEffect(() => {
     if (!pendingFocus.current) return;
@@ -88,7 +131,7 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
     if (!event.shiftKey && target === fields.at(-1)) {
       const id = target.closest<HTMLElement>('[data-roster-row]')?.dataset.rosterRow;
       const player = active.find(p => p.id === id);
-      const checked = validation ?? validateRoster(active);
+      const checked = validation ?? validateRoster(active, rosterPolicy);
       if (canAdd && player && !checked.missing.has(player.id) && !checked.duplicate.has(player.id)
         && (opponent || player.name.trim()) && !active.some(p => !p.number.trim() && !p.name.trim())) {
         event.preventDefault();
@@ -103,44 +146,55 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
     }
   }
 
+  const addButton = onAdd && (
+    <button type="button" data-roster-add onClick={addPlayer} disabled={!canAdd}
+      className={`${buttonClass} inline-flex items-center gap-2 border-dashed`}>
+      <Plus className="w-4 h-4" /> {t('Add player')}
+    </button>
+  );
+
   return (
     <div ref={editor} className="space-y-3" onKeyDown={handleEntryKey}
       onBlur={event => {
         if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) entryPaused.current = false;
       }}
       onPointerDown={() => { entryPaused.current = false; }}>
-      {onAdd && <div className="flex items-center justify-between gap-2">
-        <button type="button" data-roster-add onClick={addPlayer} disabled={!canAdd}
-          className={`${buttonClass} inline-flex items-center gap-2 border-dashed`}>
-          <Plus className="w-4 h-4" /> {t('Add player')}
-        </button>
+      {onAdd && <div className={`flex items-center gap-2 ${addBelowList ? 'justify-end' : 'justify-between'}`}>
+        {!addBelowList && addButton}
         <span data-roster-count className={`font-display text-lg font-bold tabular-nums ${validation?.tooMany ? 'text-bad' : opponent ? 'text-secondary' : 'text-primary'}`}>
-          {selected === undefined && !opponent ? countRosterPlayers(players) : `${active.length}/${MAX_MATCH_PLAYERS}`}
+          {rosterPolicy === 'own-match' ? `${active.length}/${MAX_MATCH_PLAYERS}` : countRosterPlayers(active)}
         </span>
       </div>}
       <p className="text-sm text-mute" id={entryHelpId}>{t('Press Escape in a player field to reach other controls with Tab.')}</p>
-      {(validation?.tooMany || potentialValidation?.tooMany) && (
+      {showLimitWarning && (validation?.tooMany || canExceedLimit) && (
         <p role="status" aria-hidden={!validation?.tooMany}
           className={`text-bad ${validation?.tooMany ? '' : 'invisible'}`}>{t('Select at most 14 players.')}</p>
       )}
       <div className={fullList ? 'grid gap-2' : opponent ? 'grid gap-2 overflow-x-auto' : 'grid gap-2 lg:grid-cols-2'}>
         {sort.rows.map(({ player: p, originalIndex }) => {
           const issue = validation?.duplicate.has(p.id) ? 'Duplicate jersey number' : validation?.missing.has(p.id) ? 'Jersey number required' : null;
-          const potentialIssue = potentialValidation?.duplicate.has(p.id) ? 'Duplicate jersey number'
-            : potentialValidation?.missing.has(p.id) ? 'Jersey number required' : null;
           const fixed = locked?.has(p.id);
           const included = !fullList || !!selected?.includes(p.id);
+          const checkboxId = rowTap ? `${entryHelpId}-select-${p.id}` : undefined;
           const issueId = `jersey-${p.id}`;
           const referenceHintId = `roster-reference-${p.id}`;
           const numberFixed = fixed && !allowReferencedNumberEdit;
           return (
-            <div key={p.id} data-roster-row={p.id} className={fullList ? 'grid grid-cols-[2.75rem_minmax(0,1fr)_1.5rem] items-start gap-2 border-b border-line pb-2' : 'space-y-1'}>
-              {fullList && <label className="flex size-11 items-center justify-center cursor-pointer">
-                <input type="checkbox" checked={included} onChange={() => onToggle?.(p.id)}
+            <div key={p.id} data-roster-row={p.id} className={fullList
+              ? `grid items-start gap-2 border-b border-line pb-2 ${rowTap
+                ? 'relative grid-cols-[3.5rem_minmax(0,1fr)_1.5rem]' : 'grid-cols-[2.75rem_minmax(0,1fr)_1.5rem]'}` : 'space-y-1'}>
+              {/* IDS-134 R4: the free surface activates the existing checkbox. Controls sit above it. */}
+              {rowTap && <label htmlFor={checkboxId} aria-hidden="true" data-roster-row-tap
+                className="absolute inset-0 cursor-pointer rounded hover:bg-card/40" {...tapHandlers} />}
+              {fullList && <label className={`flex cursor-pointer items-center justify-center ${rowTap
+                ? 'relative min-h-14 w-full self-stretch' : 'size-11'}`}
+                data-roster-checkbox-target={rowTap || undefined} {...tapHandlers}>
+                <input id={checkboxId} type="checkbox" checked={included} onChange={() => onToggle?.(p.id)}
                   aria-label={t('Include {player} in match roster', { player: playerLabel(p, originalIndex) })}
                   className={`size-5 cursor-pointer ${opponent ? 'accent-secondary' : 'accent-primary'}`} />
               </label>}
-              <div className={included ? 'min-w-0 space-y-1' : 'min-w-0 space-y-1 opacity-60'}>
+              <div className={`min-w-0 space-y-1 ${included ? '' : 'opacity-60'} ${rowTap
+                ? 'relative pointer-events-none [&_input]:pointer-events-auto [&_button]:pointer-events-auto [&_[role=group]]:pointer-events-auto' : ''}`}>
                 <div className={opponent && !fullList ? 'flex min-w-[325px] gap-1 items-center' : 'flex flex-wrap gap-2 items-center'}>
                   <input data-roster-number type="text" inputMode="numeric" value={p.number} readOnly={numberFixed} disabled={!included}
                     onFocus={() => { if (!numberFixed) sort.beginNumberEdit(p.id, p.number); }}
@@ -170,8 +224,7 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
                       onClick={() => onRemove(p.id)}><Trash2 className="w-4 h-4 mx-auto" /></button>}
                   </div>
                 </div>
-                {(issue || potentialIssue) && <p id={issueId} aria-hidden={!issue}
-                  className={`text-sm text-bad ${issue ? '' : 'invisible'}`}>{t(issue || potentialIssue!)}</p>}
+                {issue && <p id={issueId} className="text-xs text-bad">{t(issue)}</p>}
                 {fixed && allowReferencedNumberEdit && <span id={referenceHintId} className="sr-only">{t('Player details are used in match history.')}</span>}
                 {fixed && !allowReferencedNumberEdit && (fullList ? <details className="text-xs text-mute">
                   <summary className="cursor-pointer">{t('Player details locked')}</summary>
@@ -198,6 +251,7 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
           </div>
         </div>
       )}
+      {addBelowList && addButton}
     </div>
   );
 }

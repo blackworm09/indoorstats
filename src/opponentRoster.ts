@@ -1,6 +1,6 @@
 import type { OppCourt } from './opp';
-import { compareJerseys, validateRoster } from './roster';
-import { MatchEvent, OppLibero, OppLineup, OpponentRosterPlayer, OppRole, Role, ROLES } from './types';
+import { compareJerseys, validateRoster, validRosterIdentities } from './roster';
+import { MatchEvent, OPP_DEFAULT_ROLES, OppLibero, OppLineup, OpponentRosterPlayer, OppRole, Role } from './types';
 
 const courtRole: Record<Exclude<Role, 'libero'>, OppRole> = {
   setter: 'S', outside: 'OH', middle: 'MB', opposite: 'OPP',
@@ -10,9 +10,20 @@ export function opponentCourtRole(player: OpponentRosterPlayer): OppRole | undef
   return player.role === 'libero' ? undefined : courtRole[player.role];
 }
 
+// IDS-134 R5: 5–1 labels are relative to the single, actually occupied setter slot.
+export function opponentStartingOrdinals(lineup: OppLineup): (1 | 2 | undefined)[] {
+  const occupied = (number: string) => !!number?.trim() && number.trim() !== '?';
+  const setters = lineup.roles.flatMap((role, slot) => role === 'S' && occupied(lineup.nums[slot]) ? [slot] : []);
+  const order = [undefined, 1, 2, undefined, 2, 1] as const;
+  return lineup.roles.map((role, slot) => {
+    if (setters.length !== 1 || !occupied(lineup.nums[slot])) return undefined;
+    const offset = (slot - setters[0] + 6) % 6;
+    return role === OPP_DEFAULT_ROLES[offset] ? order[offset] : undefined;
+  });
+}
+
 export function validOpponentRoster(roster: OpponentRosterPlayer[]): boolean {
-  return validateRoster(roster).valid && new Set(roster.map(p => p.id)).size === roster.length
-    && roster.every(p => ROLES.includes(p.role))
+  return validateRoster(roster, 'opponent-match').valid && validRosterIdentities(roster)
     && roster.filter(p => opponentCourtRole(p) !== undefined).length >= 6;
 }
 
@@ -41,6 +52,25 @@ export function usableOpponentLineup(lineup: OppLineup, roster: OpponentRosterPl
   const libero = validOpponentLibero(lineup.libero, roster)
     ? lineup.libero : { mode: 'none' as const, rec: '', def: '', replaces: lineup.libero.replaces };
   return { ...lineup, nums, libero };
+}
+
+// IDS-134 R2: remove stale references without attaching a saved number to another player.
+export function reconcileOpponentDraft(lineup: OppLineup, before: OpponentRosterPlayer[], after: OpponentRosterPlayer[]): OppLineup {
+  const retained = (number: string, matchesRole: (p: OpponentRosterPlayer) => boolean) => !!number
+    && before.some(p => p.number === number && matchesRole(p)
+      && after.some(next => next.id === p.id && next.number === number && matchesRole(next)));
+  const nums = lineup.nums.map((number, slot) =>
+    retained(number, p => opponentCourtRole(p) === lineup.roles[slot]) ? number : '');
+  const libero = lineup.libero;
+  let rec = retained(libero.rec, p => p.role === 'libero') ? libero.rec : '';
+  let def = retained(libero.def, p => p.role === 'libero') ? libero.def : '';
+  let mode = libero.mode;
+  if ((libero.rec && !rec) || (libero.def && !def)) {
+    mode = rec || def ? 'one' : 'none';
+    rec = rec || def;
+    def = '';
+  }
+  return { ...lineup, nums, libero: { ...libero, mode, rec, def } };
 }
 
 export function opponentBank(court: OppCourt, roster: OpponentRosterPlayer[], slot: number): OpponentRosterPlayer[] {

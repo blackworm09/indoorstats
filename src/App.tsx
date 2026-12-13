@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Trophy, Maximize, Undo2, Redo2, Home as HomeIcon } from 'lucide-react';
+import { Trophy, Undo2, Redo2, Home as HomeIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { GameState, MatchEvent, PendingRally, Player, TeamSide, ROLE_LABEL, SetLineup, TIMEOUTS_PER_SET } from './types';
 import {
@@ -15,7 +15,7 @@ import { courtState, defaultLineup } from './court';
 import { LineupSheet } from './Lineup';
 import { attackByPhase, attackByRotation, historyLog, passRows, serveRows, winLoss } from './analysis';
 import { computeAlerts } from './alerts';
-import { newId, openLocalData, Team } from './storage';
+import { newId, type openLocalData, type Team, type TestTeamInitialization } from './storage';
 import { getLang, Lang, setLang, t } from './i18n';
 import { Home, Setup } from './Home';
 import { OppLineupSheet } from './OppViews';
@@ -28,6 +28,7 @@ import { LiveMatchEditor } from './LiveMatchEditor';
 import { emptyOpponentDraft, OpponentSetupFlow } from './OpponentRosterEditor';
 import { usableOpponentLineup, validOpponentLineup, validOpponentRoster, validOpponentRosterEvent } from './opponentRoster';
 import { buttonClass, primaryClass } from './RosterEditor';
+import { FullscreenButton } from './FullscreenButton';
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -56,8 +57,11 @@ const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'rotate', 'timeout', 'oppSub', 
 
 type ConfirmState = { message: string; confirmLabel: string; onConfirm: () => void } | null;
 
-export default function App() {
-  const [local] = useState(openLocalData);
+export default function App({ local, testTeamInitialization }: {
+  local: ReturnType<typeof openLocalData>;
+  testTeamInitialization: TestTeamInitialization;
+}) {
+  const [testTeamStatus, setTestTeamStatus] = useState(testTeamInitialization);
   const [gameState, setGameState] = useState<GameState>(() => {
     const state = local.active;
     if (!state) return freshState([]);
@@ -395,17 +399,20 @@ export default function App() {
     } else setView('setup');
   };
   const prepareMatch = (team: Team, players: Player[], opponent: string, date: string): GameState => {
-    const previous = gameState.teamId === team.id ? gameState : matches.find(m => m.teamId === team.id)?.state;
     return {
       ...freshState(players),
       activeRosterIds: players.map(p => p.id), matchDate: date, opponentName: opponent,
       teamId: team.id, teamName: team.name, subLimit: team.subLimit, autoScore: gameState.autoScore,
-      templateLineup: previous?.templateLineup ?? previous?.lineups[1] ?? team.lastLineup ?? null,
     };
   };
   const renameSetupTeam = (team: Team, name: string) => {
     if (!local.renameTeam(team, name)) return false;
     setTeams(prev => prev.map(record => record.id === team.id ? { ...record, name } : record));
+    return true;
+  };
+  const addSetupTeam = (team: Team) => {
+    if (!local.addSetupTeam(team, teams)) return false;
+    setTeams(prev => [...prev, team]);
     return true;
   };
   const startMatch = (draft: GameState, lineup: SetLineup,
@@ -557,23 +564,33 @@ export default function App() {
       {storageFailed && <button className="ml-3 underline" onClick={() => persistMatch(gameState)}>{t('Retry')}</button>}
     </div>
   );
+  const testTeamNotice = !local.invalid && testTeamStatus !== 'ready' && (
+    <p role={testTeamStatus === 'failed' ? 'alert' : 'status'} className="bg-card px-4 py-2 text-sm text-mute">
+      {t(testTeamStatus === 'legacy' ? 'Test teams will be added when you save your existing team in team management.'
+        : 'Test teams could not be added on this device. Check storage and reload to try again.')}
+    </p>
+  );
   if (view === 'home' || view === 'setup' || view === 'teams') {
     return (
-      <>
+      <div lang={lang} className="flex h-[100dvh] flex-col">
         {storageNotice}
+        {testTeamNotice}
+        <div className="min-h-0 flex-1">
         {view === 'home' && <Home state={gameState} running={matchStarted && !matchOver} over={matchStarted && matchOver} matches={matches}
           onResume={resumeTracking} onNew={newMatch} onOpen={openMatch} onTeam={() => setView('teams')}
           onSettings={() => setShowSettings(true)} onHistory={() => openMatch(matchOver || !matches.length ? null : matches[0].id)} />}
-        {view === 'setup' && <Setup teams={teams} prepare={prepareMatch} renameTeam={renameSetupTeam}
+        {view === 'setup' && <Setup teams={teams} prepare={prepareMatch} renameTeam={renameSetupTeam} addTeam={addSetupTeam}
           onStart={startMatch} onClose={() => setView('home')} />}
         {view === 'teams' && <TeamManagement teams={teams} onClose={() => setView('home')}
           onSave={next => {
             if (!local.saveTeams(next)) { notify(storageMessage); return; }
-            setTeams(next);
+            if (testTeamStatus === 'legacy') setTestTeamStatus(local.initializeTestTeams());
+            setTeams(local.teams ?? next);
             setView('home');
           }} confirmDefault={(name, change) => setConfirmState({
             message: t('{team} will no longer be the default team.', { team: name }), confirmLabel: t('Apply'), onConfirm: change,
           })} />}
+        </div>
         {showSettings && (
           <div className="fixed inset-0 z-[100] bg-black/80 grid place-items-center p-5">
             <div role="dialog" aria-modal="true" aria-label={t('Settings')} className="bg-surface text-ink border border-line rounded-xl p-5 space-y-3 w-full max-w-sm">
@@ -587,7 +604,7 @@ export default function App() {
           </div>
         )}
         {confirmModal}
-      </>
+      </div>
     );
   }
 
@@ -619,7 +636,7 @@ export default function App() {
             <button key={id} onClick={select} data-nav={id} aria-current={active ? 'page' : undefined} disabled={id === 'track' && !matchStarted}
               className={`min-h-11 min-w-0 rounded-lg border px-1.5 sm:px-3 font-display font-bold uppercase leading-tight tracking-wide text-sm disabled:opacity-40 [overflow-wrap:anywhere] ${active ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
           ))}
-          <button onClick={() => setShowConfig(true)} data-nav="team" aria-label={t('Match roster')} disabled={!matchRosterAvailable}
+          <button onClick={() => setShowConfig(true)} data-nav="team" aria-label={t('Own match roster')} disabled={!matchRosterAvailable}
             className="min-h-11 rounded-lg border border-line px-2 sm:px-3 font-display font-bold tracking-wide uppercase text-sm text-mute disabled:opacity-40">{t('Team')}</button>
         </nav>
         <div className="flex flex-1 items-center justify-center gap-1 sm:gap-3">
@@ -662,8 +679,7 @@ export default function App() {
         )}
         {nextSetAvailable && <button type="button" onClick={resumeTracking} data-next-set
           className="ml-auto min-h-11 rounded-md bg-ink px-3 font-display font-bold uppercase tracking-wide text-background">{t('Next set')}</button>}
-        <button onClick={() => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch { /* not supported */ } }}
-          aria-label="Fullscreen" className="h-9 w-9 rounded-md border border-line hidden lg:flex items-center justify-center text-mute"><Maximize className="w-4 h-4" /></button>
+        <div className="hidden lg:block"><FullscreenButton /></div>
       </header>
       {storageNotice}
 

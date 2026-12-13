@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultLineup } from '../../src/court';
+import { defaultLineup, emptyStartingLineup } from '../../src/court';
 import { correctRoster, hasMatch, removalProblem } from '../../src/matchRoster';
 import { activePlayers, validLineup, validateRoster } from '../../src/roster';
 import { GameState, Player } from '../../src/types';
@@ -31,6 +31,19 @@ describe('IDS-118 AK118-01/02 · match roster validation', () => {
 });
 
 describe('IDS-82 AK82-01/04/05 · match references and history', () => {
+  it('starts a new match without chosen liberos and still carries a confirmed libero into set two (IDS-134 R5)', () => {
+    const saved = makeGame();
+    saved.players.push(player('L', '9', 'libero'), player('M', '10', 'libero'));
+    saved.lineups[1] = { ...saved.lineups[1], liberoId: 'L', libero2Id: 'M', liberoReplaces: ['C', 'F'] };
+    expect(emptyStartingLineup()).toMatchObject({
+      positions: [null, null, null, null, null, null], liberoId: null, libero2Id: null, liberoReplaces: [], firstServe: null,
+    });
+    expect(defaultLineup(saved, 2)).toMatchObject({
+      positions: ['A', 'B', 'C', 'D', 'E', 'F'], firstServe: 'own', liberoId: 'L', libero2Id: 'M', liberoReplaces: ['C', 'F'],
+    });
+    expect(saved.lineups[1].firstServe).toBe('opponent');
+  });
+
   it('recognises lineups and pending work without recorded points', () => {
     const game = makeGame();
     expect(hasMatch(game)).toBe(true);

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { makeGame } from '../fixtures/game';
 import { oppCourt } from '../../src/opp';
+import { validateRoster } from '../../src/roster';
 import {
   opponentBank,
   opponentLiberoSwap,
+  opponentStartingOrdinals,
+  reconcileOpponentDraft,
   validOpponentRoster,
   validOpponentLineup,
   validOpponentRosterEvent,
@@ -12,8 +15,34 @@ import type {
   OpponentRosterPlayer,
   OppSubEvent,
   OppLiberoEvent,
+  OppRole,
   Role,
 } from '../../src/types';
+
+describe('IDS-134 R5 opponent starting labels', () => {
+  const roles: OppRole[] = ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'];
+  const numbers = ['1', '2', '3', '4', '5', '6'];
+  const libero = { mode: 'none' as const, rec: '', def: '', replaces: [] };
+  const rotate = <T>(values: T[], steps: number) => values.slice(6 - steps).concat(values.slice(0, 6 - steps));
+
+  it.each([0, 1, 2, 3, 4, 5])('labels the same roles with the setter at offset %i', steps => {
+    const lineup = { nums: rotate(numbers, steps), roles: rotate(roles, steps), libero };
+    const saved = structuredClone(lineup);
+    expect(opponentStartingOrdinals(lineup)).toEqual(rotate([undefined, 1, 2, undefined, 2, 1], steps));
+    expect(lineup).toEqual(saved);
+  });
+
+  it('omits ordinals for empty or mismatched slots and when no unique occupied setter is known', () => {
+    const lineup = { nums: ['1', '', '3', '4', '5', '6'], roles: [...roles], libero };
+    lineup.roles[5] = 'OH';
+    expect(opponentStartingOrdinals(lineup)).toEqual([undefined, undefined, 2, undefined, 2, undefined]);
+    for (const nums of [['', ...numbers.slice(1)], ['?', ...numbers.slice(1)]]) {
+      expect(opponentStartingOrdinals({ ...lineup, nums })).toEqual(Array(6).fill(undefined));
+    }
+    lineup.roles[3] = 'S';
+    expect(opponentStartingOrdinals(lineup)).toEqual(Array(6).fill(undefined));
+  });
+});
 
 const player = (number: string, role: Role): OpponentRosterPlayer => ({
   id: `opp-${number}`, number, name: '', role,
@@ -64,6 +93,19 @@ describe('IDS-8 OR04-06: opponent roster', () => {
     expect(validOpponentRoster([
       ...roster, player('', 'middle'),
     ])).toBe(false);
+  });
+
+  it('removes only stale setup references when selected opponent identities change', () => {
+    const state = setup();
+    const roster = state.oppRoster!;
+    const lineup = state.oppLineups![1];
+    const next = roster.filter(p => p.number !== '1' && p.number !== '12')
+      .map(p => p.number === '18' ? { ...p, number: '1' } : p);
+    const checked = reconcileOpponentDraft(lineup, roster, next);
+    expect(checked.nums).toEqual(['', '2', '3', '4', '5', '6']);
+    expect(checked.libero).toEqual({ mode: 'one', rec: '14', def: '', replaces: [5] });
+    expect(lineup.nums[0]).toBe('1');
+    expect(lineup.libero.rec).toBe('12');
   });
 
   it('supports a substitution and return after rotation', () => {
@@ -153,5 +195,31 @@ describe('IDS-8 OR04-06: opponent roster', () => {
     expect(opponentLiberoSwap(c, player('18', 'outside'))).toBeNull();
     expect(opponentLiberoSwap(c, player('12', 'libero'))).toBeNull();
     expect(s.events).toHaveLength(0);
+  });
+
+  it('accepts live extensions from 14 to 18 while preserving the original lineup, IDs and events', () => {
+    const state = setup();
+    const original = state.oppRoster!;
+    const extra = ['20', '21', '22', '23', '24', '25', '26', '27'].map(num => player(num, 'outside'));
+    const roster = [...original, ...extra.slice(0, 4)];
+    state.events.push(sub('18', 'before-extension'));
+    const events = state.events.slice();
+    const lineup = state.oppLineups![1];
+    for (const count of [14, 15, 18]) {
+      const extended = [...roster, ...extra.slice(4, count - 10)];
+      expect(extended).toHaveLength(count);
+      expect(validOpponentRoster(extended)).toBe(true);
+      expect(validOpponentLineup(lineup, extended)).toBe(true);
+      expect(validateRoster(extended).valid).toBe(count === 14);
+      expect(extended.slice(0, original.length)).toEqual(original);
+      expect(opponentBank(oppCourt(state, 1), extended, 4)).toContainEqual(extended.at(-1));
+    }
+    expect(state.events).toEqual(events);
+    expect(validOpponentRoster([...roster, player('01', 'libero')])).toBe(false);
+    expect(validOpponentRoster([...roster, player('x', 'libero')])).toBe(false);
+    expect(validOpponentRoster([...roster, { ...player('40', 'libero'), id: roster[0].id }])).toBe(false);
+    expect(validOpponentRoster([...roster, player('40', 'unknown' as Role)])).toBe(false);
+    expect(validOpponentRoster(roster.map((p, index) => index < 5 ? p : { ...p, role: 'libero' }))).toBe(false);
+    expect(validOpponentLineup({ ...lineup, nums: ['1', '1', '3', '4', '5', '6'] }, roster)).toBe(false);
   });
 });
