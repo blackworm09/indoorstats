@@ -238,7 +238,11 @@ export function Setup({ teams, prepare, renameTeam, addTeam, onStart, onClose }:
   }
 
   function requestClose() {
-    guardChange(ownDirty || opponentDirty || teamRoster.length > 0 || nameDraft !== null, 'Discard the match setup?', 'Discard', onClose);
+    requestLineupClose();
+  }
+
+  function requestLineupClose(lineupDirty = false) {
+    guardChange(lineupDirty || ownDirty || opponentDirty || teamRoster.length > 0 || nameDraft !== null, 'Discard the match setup?', 'Discard', onClose);
   }
 
   const canSaveTeam = creatingOpponent && !!opponentName && validateRoster(teamRoster, 'team').valid && validRosterIdentities(teamRoster);
@@ -336,7 +340,7 @@ export function Setup({ teams, prepare, renameTeam, addTeam, onStart, onClose }:
     screen = <div ref={opponentDialog} role="dialog" aria-modal="true" tabIndex={-1} aria-label={title}>
       <OppLineupSheet setNum={1} initial={opponentDraft.lineup ?? { ...emptyOppLineup(), libero: emptyOppLibero() }} roster={players}
         setupTitle={`5/5 · ${title}`} backLabel="Own starting lineup" initialPendingLibero={pending}
-        onClose={requestClose}
+        onClose={requestLineupClose}
         onBackToRoster={(lineup, pendingNumber) => {
           setOpponentDraft(prev => ({ ...prev, lineup }));
           setOpponentPendingLibero(players.find(p => p.role === 'libero' && p.number === pendingNumber));
@@ -351,7 +355,7 @@ export function Setup({ teams, prepare, renameTeam, addTeam, onStart, onClose }:
   } else if ((step === 3 || step === 4) && team) {
     const state = prepare(team, roster, opponentName, date);
     const initial = draftLineup ?? emptyStartingLineup();
-    screen = <LineupSheet players={roster} setNum={1} initial={initial} onClose={requestClose}
+    screen = <LineupSheet players={roster} setNum={1} initial={initial} onClose={requestLineupClose}
       setup={{ teamName, total, nextOpponent: scouting ? opponentName : undefined, editor: ownLineupEditor }}
       onBackToRoster={(lineup, editor) => { setDraftLineup(lineup); setOwnLineupEditor(editor); setStep(scouting ? 3 : 2); }}
       onSave={(lineup, scoutOpp) => {

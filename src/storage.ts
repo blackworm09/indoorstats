@@ -143,6 +143,8 @@ export function openLocalData() {
     saveTeams: (next: Team[]) => !roster?.invalid && commit(TEAMS_KEY, teams, next),
     // IDS-134 P1 AK2: append the complete team without rewriting the active match or existing teams.
     addSetupTeam: (team: Team, fallback: Team[]) => {
+      // IDS-134 RV-B02: do not promote a stale or unreadable legacy snapshot into TEAMS.
+      if (!teams.value?.length && (invalid || legacyTeam.invalid || !sourceIsCurrent())) return false;
       const existing = teams.value?.length ? teams.value : fallback;
       if (roster?.invalid || !team.name.trim() || existing.some(record => record.id === team.id)
         || !validateRoster(team.players, 'team').valid || !validRosterIdentities(team.players)) return false;

@@ -15,7 +15,7 @@ interface LineupSheetProps {
   setNum: number;
   initial: SetLineup;
   onSave: (lineup: SetLineup, scoutOpp: boolean) => void;
-  onClose: (() => void) | null; // null = must set a lineup first
+  onClose: ((dirty?: boolean) => void) | null; // null = must set a lineup first
   onBackToRoster?: (lineup: SetLineup, editor: StartingLineupEditor) => void;
   setup?: { teamName: string; total: 3 | 5; nextOpponent?: string; editor?: StartingLineupEditor };
 }
@@ -88,6 +88,10 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
   });
   const [pendingLibero, setPendingLibero] = useState<string | null>(() =>
     libMode === 2 ? liberos.find(player => player.id === editor?.pendingLibero)?.id ?? null : null);
+
+  // IDS-134 RV-B01: the parent has not yet received this editor's current draft.
+  const draftSnapshot = JSON.stringify({ lineup, libMode, pendingLibero, customLiberoReplaces, pendingLiberoReplaces });
+  const [initialDraftSnapshot] = useState(draftSnapshot);
 
   const courtPlayers = players.filter(p => p.role !== 'libero');
   const filled = lineup.positions.filter(Boolean).length;
@@ -229,7 +233,7 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
     <div className="fixed inset-0 z-[120] bg-background flex flex-col" data-own-lineup>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}
         className="flex-1 min-h-0 flex flex-col">
-        <LineupHeader onClose={onClose} clear={setup ? { run: clearAll, disabled: filled === 0 } : undefined}>
+        <LineupHeader onClose={setup && onClose ? () => onClose(draftSnapshot !== initialDraftSnapshot) : onClose} clear={setup ? { run: clearAll, disabled: filled === 0 } : undefined}>
           {setup ? <>{setup.total === 5 ? 4 : 3}/{setup.total} · {t('Own starting lineup')} · <span className="text-primary">{setup.teamName}</span></> : t('Set {n}', { n: setNum })}
         </LineupHeader>
         <div className="min-h-0 flex-1 flex flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-lineup-content>

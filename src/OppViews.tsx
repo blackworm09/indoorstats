@@ -144,7 +144,7 @@ const defaultOppReplaces = (roles: OppRole[]) => {
 
 export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current, setupTitle, backLabel, initialPendingLibero }: {
   current?: boolean;
-  setNum: number; initial: OppLineup; onSave: (l: OppLineup) => void; onClose: () => void;
+  setNum: number; initial: OppLineup; onSave: (l: OppLineup) => void; onClose: (dirty?: boolean) => void;
   roster?: OpponentRosterPlayer[]; onBackToRoster?: (lineup: OppLineup, pendingLibero?: string) => void;
   setupTitle?: string;
   backLabel?: string;
@@ -162,6 +162,9 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
   const [draft, setDraft] = useState('');
   const [libDraft, setLibDraft] = useState('');
   const [pending, setPending] = useState<string | null>(() => initial.libero.mode === 'two' ? initialPendingLibero ?? null : null);
+  // IDS-134 RV-B01: include unfinished lineup and libero choices when cancelling setup.
+  const draftSnapshot = JSON.stringify({ lu, draft, libDraft, pending });
+  const [initialDraftSnapshot] = useState(draftSnapshot);
   const filled = lu.nums.filter(Boolean).length;
   const lib = lu.libero;
   const ordinals = setupTitle ? opponentStartingOrdinals(lu) : [];
@@ -246,7 +249,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
     <div className="fixed inset-0 z-[125] bg-background flex flex-col" data-opp-lineup>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}
         className="flex-1 min-h-0 flex flex-col">
-        <LineupHeader onClose={onClose} clear={setupTitle ? { run: clearAll, disabled: filled === 0 } : undefined}>
+        <LineupHeader onClose={setupTitle ? () => onClose(draftSnapshot !== initialDraftSnapshot) : onClose} clear={setupTitle ? { run: clearAll, disabled: filled === 0 } : undefined}>
           {setupTitle ? <span className="text-secondary">{setupTitle}</span> : <>{t('Set {n}', { n: setNum })} · <span className="text-secondary">{t('Opponent')}</span></>}
         </LineupHeader>
         <div className="min-h-0 flex-1 flex flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-lineup-content>

@@ -293,6 +293,45 @@ describe('local data storage', () => {
     expect(memory.get('indoorstats_matches')).toBe(archiveBytes);
   });
 
+  it.each(['indoorstats_roster', 'indoorstats_match', 'indoorstats_team', 'indoorstats_matches'])(
+    'rejects a stale fallback before saving the first team when %s changes', (key) => {
+      const game = makeGame();
+      const own: Team = { id: 'legacy', name: 'Legacy', players: game.players, subLimit: 8 };
+      const opponent: Team = { ...own, id: 'opponent', name: 'New opponent' };
+      memory.set('indoorstats_match', JSON.stringify(game));
+      memory.set('indoorstats_team', JSON.stringify(own.id));
+      if (key === 'indoorstats_roster') memory.set(key, JSON.stringify(game.players));
+      const stale = openLocalData();
+      const players = game.players.map((p, i) => i === 0 ? { ...p, name: 'Updated elsewhere' } : p);
+      const changes: Record<string, string> = {
+        indoorstats_roster: JSON.stringify(players),
+        indoorstats_match: JSON.stringify({ ...game, players }),
+        indoorstats_team: JSON.stringify('new-legacy-id'),
+        indoorstats_matches: JSON.stringify([{ id: 'new-archive', state: game }]),
+      };
+      memory.set(key, changes[key]);
+      const before = new Map(memory);
+      expect(stale.addSetupTeam(opponent, [own])).toBe(false);
+      expect(memory).toEqual(before);
+      const fresh = openLocalData();
+      expect(fresh.teams).toBeNull();
+      const freshOwn = { ...own, id: fresh.legacyTeamId ?? own.id, players: fresh.roster ?? fresh.active?.players ?? [] };
+      expect(fresh.addSetupTeam(opponent, [freshOwn])).toBe(true);
+      expect(openLocalData().teams).toEqual([freshOwn, opponent]);
+      for (const [source, bytes] of before) expect(memory.get(source)).toBe(bytes);
+    },
+  );
+
+  it.each(['indoorstats_roster', 'indoorstats_match', 'indoorstats_team', 'indoorstats_matches'])(
+    'rejects promotion of an invalid fallback source %s', (key) => {
+      const own: Team = { id: 'legacy', name: 'Legacy', players: makeGame().players, subLimit: 8 };
+      memory.set(key, '{invalid');
+      const before = new Map(memory);
+      expect(openLocalData().addSetupTeam({ ...own, id: 'opponent' }, [own])).toBe(false);
+      expect(memory).toEqual(before);
+    },
+  );
+
   it('protects stored teams against quota failures, stale sessions and invalid new rosters', () => {
     const own: Team = { id: 'own', name: 'Synthetic team', players: [], subLimit: 8, isDefault: true };
     const next = { ...own, id: 'new', isDefault: false, players: makeGame().players };
