@@ -158,7 +158,7 @@ export interface GameState {
   mode?: TrackMode; // legacy
   pending: PendingRally | null;
   lineups: Record<number, SetLineup>;
-  templateLineup?: SetLineup | null; // last used lineup, prefilled for the next set/match
+  templateLineup?: SetLineup | null; // last used lineup retained in stored match state
   teamId?: string;
   alertLog?: AlertLogEntry[]; // every time an alert showed up on the live screen
   oppRoster?: OpponentRosterPlayer[];        // undefined = legacy opponent input

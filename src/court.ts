@@ -131,12 +131,16 @@ export function defaultLineup(state: GameState, set: number): SetLineup {
     const next = { ...prev, positions: [...prev.positions], liberoReplaces: [...prev.liberoReplaces], firstServe: set <= 4 ? flip(prev.firstServe) : null };
     return state.activeRosterIds === undefined ? next : usableLineup(next, roster);
   }
-  // Set 1 of a new match: last match's lineup (same team), if those players are still in the roster
+  // Keep the saved fallback for an existing match without a first-set lineup.
   const tpl = set === 1 ? state.templateLineup : null;
   if (tpl) {
     return usableLineup({ ...tpl, firstServe: null }, roster);
   }
-  // No lineup yet: preselect the roster's liberos (two = by phase)
   const libs = roster.filter(p => p.role === 'libero').map(p => p.id);
-  return { positions: [null, null, null, null, null, null], liberoId: libs[0] ?? null, libero2Id: libs[1] ?? null, liberoReplaces: [], firstServe: null };
+  return { ...emptyStartingLineup(), liberoId: libs[0] ?? null, libero2Id: libs[1] ?? null };
+}
+
+// IDS-134 R5: choose a libero explicitly in the initial setup of a new match.
+export function emptyStartingLineup(): SetLineup {
+  return { positions: [null, null, null, null, null, null], liberoId: null, libero2Id: null, liberoReplaces: [], firstServe: null };
 }

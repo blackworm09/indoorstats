@@ -1,5 +1,7 @@
 // Stage 5: teams and finished matches, saved on this device (localStorage)
 import { GameState, Player, SetLineup } from './types';
+import { validateRoster, validRosterIdentities } from './roster';
+import { withTestTeams } from './testTeams';
 
 export interface Team { id: string; name: string; players: Player[]; subLimit: number; lastLineup?: SetLineup | null; isDefault?: boolean }
 export interface SavedMatch { id: string; teamId: string | null; teamName: string; savedAt: number; state: GameState }
@@ -33,6 +35,7 @@ export const hasData = (s: GameState) => s.events.some(e => e.kind === 'stat' ||
 
 type Stored<T> = { value: T | null; raw: string | null; invalid: boolean };
 type MatchRecord = GameState & { archivedMatches?: SavedMatch[] };
+export type TestTeamInitialization = 'ready' | 'legacy' | 'failed';
 
 function readChecked<T>(key: string, validates: (value: unknown) => value is T): Stored<T> {
   try {
@@ -105,20 +108,48 @@ export function openLocalData() {
     && (!('archivedMatches' in v) || archives(v.archivedMatches)));
   const legacyArchives = readChecked(MATCHES_KEY, archives);
   const roster = teams.value?.length ? null : readChecked(ROSTER_KEY, players);
+  const legacyTeam = readChecked(CURRENT_TEAM_KEY, (v): v is string | null => v === null || typeof v === 'string');
+  const invalid = teams.invalid || active.invalid || legacyArchives.invalid || !!roster?.invalid;
   const { archivedMatches = [], ...state } = active.value ?? {};
+  const sourceIsCurrent = () => {
+    try {
+      return localStorage.getItem(TEAMS_KEY) === teams.raw && localStorage.getItem(MATCH_KEY) === active.raw
+        && localStorage.getItem(MATCHES_KEY) === legacyArchives.raw
+        && localStorage.getItem(CURRENT_TEAM_KEY) === legacyTeam.raw
+        && (!roster || localStorage.getItem(ROSTER_KEY) === roster.raw);
+    } catch { return false; }
+  };
   return {
-    teams: teams.value,
+    get teams() { return teams.value; },
     active: active.value ? state as GameState : null,
     roster: roster?.value ?? null,
-    legacyTeamId: loadCurrentTeamId(),
+    legacyTeamId: legacyTeam.value,
     matches: [...archivedMatches, ...(legacyArchives.value ?? [])],
-    invalid: teams.invalid || active.invalid || legacyArchives.invalid || !!roster?.invalid,
+    invalid,
+    // IDS-134 R5: provision from the checked snapshot outside React render. Keep legacy fallback until its normal save.
+    initializeTestTeams: (): TestTeamInitialization => {
+      if (invalid || legacyTeam.invalid || !sourceIsCurrent()) return 'failed';
+      const existing = teams.value ?? [];
+      if (!existing.length && (active.value || roster?.value?.length || legacyTeam.value !== null)) return 'legacy';
+      const next = withTestTeams(existing, !legacyArchives.value?.length);
+      if (!next) return 'failed';
+      return next === existing || commit(TEAMS_KEY, teams, next) ? 'ready' : 'failed';
+    },
     // IDS-125 RV-B02: a no-op may clear a failed draft only if the confirmed bytes still exist.
     isActiveCurrent: () => {
       try { return !active.invalid && active.raw !== null && localStorage.getItem(MATCH_KEY) === active.raw; }
       catch { return false; }
     },
     saveTeams: (next: Team[]) => !roster?.invalid && commit(TEAMS_KEY, teams, next),
+    // IDS-134 P1 AK2: append the complete team without rewriting the active match or existing teams.
+    addSetupTeam: (team: Team, fallback: Team[]) => {
+      // IDS-134 RV-B02: do not promote a stale or unreadable legacy snapshot into TEAMS.
+      if (!teams.value?.length && (invalid || legacyTeam.invalid || !sourceIsCurrent())) return false;
+      const existing = teams.value?.length ? teams.value : fallback;
+      if (roster?.invalid || !team.name.trim() || existing.some(record => record.id === team.id)
+        || !validateRoster(team.players, 'team').valid || !validRosterIdentities(team.players)) return false;
+      return commit(TEAMS_KEY, teams, [...existing, { ...team, name: team.name.trim() }]);
+    },
     // IDS-133: rename one team using the stored records, including unmodified legacy fields.
     renameTeam: (team: Team, name: string) => {
       const trimmed = name.trim();

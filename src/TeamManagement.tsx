@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { t } from './i18n';
 import { buttonClass, inputClass, primaryClass, RosterEditor } from './RosterEditor';
 import { newId, Team } from './storage';
+import { FullscreenButton } from './FullscreenButton';
+import { SetupActionBar, SetupCancelButton } from './SetupActionBar';
 
 export function TeamManagement({ teams, onSave, onClose, confirmDefault }: {
   teams: Team[];
@@ -27,9 +29,16 @@ export function TeamManagement({ teams, onSave, onClose, confirmDefault }: {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-background text-ink p-5 sm:p-8">
-      <div className="max-w-5xl mx-auto space-y-5">
+    <div className="h-full flex flex-col bg-background text-ink" data-team-management>
+      <header className="shrink-0 flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-2 sm:px-8">
         <h1 className="font-display text-3xl font-bold uppercase">{t('Teams')}</h1>
+        <div className="flex items-center gap-2">
+          <FullscreenButton />
+          <SetupCancelButton onClose={onClose} />
+        </div>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="max-w-5xl mx-auto space-y-5 p-5 sm:px-8">
         <div className="flex flex-wrap gap-2">
           {draft.map(x => (
             <button key={x.id} aria-pressed={x.id === selected} onClick={() => setSelected(x.id)}
@@ -41,7 +50,7 @@ export function TeamManagement({ teams, onSave, onClose, confirmDefault }: {
         </div>
         {team && (
           <>
-            <div className="sticky top-0 z-10 flex flex-wrap gap-3 bg-background py-2">
+            <div className="flex flex-wrap gap-3 py-2">
               <input aria-label={t('Team name')} value={team.name} onChange={e => updateTeam({ name: e.target.value })} className={inputClass} />
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={!!team.isDefault} onChange={toggleDefault} className="size-5 accent-primary" />
@@ -54,16 +63,16 @@ export function TeamManagement({ teams, onSave, onClose, confirmDefault }: {
                 <button onClick={() => updateTeam({ subLimit: team.subLimit + 1 })} className={buttonClass} aria-label="+">+</button>
               </div>
             </div>
-            <RosterEditor key={team.id} players={team.players}
+            <RosterEditor key={team.id} players={team.players} addBelowList
               onChange={player => updateTeam({ players: team.players.map(p => p.id === player.id ? player : p) })}
               onAdd={player => updateTeam({ players: [...team.players, player] })} />
           </>
         )}
-        <div className="flex gap-2">
-          <button onClick={onClose} className={buttonClass}>{t('Cancel')}</button>
-          <button onClick={() => onSave(draft)} className={primaryClass}>{t('Save')}</button>
-        </div>
       </div>
+      </div>
+      <SetupActionBar navigation={{}}>
+        <button onClick={() => onSave(draft)} className={primaryClass}>{t('Save')}</button>
+      </SetupActionBar>
     </div>
   );
 }

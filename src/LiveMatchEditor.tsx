@@ -177,17 +177,17 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
       onClick={e => { const p = backdrop.current; backdrop.current = null; if (e.target === e.currentTarget && p && !p.moved) requestClose(); }}>
       <div ref={dialog} role="dialog" aria-modal={!decision} aria-labelledby="live-roster-title" tabIndex={-1} inert={!!decision}
         className="bg-surface text-ink border border-line rounded-t-2xl sm:rounded-2xl max-h-[96dvh] w-full max-w-5xl flex flex-col overflow-hidden"
-        onBlur={e => { if (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') tryCommit(); }}
+        onBlur={e => { if (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && !e.target.closest('dialog')) tryCommit(); }}
         onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') { e.preventDefault(); e.target.blur(); } }}>
         <header className="flex shrink-0 items-center justify-between gap-3 p-4 border-b border-line">
           <h2 id="live-roster-title" className="min-w-0 break-words font-display text-3xl font-bold uppercase">
-            {t('Match roster')} · <span className="text-primary">{state.teamName || teamName || t('Team')}</span>
+            {t('Own match roster')} · <span className="text-primary">{state.teamName || teamName || t('Team')}</span>
           </h2>
           <button type="button" className={`${buttonClass} shrink-0 !px-3`} aria-label={t('Close roster')} onClick={requestClose}><X aria-hidden="true" className="size-6" /></button>
         </header>
         <div className="min-h-0 overflow-y-auto p-4 space-y-4">
           <MatchFields opponent={draft.opponent} date={draft.date}
-            setOpponent={opponent => change({ opponent }, false)} setDate={date => change({ date }, false)} />
+            setOpponent={opponent => change({ opponent }, false)} setDate={(date, complete) => change({ date }, complete)} />
           <div className="flex items-center gap-2">
             <span>{t('Subs per set')}</span>
             <button onClick={() => change({ subLimit: Math.max(0, draftRef.current.subLimit - 1) }, true)} className={buttonClass} aria-label="−">−</button>

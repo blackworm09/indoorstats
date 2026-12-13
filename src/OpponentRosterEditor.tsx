@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { t } from './i18n';
+import { FullscreenButton } from './FullscreenButton';
+import { SetupActionBar, SetupCancelButton } from './SetupActionBar';
 import { OppLineupSheet, OppPlayerCards } from './OppViews';
 import { emptyOppLineup, OppCourt } from './opp';
-import { opponentBank, validOpponentRoster, usableOpponentLineup } from './opponentRoster';
-import { compareJerseys, MAX_MATCH_PLAYERS } from './roster';
-import { buttonClass, newRosterPlayer, primaryClass, RosterEditor } from './RosterEditor';
+import { opponentBank, reconcileOpponentDraft, validOpponentRoster, usableOpponentLineup } from './opponentRoster';
+import { compareJerseys } from './roster';
+import { buttonClass, newRosterPlayer, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { newId } from './storage';
 import { OppLineup, OpponentRosterPlayer } from './types';
@@ -12,19 +14,18 @@ import { OppLineup, OpponentRosterPlayer } from './types';
 export type OpponentDraft = { roster: OpponentRosterPlayer[]; lineup: OppLineup | null; selected?: string[] };
 export const emptyOpponentDraft = (): OpponentDraft => ({ roster: [], lineup: null });
 
-// IDS-134: copy only roster attributes into the match draft, with match-local identities.
+// IDS-134 R4: start setup with every copied player selected, using match-local identities.
 export function newMatchOpponentDraft(source: readonly OpponentRosterPlayer[] = []): OpponentDraft {
-  return {
-    roster: source.map(({ number, name, role }) => ({ id: newId('p'), number, name, role })),
-    selected: [], lineup: null,
-  };
+  const prefix = source.length ? newId('opp') : '';
+  const roster = source.map(({ number, name, role }, index) => ({ id: `${prefix}-${index}`, number, name, role }));
+  return { roster, selected: roster.map(player => player.id), lineup: null };
 }
 
 export function selectedOpponentRoster({ roster, selected }: OpponentDraft) {
   return selected === undefined ? roster : roster.filter(p => selected.includes(p.id));
 }
 
-export function OpponentSetupFlow({ setNum, current, draft, opponentName, onChange, onSave, onClose, onBack }: {
+export function OpponentSetupFlow({ setNum, current, draft, opponentName, onChange, onSave, onClose }: {
   current?: boolean;
   setNum: number;
   draft: OpponentDraft;
@@ -32,60 +33,77 @@ export function OpponentSetupFlow({ setNum, current, draft, opponentName, onChan
   onChange: (draft: OpponentDraft) => void;
   onSave: (roster: OpponentRosterPlayer[], lineup: OppLineup) => void;
   onClose: () => void;
-  onBack?: () => void;
 }) {
   const [lineupOpen, setLineupOpen] = useState(false);
-  const [selectionFull, setSelectionFull] = useState(false);
   const dialog = useRosterDialogFocus(true, lineupOpen ? 'lineup' : 'roster');
   const roster = selectedOpponentRoster(draft);
-  const { selected } = draft;
   const teamName = opponentName || t('Opponent');
-  const setRoster = (next: OpponentRosterPlayer[], nextSelection = selected) => {
-    setSelectionFull(false);
-    const updated = { ...draft, roster: next, selected: nextSelection };
-    onChange({ ...updated, lineup: draft.lineup && usableOpponentLineup(draft.lineup, selectedOpponentRoster(updated)) });
-  };
-  const toggle = (id: string) => {
-    if (!selected) return;
-    if (selected.includes(id)) setRoster(draft.roster, selected.filter(value => value !== id));
-    else if (selected.length >= MAX_MATCH_PLAYERS) setSelectionFull(true);
-    else setRoster(draft.roster, [...selected, id]);
-  };
   const backToRoster = (lineup: OppLineup) => {
     onChange({ ...draft, lineup });
     setLineupOpen(false);
   };
   return (
     <div ref={dialog} role="dialog" aria-modal="true" tabIndex={-1}
-      aria-label={`${t(lineupOpen ? 'Opponent lineup' : 'Opponent roster')} · ${teamName}`}>
+      aria-label={`${t(lineupOpen ? 'Opponent lineup' : 'Opponent match roster')} · ${teamName}`}>
       {lineupOpen ? <OppLineupSheet setNum={setNum} current={current} initial={draft.lineup ?? emptyOppLineup()}
-        setupTitle={onBack ? `5/5 · ${t('Opponent lineup')} · ${teamName}` : undefined}
         roster={roster} onSave={lineup => onSave(roster, lineup)} onClose={onClose} onBackToRoster={backToRoster} />
-        : <div className="fixed inset-0 z-[125] bg-background text-ink flex flex-col" data-opponent-roster>
-          <header className="shrink-0 border-b border-line p-4 sm:px-8">
-            <h1 id="opponent-roster-title" className="max-w-3xl mx-auto break-words font-display text-3xl font-bold uppercase text-secondary">
-              {onBack && '4/5 · '}{t('Opponent roster')} · {teamName}
-            </h1>
-          </header>
-          <div className="min-h-0 overflow-y-auto p-4 sm:px-8">
-            <div className="max-w-3xl mx-auto space-y-4">
-              <RosterEditor players={draft.roster} opponent onAdd={p => setRoster([...draft.roster, p], selected && [...selected, p.id])}
-                selected={selected} checkboxList onToggle={selected && toggle}
-                onChange={p => setRoster(draft.roster.map(old => old.id === p.id ? p : old))}
-                onRemove={selected === undefined ? id => setRoster(roster.filter(p => p.id !== id)) : undefined} />
-              {selectionFull && <p role="status" className="text-bad">{t('Select at most 14 players.')}</p>}
-              {roster.filter(p => p.role !== 'libero').length < 6
-                && <p className="text-mute">{t('Select at least six non-libero players for the lineup.')}</p>}
-              <div className="flex flex-wrap gap-2">
-                <button onClick={onClose} className={buttonClass}>{t('Cancel')}</button>
-                {onBack && <button onClick={onBack} className={buttonClass}>{t('Back')}</button>}
-                <button onClick={() => setLineupOpen(true)} className={`${primaryClass} max-w-full break-words`} disabled={!validOpponentRoster(roster)}>
-                  {t('Next')} · {t('Lineup')} · {teamName}
-                </button>
-              </div>
-            </div>
-          </div>
+        : <OpponentMatchRoster draft={draft} opponentName={teamName} onChange={onChange} onClose={onClose}
+            onNext={() => setLineupOpen(true)} />}
+    </div>
+  );
+}
+
+export function OpponentMatchRoster({ draft, opponentName, onChange, onClose, onNext, setup }: {
+  draft: OpponentDraft;
+  opponentName: string;
+  onChange: (draft: OpponentDraft) => void;
+  onClose: () => void;
+  onNext: () => void;
+  setup?: { onBack: () => void; ownTeamName: string };
+}) {
+  const roster = selectedOpponentRoster(draft);
+  const { selected } = draft;
+  const setRoster = (next: OpponentRosterPlayer[], nextSelection = selected) => {
+    const updated = { ...draft, roster: next, selected: nextSelection };
+    const after = selectedOpponentRoster(updated);
+    const lineup = draft.lineup && (setup
+      ? reconcileOpponentDraft(draft.lineup, roster, after)
+      : usableOpponentLineup(draft.lineup, after));
+    onChange({ ...updated, lineup });
+  };
+  const toggle = (id: string) => {
+    if (!selected) return;
+    setRoster(draft.roster, selected.includes(id) ? selected.filter(value => value !== id) : [...selected, id]);
+  };
+  return (
+    <div className="fixed inset-0 z-[125] bg-background text-ink flex flex-col" data-opponent-roster>
+      <header className="shrink-0 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 sm:px-8">
+        <h1 id="opponent-roster-title" className="min-w-0 line-clamp-2 break-words font-display text-3xl font-bold uppercase text-secondary">
+          {setup && '3/5 · '}{t('Opponent match roster')} · {opponentName}
+        </h1>
+        {setup && <div className="flex items-center gap-2">
+          <FullscreenButton />
+          <SetupCancelButton onClose={onClose} />
         </div>}
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:px-8">
+        <div className="max-w-3xl mx-auto space-y-4">
+          <RosterEditor players={draft.roster} opponent rosterPolicy="opponent-match" addBelowList={!!setup}
+            onAdd={p => setRoster([...draft.roster, p], selected && [...selected, p.id])}
+            selected={selected} checkboxList toggleOnRowTap={!!setup} onToggle={selected && toggle}
+            onChange={p => setRoster(draft.roster.map(old => old.id === p.id ? p : old))}
+            onRemove={selected === undefined ? id => setRoster(roster.filter(p => p.id !== id)) : undefined} />
+          {roster.filter(p => p.role !== 'libero').length < 6
+            && <p className="text-mute">{t('Select at least six non-libero players for the lineup.')}</p>}
+        </div>
+      </div>
+      <SetupActionBar notice={<MatchRosterLimitNotice count={roster.length} />}
+        navigation={setup && { back: <button onClick={setup.onBack} className={buttonClass}>{t('Back')} · {t('Own match roster')}</button> }}>
+        {!setup && <button onClick={onClose} className={buttonClass}>{t('Cancel')}</button>}
+        <button onClick={onNext} className={`${primaryClass} max-w-full break-words`} disabled={!validOpponentRoster(roster)}>
+          {t('Next')} · {t(setup ? 'Own starting lineup' : 'Lineup')} · {setup?.ownTeamName ?? opponentName}
+        </button>
+      </SetupActionBar>
     </div>
   );
 }
@@ -164,7 +182,8 @@ function AddOpponentPlayer({ roster, onAdd, onBack }: {
   const next = [...roster, player];
   return (
     <div ref={form} className="space-y-3">
-      <RosterEditor players={[player]} onChange={setPlayer} opponent validationRoster={next} />
+      <RosterEditor players={[player]} onChange={setPlayer} opponent rosterPolicy="opponent-match" validationRoster={next} />
+      <MatchRosterLimitNotice count={next.length} />
       <div className="flex gap-2">
         <button onClick={onBack} className={buttonClass}>{t('Back')}</button>
         <button onClick={() => { if (onAdd(player)) onBack(); }} className={primaryClass}
