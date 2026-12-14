@@ -123,7 +123,7 @@ export function Home({ state, matches, onResume, onResumeSaved, onDelete, lifecy
                           <span className="text-primary">{identity.team}</span> <span className="text-mute">vs</span> <span className="text-secondary">{identity.opponent}</span>
                         </span>
                         {status !== 'prepared' && match.sets && <span className="block text-sm tabular-nums">{t('Set score')} · {match.sets.own}–{match.sets.opponent}</span>}
-                        {status === 'in-progress' && match.events?.some(event => event.kind === 'point') && match.sets &&
+                        {status === 'in-progress' && match.events?.some(event => event.kind === 'point' || (event.kind === 'stat' && !!event.point)) && match.sets &&
                           <span className="block text-sm tabular-nums">{liveSetScore(match)}</span>}
                       </span>
                       <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-mute" />

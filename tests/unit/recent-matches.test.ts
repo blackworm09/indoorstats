@@ -7,7 +7,7 @@ import { getLang, setLang } from '../../src/i18n';
 import { initialPreparationStep } from '../../src/matchPreparation';
 import { openLocalData, type SavedMatch } from '../../src/storage';
 import type { GameState } from '../../src/types';
-import { makeGame, point } from '../fixtures/game';
+import { attack, makeGame, point } from '../fixtures/game';
 
 const MATCH = 'indoorstats_match';
 const LEGACY = 'indoorstats_matches';
@@ -64,6 +64,70 @@ describe('IDS-146 A3 Recent Matches and lifecycle entry points', () => {
     expect(completed).not.toContain('data-recent-resume');
     expect(html).toContain('data-resume-btn');
     expect(html).toContain('Match history');
+  });
+
+  it.each([
+    { label: 'own', event: attack('kill', 'kill', 'own'), score: '1:0' },
+    { label: 'opponent', event: attack('error', 'err', 'opponent'), score: '0:1' },
+  ])('RV-N01 stat-only $label points in active and archived matches', ({ event, score }) => {
+    setLang('en');
+    const active = { ...ongoing, matchId: 'stat-current', events: [event] };
+    const saved = { ...active, matchId: 'stat-archived' };
+    const [current, archive] = rows(renderHome(active, [archived(saved)]));
+    expect(current).toContain(`Set 1 · ${score}`);
+    expect(archive).toContain(`Set 1 · ${score}`);
+  });
+
+  it('RV-N01 mixed points count only the current set in German', () => {
+    setLang('de');
+    const active: GameState = {
+      ...ongoing,
+      sets: { own: 1, opponent: 0 },
+      setHistory: [{ own: 25, opponent: 0 }],
+      events: [
+        ...Array.from({ length: 25 }, (_, i) => attack(`previous-${i}`, 'kill', 'own')),
+        attack('kill-second', 'kill', 'own', 2),
+        point('point-second', 'own', 2),
+        attack('error-second', 'err', 'opponent', 2),
+      ],
+    };
+    expect(rows(renderHome(active, []))[0]).toContain('Satz 2 · 2:1');
+  });
+
+  it('RV-N01 stat-only points preserve the existing set-break display', () => {
+    setLang('en');
+    const active: GameState = {
+      ...ongoing,
+      sets: { own: 1, opponent: 0 },
+      setHistory: [{ own: 25, opponent: 0 }],
+      events: Array.from({ length: 25 }, (_, i) => attack(`first-${i}`, 'kill', 'own')),
+    };
+    const saved = { ...active, matchId: 'break-archive' };
+    const [current, archive] = rows(renderHome(active, [archived(saved)]));
+    expect(current).toContain('Set 2 · 0:0');
+    expect(archive).toContain('Set 2 · 0:0');
+  });
+
+  it('RV-N01 does not invent a live score for non-scoring, prepared or completed matches', () => {
+    setLang('en');
+    const active = prepared('empty-prepared');
+    const nonScoring = {
+      ...ongoing,
+      matchId: 'non-scoring',
+      events: [attack('play', 'play')],
+    };
+    const completed = {
+      ...finished,
+      events: [attack('last-kill', 'kill', 'own')],
+    };
+    const [current, nonPoint, done] = rows(renderHome(active, [
+      archived(nonScoring), archived(completed),
+    ]));
+    expect(current).not.toContain('Set score');
+    expect(current).not.toMatch(/Set \d+ ·/);
+    expect(nonPoint).not.toMatch(/Set \d+ ·/);
+    expect(done).not.toMatch(/Set \d+ ·/);
+    expect(done).toContain('3–1');
   });
 
   it.each([ongoing, finished])('keeps the existing current match above the archive', active => {

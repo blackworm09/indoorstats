@@ -16,7 +16,7 @@ import { LineupSheet } from './Lineup';
 import { attackByPhase, attackByRotation, historyLog, passRows, serveRows, winLoss } from './analysis';
 import { computeAlerts } from './alerts';
 import { hasStoredMatch, storedMatchStatus, validPreparedMatch, type openLocalData, type Team, type TestTeamInitialization, newId } from './storage';
-import { canEditPreparation, initialPreparationStep, reconfirmPreparation, confirmOwnPreparation, confirmOpponentPreparation } from './matchPreparation';
+import { canEditPreparation, initialPreparationStep, reconfirmPreparation, confirmOwnPreparation, confirmOpponentPreparation, requiresOpponentPreparation } from './matchPreparation';
 import { getLang, Lang, setLang, t } from './i18n';
 import { Home, matchIdentity, Setup, PreparedLineups } from './Home';
 import { useRosterDialogFocus } from './rosterDialogFocus';
@@ -33,7 +33,7 @@ import { usableOpponentLineup, validOpponentLineup, validOpponentRoster, validOp
 import { buttonClass, primaryClass } from './RosterEditor';
 import { FullscreenButton } from './FullscreenButton';
 import { MatchHomeButton } from './SetupActionBar';
-import { analysisResumeLocation, resumeLocation, type LiveEditorDraft, type PreparedDraft, type RallySelection, type ResumeLocation, type SetupDraft } from './resumeContext';
+import { analysisResumeLocation, resumeLocation, bindRestoredLive, readRestoredLive, consumeRestoredEditor, type RestoredLiveSnapshot, type LiveEditorDraft, type PreparedDraft, type RallySelection, type ResumeLocation, type SetupDraft } from './resumeContext';
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -85,10 +85,18 @@ export default function App({ local, testTeamInitialization }: {
   useLayoutEffect(() => { latestGame.current = gameState; }, [gameState]);
   const [storageFailed, setStorageFailed] = useState(false);
   const [view, setView] = useState<'home' | 'setup' | 'starting' | 'teams' | 'track' | 'report'>('home');
+  // IDS-146 RV-B03: confirmations belong to one committed UI snapshot.
+  const setCompletionScope = useMemo(() => ({}), [view, gameState]);
+  const latestSetCompletionScope = useRef<object | null>(setCompletionScope);
+  useLayoutEffect(() => {
+    latestSetCompletionScope.current = setCompletionScope;
+  }, [setCompletionScope]);
   const [showConfig, setShowConfig] = useState(false);
   const [restoredSetup, setRestoredSetup] = useState<SetupDraft>();
   const [restoredPreparation, setRestoredPreparation] = useState<PreparedDraft>();
-  const [restoredLive, setRestoredLive] = useState<Extract<ResumeLocation, { page: 'live' }>>();
+  const [restoredLiveSnapshot, setRestoredLive] = useState<RestoredLiveSnapshot>();
+  const restoredLive = readRestoredLive(gameState, restoredLiveSnapshot);
+  const [rallyResumeVersion, setRallyResumeVersion] = useState(0);
   const rallySelection = useRef<RallySelection | undefined>(undefined);
   const reviewingFromHome = useRef(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -197,7 +205,7 @@ export default function App({ local, testTeamInitialization }: {
         if (!result.ok) { notify(storageMessage); return; }
         const next = readActive(local.active);
         adoptActiveMatch(next);
-        const destination = restoreMatchLocation(next);
+        const destination = restoreMatchLocation(next, true);
         if (result.cleanupPending) {
           setCleanupFailed(true);
           if (destination === 'starting' || destination === 'setup') {
@@ -224,19 +232,20 @@ export default function App({ local, testTeamInitialization }: {
     setView('report');
   };
   const resumeTracking = () => {
-    if (reviewingFromHome.current && !reportMatchId) {
+    if (reviewingFromHome.current) {
+      if (!canChangeMatches()) return;
       const current = local.active;
-      const saved = current && resumeLocation(current);
-      if (current && saved && saved.page !== 'analysis') {
-        restoreMatchLocation(readActive(current));
-        return;
-      }
+      if (!current) return;
+      restoreMatchLocation(readActive(current), true);
+      return;
     }
     reviewingFromHome.current = false;
     setBetweenSets(false);
     setView(preparationStep ? 'starting' : 'track');
   };
-  function restoreMatchLocation(next: GameState) {
+  function restoreMatchLocation(next: GameState, preferLive = false) {
+    // IDS-146 RV-B02: hydrate a new RallyView only at an explicit resume boundary.
+    setRallyResumeVersion(version => version + 1);
     reviewingFromHome.current = false;
     const saved = resumeLocation(next);
     const preparation = initialPreparationStep(next);
@@ -251,7 +260,11 @@ export default function App({ local, testTeamInitialization }: {
     setShowOppLineup(false);
     rallySelection.current = undefined;
     if (saved?.page === 'analysis') {
-      setRestoredLive(saved.selection ? { page: 'live', selection: saved.selection } : undefined);
+      setRestoredLive(bindRestoredLive(next, saved.selection ? { page: 'live', selection: saved.selection } : undefined));
+      if (preferLive && !finished) {
+        setView(preparation ? 'starting' : 'track');
+        return preparation ? 'starting' : 'track';
+      }
       setAnalysisMode(saved.mode);
       setAnalysisSet(saved.filter);
       setBetweenSets(saved.betweenSets && !finished);
@@ -264,14 +277,14 @@ export default function App({ local, testTeamInitialization }: {
       return 'setup';
     }
     if (!finished && saved?.page === 'live' && (!preparation || saved.analysis)) {
-      setRestoredLive(saved);
+      setRestoredLive(bindRestoredLive(next, saved));
       rallySelection.current = saved.selection;
       const editor = saved.editor;
       if (editor?.kind === 'roster') setShowConfig(true);
       if (editor?.kind === 'own') setShowLineup(true);
       if (editor?.kind === 'opponent' || editor?.kind === 'opponent-setup') setShowOppLineup(true);
       if (editor?.kind === 'opponent-setup') setOpponentDraft(editor.roster);
-      if (saved.analysis) {
+      if (saved.analysis && !preferLive) {
         setAnalysisMode(saved.analysis.mode);
         setAnalysisSet(saved.analysis.filter);
         setBetweenSets(saved.analysis.betweenSets);
@@ -288,7 +301,7 @@ export default function App({ local, testTeamInitialization }: {
     return finished ? 'report' : 'track';
   }
   const resumeCurrentMatch = () => {
-    if (matchExists && !matchOver && canChangeMatches()) restoreMatchLocation(readActive(local.active));
+    if (matchExists && !matchOver && canChangeMatches()) restoreMatchLocation(readActive(local.active), true);
   };
   const showAnalysis = (mode: 'quick' | 'detail') => {
     if (view === 'report') setAnalysisMode(mode);
@@ -297,6 +310,11 @@ export default function App({ local, testTeamInitialization }: {
   const currentSetEvents = gameState.events.filter(e => e.set === setNum);
   const court = useMemo(() => courtState(gameState, setNum), [gameState, setNum]);
   const needsLineup = !court.hasLineup && !matchOver;
+  const needsOpponentLineup = requiresOpponentPreparation(gameState);
+
+  // The obligation is derived from the match, not a transient dialog flag.
+  const requiredOpponentEditor = needsOpponentLineup && !needsLineup
+    && !showLineup && !showConfig;
 
   // Alert log: record each alert when it shows up on the live screen (top 3), with set and score
   const shownAlerts = useRef<Set<string> | null>(null);
@@ -334,18 +352,32 @@ export default function App({ local, testTeamInitialization }: {
   };
 
   const saveLineup = (lineup: SetLineup, scoutOpp: boolean) => {
+    if (needsOpponentLineup && (
+      view !== 'track'
+      || latestGame.current !== gameState
+      || latestSetCompletionScope.current !== setCompletionScope
+    )) return;
     if (!validLineup(lineup, roster)) return;
     if (!persistMatch({ ...gameState, lineups: { ...gameState.lineups, [setNum]: lineup }, templateLineup: lineup, pending: null })) return;
+    setRestoredLive(prev => consumeRestoredEditor(gameState, prev, 'own'));
     setShowLineup(false);
     if (scoutOpp) openOpponentLineup();
     flash(`Set ${setNum} lineup saved`);
   };
   const saveOppLineup = (lu: OppLineup, opponentRoster = gameState.oppRoster) => {
+    if (needsOpponentLineup && (
+      needsLineup || view !== 'track'
+      || latestGame.current !== gameState
+      || latestSetCompletionScope.current !== setCompletionScope
+    )) return;
     if (opponentRoster && (!validOpponentRoster(opponentRoster) || !validOpponentLineup(lu, opponentRoster))) return;
     if (persistMatch({
       ...gameState, oppRoster: opponentRoster, oppScout: true,
       oppLineups: { ...(gameState.oppLineups ?? {}), [setNum]: captureOpponentLineup(gameState, setNum, lu, Date.now()) },
-    })) setShowOppLineup(false);
+    })) {
+      setRestoredLive(prev => consumeRestoredEditor(gameState, prev, 'opponent', 'opponent-setup'));
+      setShowOppLineup(false);
+    }
   };
   const addOpponentPlayer = (player: OpponentRosterPlayer): boolean => {
     if (!gameState.oppRoster?.length || matchOver) return false;
@@ -499,12 +531,31 @@ export default function App({ local, testTeamInitialization }: {
 
   const setPending = (pending: PendingRally | null) => setGameState(prev => ({ ...prev, pending }));
 
-  const closeSet = (winner: TeamSide) => {
-    setGameState(prev => completeSet(prev, winner));
+  const closeSet = (winner: TeamSide, manual = false) => {
+    if (needsOpponentLineup) return;
+    if (view !== 'track'
+      || latestSetCompletionScope.current !== setCompletionScope
+      || latestGame.current !== gameState) return;
+
+    if (!manual && getSetEndWinner(score, setNum, matchOver) !== winner) return;
+
+    const next = completeSet(gameState, winner, {
+      matchId: gameState.matchId ?? null,
+      set: setNum,
+    });
+
+    if (next === gameState || !canChangeMatches()) return;
+
+    // Persist first. persistMatch updates latestGame synchronously,
+    // so another click on the old dialog cannot complete the next set.
+    if (!persistMatch(next)) return;
+
+    latestSetCompletionScope.current = null;
+    setRestoredLive(undefined);
     setSetEndWinner(null);
     setShowLineup(false);
     setShowOppLineup(false);
-    openLiveAnalysis(setNum, willFinishMatch(gameState.sets, winner));
+    openLiveAnalysis(setNum, isMatchOver(next.sets));
   };
 
   // Undo a set end (e.g. the last point of the match was a mistake): the set is open again
@@ -515,10 +566,12 @@ export default function App({ local, testTeamInitialization }: {
     const next = { ...gameState, setHistory: gameState.setHistory.slice(0, -1),
       sets: { ...gameState.sets, [winner]: Math.max(0, gameState.sets[winner] - 1) } };
     if (inactiveCourtReference(next)) { notify('Reactivate the required player before restoring this court state.'); return; }
+    setRestoredLive(undefined);
     setGameState(next);
   };
 
   const manualEndSet = () => {
+    if (needsOpponentLineup) return;
     if (score.own === score.opponent) {
       setConfirmState({ message: t('Score is tied {a}:{b}. Add the last point first.', { a: score.own, b: score.opponent }), confirmLabel: 'OK', onConfirm: () => {} });
       return;
@@ -527,7 +580,7 @@ export default function App({ local, testTeamInitialization }: {
     setConfirmState({
       message: t('End set {n} at {a}:{b}? Sets go to {l}, win by 2.', { n: setNum, a: score.own, b: score.opponent, l: setLimit }),
       confirmLabel: t('End set'),
-      onConfirm: () => closeSet(winner),
+      onConfirm: () => closeSet(winner, true),
     });
   };
 
@@ -597,6 +650,8 @@ export default function App({ local, testTeamInitialization }: {
 
   // Reset only editor state when ownership changes. The accepted snapshot is already persisted.
   function adoptActiveMatch(next: GameState) {
+    setRestoredLive(undefined);
+    rallySelection.current = undefined;
     lastSaved.current = next;
     latestGame.current = next;
     shownAlerts.current = null;
@@ -754,7 +809,7 @@ export default function App({ local, testTeamInitialization }: {
     const saved = target && analysisResumeLocation(id === null ? target : { ...target, matchId: id });
     if (id === null && preparationStep && !saved) { resumeCurrentMatch(); return; }
     reviewingFromHome.current = true;
-    setRestoredLive(id === null && saved?.selection ? { page: 'live', selection: saved.selection } : undefined);
+    setRestoredLive(bindRestoredLive(gameState, id === null && saved?.selection ? { page: 'live', selection: saved.selection } : undefined));
     selectReportMatch(id);
     setAnalysisMode(saved?.mode ?? 'detail');
     if (saved) setAnalysisSet(saved.filter);
@@ -770,6 +825,8 @@ export default function App({ local, testTeamInitialization }: {
       return;
     }
     committed?.();
+    latestSetCompletionScope.current = null;
+    setRestoredLive(undefined);
     setShowConfig(false);
     setShowLineup(false);
     setShowOppLineup(false);
@@ -923,7 +980,7 @@ export default function App({ local, testTeamInitialization }: {
             </span>
           )}
         </div>
-        {view === 'track' && (
+        {view === 'track' && !needsOpponentLineup && (
           <div className="flex flex-wrap items-center gap-1.5">
             {!matchOver && <>
               <button onClick={handleUndo} disabled={!canUndo} data-undo-rally aria-label={t('Undo last rally')} title={t('Undo last rally')}
@@ -941,7 +998,7 @@ export default function App({ local, testTeamInitialization }: {
                 </button>
               );
             })}
-            <button onClick={manualEndSet} disabled={matchOver}
+            <button data-manual-end-set onClick={manualEndSet} disabled={matchOver}
               className="h-9 px-2.5 rounded-md border border-line font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-30">{t("End set")}</button>
           </div>
         )}
@@ -955,7 +1012,7 @@ export default function App({ local, testTeamInitialization }: {
       {/* MAIN */}
       <main key={lang} className="flex-1 flex flex-col overflow-y-auto lg:overflow-hidden min-h-0">
           {/* Keep the scout mounted during analysis, including uncommitted selections. */}
-          {matchExists && !preparationStep && <div className={view === 'track' ? 'flex-1 flex flex-col bg-background min-h-0 w-full' : 'hidden'}>
+          {matchExists && !preparationStep && !needsOpponentLineup && <div className={view === 'track' ? 'flex-1 flex flex-col bg-background min-h-0 w-full' : 'hidden'}>
             {matchOver ? (
               <div className="flex-1 flex flex-col items-center justify-center gap-6 p-6 text-center">
                 <span className="font-display text-sm font-bold tracking-[0.14em] uppercase text-mute">{t('Match over')}</span>
@@ -969,6 +1026,7 @@ export default function App({ local, testTeamInitialization }: {
               </div>
             ) : (
             <RallyView
+              key={rallyResumeVersion}
               gameState={gameState}
               initialSelection={restoredLive?.selection} onSelection={selection => { rallySelection.current = selection; }}
               onPause={selection => pauseLive(undefined, selection)}
@@ -1031,7 +1089,7 @@ export default function App({ local, testTeamInitialization }: {
                 </p>
               </div>
               <div className="space-y-2">
-                <button onClick={() => closeSet(setEndWinner)}
+                <button data-set-end-confirm onClick={() => closeSet(setEndWinner)}
                   className="w-full h-14 bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg rounded-lg">
                   {willFinishMatch(gameState.sets, setEndWinner) ? t('Finish match') : t('End set')}
                 </button>
@@ -1054,13 +1112,14 @@ export default function App({ local, testTeamInitialization }: {
               : gameState.lineups[setNum] ? usableLineup(gameState.lineups[setNum], roster) : defaultLineup(gameState, setNum)}
             initialEditor={restoredLive?.editor?.kind === 'own' ? restoredLive.editor.draft.editor : undefined}
             onPause={draft => pauseLive({ kind: 'own', draft })}
+            requiredOpponent={needsOpponentLineup}
             onSave={saveLineup}
             onClose={() => setShowLineup(false)}
           />
         )}
       </AnimatePresence>
 
-      {view === 'track' && showOppLineup && !matchOver && (
+      {view === 'track' && (showOppLineup || requiredOpponentEditor) && !matchOver && (
         gameState.oppRoster?.length === 0 ? (
           <OpponentSetupFlow key={setNum} setNum={setNum} current={isCurrentOpponentLineup(gameState, setNum)}
             opponentName={gameState.opponentName} draft={opponentDraft} onChange={setOpponentDraft}
@@ -1078,11 +1137,22 @@ export default function App({ local, testTeamInitialization }: {
 
       {matchRosterAvailable && showConfig && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []} teamName={matchTeam?.name}
         initialDraft={restoredLive?.editor?.kind === 'roster' ? restoredLive.editor.draft : undefined}
-        onPause={draft => pauseLive({ kind: 'roster', draft })}
+        onPause={draft => {
+          if (draft) pauseLive({ kind: 'roster', draft });
+          else if (view === 'report') pauseActive(analysisLocation());
+          else pauseLive();
+        }}
         getSavedState={() => lastSaved.current}
         isStorageCurrent={local.isActiveCurrent}
         onSave={(expected, next) => lastSaved.current === expected && persistMatch(next, undefined, false)}
-        onClose={() => setShowConfig(false)} />}
+        onClose={() => {
+          const stored = local.active;
+          const saved = stored && resumeLocation(stored);
+          if (saved?.page === 'live' && saved.editor?.kind === 'roster'
+            && !persistMatch(latestGame.current)) return;
+          setRestoredLive(prev => consumeRestoredEditor(latestGame.current, prev, 'roster'));
+          setShowConfig(false);
+        }} />}
     </div>
     {confirmModal}
   </>;

@@ -5,7 +5,7 @@ import { Delete, X } from 'lucide-react';
 import { COURT_LAYOUT, GameState, OppCat as OppCatT, OppLibero, OppLineup, OpponentRosterPlayer, OppRole, ROLE_SHORT } from './types';
 import { catAt, effOf, Line, numsOf, OPP_CATS, oppAtRotation, OppCourt, OppSelection, oppDistribution, oppPassRows, OppPhase, oppSlotShares } from './opp';
 import { compareJerseys } from './roster';
-import { opponentCourtRole, opponentStartingOrdinals, validOpponentLibero, validOpponentLineup } from './opponentRoster';
+import { opponentCourtRole, opponentStartingOrdinals, validOpponentLibero, validOpponentLineup, placeOpponentStarter } from './opponentRoster';
 import { buttonClass, MatchRosterLimitNotice } from './RosterEditor';
 import { PASS_SCALE, TONE_CLASS } from './RallyView';
 import { isExpectedReceiver } from './receptionGuidance';
@@ -183,7 +183,12 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
   const filled = lu.nums.filter(Boolean).length;
   const lib = lu.libero;
   const ordinals = setupTitle ? opponentStartingOrdinals(lu) : [];
-  const candidates = slot === null ? [] : roster?.filter(p => opponentCourtRole(p) && (p.number === lu.nums[slot] || !lu.nums.includes(p.number)))
+  // IDS-146 RV-B05: occupied starters remain visible, like own players.
+  // Keep the existing current-court candidate restrictions.
+  const allowStarterSwap = roster !== undefined && !current;
+  const candidates = slot === null ? [] : roster?.filter(p =>
+    opponentCourtRole(p) && (allowStarterSwap
+      || p.number === lu.nums[slot] || !lu.nums.includes(p.number)))
     .sort((a, b) => compareJerseys(a.number, b.number));
   const liberoCards = roster?.filter(p => p.role === 'libero').sort((a, b) => compareJerseys(a.number, b.number));
   const suggestedRoles = slot === null || roster === undefined ? []
@@ -195,11 +200,26 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
   const others = candidates?.filter(p => !suggested.includes(p)) ?? [];
   const put = (num: string, role = slot === null ? 'S' as OppRole : lu.roles[slot]) => {
     if (slot === null) return;
-    const nums = [...lu.nums]; nums[slot] = num;
-    const roles = [...lu.roles]; roles[slot] = role;
+    const next = allowStarterSwap
+      ? placeOpponentStarter(lu, slot, num, role)
+      : {
+        ...lu,
+        nums: lu.nums.map((n, i) => i === slot ? num : n),
+        roles: lu.roles.map((r, i) => i === slot ? role : r),
+      };
+
+    if (!next) return;
+
+    const { nums, roles } = next;
     const restoreReplacements = reapplyLiberoDefaults.current && nums.every(Boolean);
     if (restoreReplacements) reapplyLiberoDefaults.current = false;
-    setLu({ ...lu, nums, roles, libero: restoreReplacements ? { ...lib, replaces: defaultOppReplaces(roles) } : lib });
+
+    setLu({
+      ...next,
+      libero: restoreReplacements
+        ? { ...next.libero, replaces: defaultOppReplaces(roles) }
+        : next.libero,
+    });
     setDraft('');
     for (let k = 1; k <= 6; k++) { const i = (slot + k) % 6; if (!nums[i]) { setSlot(i); return; } }
     setSlot(null);
@@ -251,11 +271,15 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
   const liberoComplete = lib.mode === 'none'
     || (!pending && !!lib.rec && lib.replaces.length > 0 && (lib.mode === 'one' || (!!lib.def && lib.def !== lib.rec)));
   const canGo = filled === 6 && liberoComplete && (roster === undefined || validOpponentLineup(lu, roster));
-  const pickBtn = (p: OpponentRosterPlayer, suggested: boolean) => (
-    <LineupPlayerCard key={p.id} number={p.number} name={p.name} role={p.role} side="opponent"
-      suggested={suggested} selected={slot !== null && p.number === lu.nums[slot]}
-      onPick={() => put(p.number, opponentCourtRole(p))} />
-  );
+  const pickBtn = (p: OpponentRosterPlayer, suggested: boolean) => {
+    const at = lu.nums.indexOf(p.number);
+    const here = slot !== null && at === slot;
+
+    return <LineupPlayerCard key={p.id} number={p.number} name={p.name} role={p.role} side="opponent"
+      suggested={suggested} selected={here}
+      occupiedPosition={allowStarterSwap && at >= 0 && !here ? at + 1 : undefined}
+      onPick={() => put(p.number, opponentCourtRole(p))} />;
+  };
   const replaceMode = filled === 6 && slot === null && anyLibero && !pending;
   const label = (text: string, accent = false) => (
     <span className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${accent ? 'text-secondary' : 'text-mute'}`}>{text}</span>

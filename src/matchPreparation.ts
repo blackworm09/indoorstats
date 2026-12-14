@@ -2,6 +2,7 @@ import type { GameState, SetLineup, OppLineup } from './types';
 import { activePlayers, validLineup } from './roster';
 import { validOpponentLineup, validOpponentRoster } from './opponentRoster';
 import { validPreparedMatch } from './storage';
+import { currentSetNumber, isMatchOver } from './utils';
 
 // IDS-146: the new prepared-match flow must never overwrite a played set, pending rally,
 // or the first-serve decision of a match already entered through the live screen.
@@ -46,4 +47,19 @@ export function confirmOpponentPreparation(state: GameState, id: string, lineup:
     || !validOpponentRoster(roster) || !validOpponentLineup(lineup, roster)
     || Object.keys(state.oppLineups ?? {}).length) return null;
   return { ...state, oppLineups: { 1: { ...lineup, capture: { kind: 'start' } } } };
+}
+
+// IDS-146 RV-B04: an enabled opponent scout requires a confirmed
+// opponent lineup for each new, unplayed subsequent set.
+// Never retroactively impose preparation on an already played set.
+export function requiresOpponentPreparation(state: GameState): boolean {
+  const set = currentSetNumber(state);
+
+  return set >= 2 && set <= 5
+    && !isMatchOver(state.sets)
+    && state.oppScout === true
+    && !state.oppLineups?.[set]
+    && !state.events.some(event => event.set === set)
+    && state.pending?.set !== set
+    && state.lastRally?.set !== set;
 }

@@ -86,3 +86,38 @@ export function commitRosterDraft(
   if (plan.kind !== 'ready') return plan;
   return persist(state, plan.next) ? { kind: 'saved', state: plan.next } : { kind: 'failed' };
 }
+
+// IDS-146 B06.1: a clean roster is not an unfinished editor.
+// Check raw input too: a save plan can ignore unselected pool entries.
+export function isRosterDraftFullySaved(
+  state: GameState,
+  draft: RosterDraft,
+  pool: readonly Player[],
+): boolean {
+  if (planRosterSave(state, draft).kind !== 'unchanged') return false;
+
+  const canonical = createRosterDraft(state, pool);
+
+  if (draft.opponent !== canonical.opponent
+    || draft.date !== canonical.date
+    || draft.subLimit !== canonical.subLimit
+    || draft.selected.length !== canonical.selected.length
+    || new Set(draft.selected).size !== draft.selected.length
+    || !canonical.selected.every(id => draft.selected.includes(id))
+    || draft.players.length !== canonical.players.length
+    || new Set(draft.players.map(p => p.id)).size !== draft.players.length
+    || new Set(canonical.players.map(p => p.id)).size !== canonical.players.length) {
+    return false;
+  }
+
+  return draft.players.every(player => {
+    const saved = canonical.players.find(p => p.id === player.id);
+
+    return !!saved
+      && player.name === saved.name
+      && player.number === saved.number
+      && player.role === saved.role
+      && player.slot === saved.slot
+      && player.onCourt === saved.onCourt;
+  });
+}

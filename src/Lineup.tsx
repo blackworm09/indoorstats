@@ -20,6 +20,7 @@ interface LineupSheetProps {
   setNum: number;
   initial: SetLineup;
   onSave: (lineup: SetLineup, scoutOpp: boolean) => void;
+  requiredOpponent?: boolean;
   onClose: ((dirty?: boolean) => void) | null; // null = must set a lineup first
   onBackToRoster?: (lineup: SetLineup, editor: StartingLineupEditor) => void;
   onPause?: (draft: OwnLineupDraft) => void;
@@ -69,7 +70,7 @@ function initialLineup(initial: SetLineup, players: Player[]): SetLineup {
   return { ...next, liberoReplaces: reconcileLiberoReplaces(next, next.positions, players, custom).replaces };
 }
 
-export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackToRoster, onPause, initialEditor, setup }: LineupSheetProps) {
+export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackToRoster, onPause, initialEditor, setup, requiredOpponent = false }: LineupSheetProps) {
   const editor = initialEditor ?? setup?.editor;
   const [lineup, setLineup] = useState<SetLineup>(() => editor ? initial : initialLineup(initial, players));
   const [customLiberoReplaces, setCustomLiberoReplaces] = useState(() => editor?.customLiberoReplaces ?? hasCustomLiberoReplaces(lineup, players));
@@ -400,12 +401,12 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
             {setup?.nextOpponent && <SetupLink data-scout-opp target="Opponent starting lineup" direction="forward"
               onClick={() => canGo && onSave(lineup, true)} disabled={!canGo}
               className="min-h-14 min-w-0 px-3 rounded-lg border-[1.5px] border-secondary text-secondary font-display font-bold uppercase disabled:opacity-35" />}
-            {!setup && <button onClick={() => canGo && onSave(lineup, true)} disabled={!canGo} data-scout-opp
+            {!setup && !requiredOpponent && <button onClick={() => canGo && onSave(lineup, true)} disabled={!canGo} data-scout-opp
               className="flex-1 min-h-14 min-w-0 break-words px-3 rounded-lg border-[1.5px] border-secondary text-secondary font-display text-base font-bold tracking-[0.1em] uppercase disabled:opacity-35">
               {t('Scout opponent')}
             </button>}
             {!setup?.nextOpponent && <button onClick={() => canGo && onSave(lineup, false)} disabled={!canGo} data-lineup-go
-              className={`${setup ? 'min-w-24 px-4' : 'flex-1'} h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35`}>{filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}</button>}
+              className={`${setup ? 'min-w-24 px-4' : 'flex-1'} h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35`}>{filled < 6 ? `${t('Go')} · ${filled}/6` : requiredOpponent ? t('Opponent starting lineup') : t('Go')}</button>}
         </SetupActionBar>
       </motion.div>
     </div>

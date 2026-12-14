@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { GameState, OppLineup, SetLineup } from '../../src/types';
 import { openLocalData } from '../../src/storage';
-import { initialPreparationStep, reconfirmPreparation, confirmOwnPreparation, confirmOpponentPreparation } from '../../src/matchPreparation';
+import { initialPreparationStep, reconfirmPreparation, confirmOwnPreparation, confirmOpponentPreparation, requiresOpponentPreparation } from '../../src/matchPreparation';
 import { Home, PreparedLineups } from '../../src/Home';
 import { makeGame, point } from '../fixtures/game';
 
@@ -125,5 +125,114 @@ describe('IDS-146 A2 prepared-match flow', () => {
     expect(render(state)).toContain('data-own-lineup');
     const ownConfirmed = confirmOwnPreparation(state,'A',ownLineup,true)!;
     expect(render(ownConfirmed)).toContain('data-opp-lineup');
+  });
+});
+
+describe('IDS-146 RV-B04 subsequent opponent preparation', () => {
+  function later(set: number, overrides: Partial<GameState> = {}): GameState {
+    const history = Array.from({ length: set - 1 }, (_, i) =>
+      i % 2 === 0
+        ? { own: 25, opponent: 10 }
+        : { own: 10, opponent: 25 },
+    );
+
+    return {
+      ...makeGame(),
+      matchId: 'later-match',
+      setHistory: history,
+      sets: {
+        own: history.filter(s => s.own > s.opponent).length,
+        opponent: history.filter(s => s.opponent > s.own).length,
+      },
+      oppScout: true,
+      oppRoster: opponentRoster,
+      oppLineups: { 1: opponentLineup },
+      ...overrides,
+    };
+  }
+
+  const pending = {
+    id: 'r',
+    set: 2,
+    servingTeam: 'own',
+    step: 'our_attack',
+    actions: [],
+    history: [],
+  } as NonNullable<GameState['pending']>;
+
+  it.each([2, 3, 4, 5])(
+    'requires a fresh opponent lineup for set %i',
+    set => {
+      expect(requiresOpponentPreparation(later(set))).toBe(true);
+    },
+  );
+
+  it('retains the obligation after own lineup confirmation', () => {
+    const state = later(2, {
+      lineups: { 1: ownLineup, 2: ownLineup },
+    });
+    expect(requiresOpponentPreparation(state)).toBe(true);
+  });
+
+  it('does not activate opponent scouting for an opt-out match', () => {
+    expect(requiresOpponentPreparation(
+      later(2, { oppScout: false }),
+    )).toBe(false);
+  });
+
+  it('does not require another preparation after match completion', () => {
+    const state = later(4, {
+      sets: { own: 3, opponent: 0 },
+      setHistory: Array.from({ length: 3 }, () => ({
+        own: 25, opponent: 10,
+      })),
+    });
+    expect(requiresOpponentPreparation(state)).toBe(false);
+  });
+
+  it('accepts a confirmed opponent lineup in the current set', () => {
+    const state = later(2, {
+      oppLineups: { 1: opponentLineup, 2: opponentLineup },
+    });
+    expect(requiresOpponentPreparation(state)).toBe(false);
+  });
+
+  it('does not retroactively block an already played legacy set', () => {
+    const state = later(2, {
+      matchId: undefined,
+      events: [point('played', 'own', 2)],
+    });
+    expect(requiresOpponentPreparation(state)).toBe(false);
+  });
+
+  it('does not replace a current pending rally with preparation', () => {
+    expect(requiresOpponentPreparation(
+      later(2, { pending }),
+    )).toBe(false);
+  });
+
+  it('does not replace a current last-rally snapshot', () => {
+    const state = later(2, {
+      lastRally: { set: 2, rallyId: 'r', pending },
+    });
+    expect(requiresOpponentPreparation(state)).toBe(false);
+  });
+
+  it('does not confuse previous-set events with current-set play', () => {
+    const state = later(2, {
+      events: [point('previous', 'own', 1)],
+      lastRally: {
+        set: 1,
+        rallyId: 'r',
+        pending: { ...pending, set: 1 },
+      },
+    });
+    expect(requiresOpponentPreparation(state)).toBe(true);
+  });
+
+  it('leaves the existing first-set preparation contract unchanged', () => {
+    const state = draft('A', true);
+    expect(requiresOpponentPreparation(state)).toBe(false);
+    expect(initialPreparationStep(state)).toBe('own');
   });
 });

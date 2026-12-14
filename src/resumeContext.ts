@@ -51,6 +51,42 @@ export type MatchResume = {
   version: 1; matchId: string | null; set: number; location: ResumeLocation; review?: AnalysisLocation;
 };
 
+export type LiveResumeLocation = Extract<ResumeLocation, { page: 'live' }>;
+
+export type RestoredLiveSnapshot = {
+  matchId: string | null;
+  set: number;
+  location: LiveResumeLocation;
+};
+
+export function bindRestoredLive(
+  state: GameState, location: LiveResumeLocation | undefined,
+): RestoredLiveSnapshot | undefined {
+  return location ? {
+    matchId: state.matchId ?? null,
+    set: (state.setHistory?.length ?? 0) + 1,
+    location,
+  } : undefined;
+}
+
+export function readRestoredLive(
+  state: GameState, snapshot: RestoredLiveSnapshot | undefined,
+): LiveResumeLocation | undefined {
+  return snapshot?.matchId === (state.matchId ?? null)
+    && snapshot.set === (state.setHistory?.length ?? 0) + 1
+    ? snapshot.location : undefined;
+}
+
+export function consumeRestoredEditor(
+  state: GameState, snapshot: RestoredLiveSnapshot | undefined,
+  ...kinds: LiveEditorDraft['kind'][]
+): RestoredLiveSnapshot | undefined {
+  const location = readRestoredLive(state, snapshot);
+  if (!snapshot || !location) return undefined;
+  if (!location.editor || !kinds.includes(location.editor.kind)) return snapshot;
+  return { ...snapshot, location: { ...location, editor: undefined } };
+}
+
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const text = (v: unknown): v is string => typeof v === 'string';
 const list = (v: unknown, check: (entry: unknown) => boolean): boolean => Array.isArray(v) && v.every(check);
@@ -139,7 +175,9 @@ export function analysisResumeLocation(state: GameState): AnalysisLocation | und
   const review = ownedResume(state)?.review;
   if (analysis(review)) return review;
   const saved = resumeLocation(state);
-  return saved?.page === 'analysis' ? saved : undefined;
+  if (saved?.page === 'analysis') return saved;
+  // A paused editor can also carry its previous analysis context.
+  return saved?.page === 'live' ? saved.analysis : undefined;
 }
 
 export function resumeLocation(state: GameState): ResumeLocation | undefined {

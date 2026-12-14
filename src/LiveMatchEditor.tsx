@@ -8,7 +8,7 @@ import { activePlayers, hasPlayerReference } from './roster';
 import { buttonClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { useBackdropCancel } from './useBackdropCancel';
-import { commitRosterDraft, createRosterDraft, planRosterSave, type RosterDraft } from './rosterAutosave';
+import { commitRosterDraft, createRosterDraft, isRosterDraftFullySaved, planRosterSave, type RosterDraft } from './rosterAutosave';
 import type { GameState, Player } from './types';
 import { playerLabel } from './utils';
 
@@ -21,7 +21,7 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
   teamName?: string;
   onSave: (expected: GameState, next: GameState) => boolean;
   initialDraft?: RosterDraft;
-  onPause?: (draft: RosterDraft) => void;
+  onPause?: (draft?: RosterDraft) => void;
   onClose: () => void;
   getSavedState: () => GameState;
   isStorageCurrent: () => boolean;
@@ -157,6 +157,24 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
     change({ players: current.players.map(p => p.id === player.id ? edited : p) }, previous.role !== edited.role);
   }
 
+  // IDS-146 B06.1: keep real drafts, not an already saved dialog.
+  // Never force another roster commit just to navigate Home.
+  function pauseRoster() {
+    if (!onPause || decisionRef.current) return;
+
+    const current = draftRef.current;
+    const base = baseRef.current;
+
+    const clean = !saveFailed
+      && lastFailure.current === null
+      && latestState.current === base
+      && getSavedState() === base
+      && isStorageCurrent()
+      && isRosterDraftFullySaved(base, current, teamPlayers);
+
+    onPause(clean ? undefined : current);
+  }
+
   function requestClose() {
     if (decisionRef.current) return;
     if (tryCommit()) onClose();
@@ -187,7 +205,7 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
           <h2 id="live-roster-title" className="min-w-0 break-words font-display text-3xl font-bold uppercase">
             {t('Own match roster')} · <span className="text-primary">{state.teamName || teamName || t('Team')}</span>
           </h2>
-          {onPause ? <MatchHomeButton onHome={() => { if (!decisionRef.current) onPause(draftRef.current); }} />
+          {onPause ? <MatchHomeButton onHome={pauseRoster} />
             : <button type="button" className={`${buttonClass} shrink-0 !px-3`} aria-label={t('Close roster')} onClick={requestClose}><X aria-hidden="true" className="size-6" /></button>}
         </header>
         <div className="min-h-0 overflow-y-auto p-4 space-y-4">

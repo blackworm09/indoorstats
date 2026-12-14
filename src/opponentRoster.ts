@@ -115,3 +115,40 @@ export function validOpponentRosterEvent(court: OppCourt, roster: OpponentRoster
   if (event.kind === 'oppLibero') return validOpponentLibero(event.libero, roster);
   return true;
 }
+
+// IDS-146 RV-B05: move or swap a known opponent starter.
+// A libero replacement follows the affected player's position.
+export function placeOpponentStarter(
+  lineup: OppLineup,
+  slot: number,
+  number: string,
+  role: OppRole,
+): OppLineup | null {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= 6
+    || !number || number === '?'
+    || lineup.nums.length !== 6 || lineup.roles.length !== 6
+    || lineup.nums.filter(n => n === number).length > 1) return null;
+
+  const nums = [...lineup.nums];
+  const roles = [...lineup.roles];
+  const existing = nums.indexOf(number);
+  let libero = lineup.libero;
+
+  if (existing >= 0 && existing !== slot) {
+    nums[existing] = nums[slot];
+    roles[existing] = roles[slot];
+
+    if (libero.mode !== 'none') {
+      libero = {
+        ...libero,
+        replaces: libero.replaces.map(s =>
+          s === existing ? slot : s === slot ? existing : s),
+      };
+    }
+  }
+
+  nums[slot] = number;
+  roles[slot] = role;
+
+  return { ...lineup, nums, roles, libero };
+}

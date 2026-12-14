@@ -269,3 +269,154 @@ describe('existing behavior characterization, not a normative rule', () => {
     expect(state).toEqual(original);
   });
 });
+
+describe('IDS-146 RV-B03 set completion integrity', () => {
+  const identity = { matchId: 'match-a', set: 2 };
+
+  const secondSet = () => ({
+    ...makeState(
+      [ownWin],
+      { own: 1, opponent: 0 },
+      { own: 25, opponent: 10 },
+    ),
+    matchId: 'match-a',
+  });
+
+  it('rejects repeated completion of the same confirmed set', () => {
+    const initial = secondSet();
+    const once = completeSet(initial, 'own', identity);
+    const twice = completeSet(once, 'own', identity);
+    const three = completeSet(twice, 'own', identity);
+
+    expect(once.sets).toEqual({ own: 2, opponent: 0 });
+    expect(once.setHistory).toEqual([
+      ownWin, { own: 25, opponent: 10 },
+    ]);
+    expect(twice).toBe(once);
+    expect(three).toBe(once);
+  });
+
+  it('rejects another completion after a match has ended', () => {
+    const initial = makeState(
+      [ownWin, ownWin],
+      { own: 2, opponent: 0 },
+      ownWin,
+    );
+    const finished = completeSet(initial, 'own');
+
+    expect(finished.sets).toEqual({ own: 3, opponent: 0 });
+    expect(completeSet(finished, 'own')).toBe(finished);
+    expect(completeSet(finished, 'opponent')).toBe(finished);
+  });
+
+  it.each([0, 10])('rejects a tied set at %i points', points => {
+    const initial = makeState(
+      [ownWin],
+      { own: 1, opponent: 0 },
+      { own: points, opponent: points },
+    );
+
+    expect(completeSet(initial, 'own')).toBe(initial);
+    expect(completeSet(initial, 'opponent')).toBe(initial);
+  });
+
+  it('rejects awarding a set to the trailing side', () => {
+    const initial = makeState(
+      [ownWin],
+      { own: 1, opponent: 0 },
+      opponentWin,
+    );
+
+    expect(completeSet(initial, 'own')).toBe(initial);
+  });
+
+  it('rejects a stale set identity even when the new set has a winner', () => {
+    const initial = {
+      ...makeState(
+        [ownWin, ownWin],
+        { own: 2, opponent: 0 },
+        ownWin,
+      ),
+      matchId: 'match-a',
+    };
+
+    expect(completeSet(initial, 'own', identity)).toBe(initial);
+  });
+
+  it('rejects a confirmation belonging to another match', () => {
+    const initial = { ...secondSet(), matchId: 'match-b' };
+
+    expect(completeSet(initial, 'own', identity)).toBe(initial);
+  });
+
+  it('finishes the fifth set for the opponent exactly once', () => {
+    const initial = {
+      ...makeState(
+        [ownWin, opponentWin, ownWin, opponentWin],
+        { own: 2, opponent: 2 },
+        { own: 14, opponent: 16 },
+      ),
+      matchId: 'match-a',
+    };
+
+    const expected = { matchId: 'match-a', set: 5 };
+    const finished = completeSet(initial, 'opponent', expected);
+
+    expect(finished.sets).toEqual({ own: 2, opponent: 3 });
+    expect(finished.setHistory).toHaveLength(5);
+    expect(finished.setHistory.at(-1)).toEqual({
+      own: 14, opponent: 16,
+    });
+    expect(completeSet(finished, 'opponent', expected)).toBe(finished);
+  });
+
+  it('preserves valid completion of a legacy match without matchId', () => {
+    const initial = makeState(
+      [ownWin],
+      { own: 1, opponent: 0 },
+      ownWin,
+    );
+
+    const completed = completeSet(initial, 'own', {
+      matchId: null,
+      set: 2,
+    });
+
+    expect(completed.sets).toEqual({ own: 2, opponent: 0 });
+    expect(completed.setHistory).toHaveLength(2);
+  });
+
+  it('allows a fresh confirmation of a deliberately reopened set', () => {
+    const initial = secondSet();
+    const completed = completeSet(initial, 'own', identity);
+
+    const reopened = {
+      ...completed,
+      setHistory: completed.setHistory.slice(0, -1),
+      sets: { own: 1, opponent: 0 },
+    };
+
+    const confirmedAgain = completeSet(reopened, 'own', identity);
+
+    expect(confirmedAgain.sets).toEqual({ own: 2, opponent: 0 });
+    expect(confirmedAgain.setHistory).toEqual(completed.setHistory);
+  });
+
+  it('preserves an intentional manual early completion at 10-8', () => {
+    const initial = {
+      ...makeState(
+        [ownWin],
+        { own: 1, opponent: 0 },
+        { own: 10, opponent: 8 },
+      ),
+      matchId: 'match-a',
+    };
+
+    const completed = completeSet(initial, 'own', identity);
+
+    expect(completed.sets).toEqual({ own: 2, opponent: 0 });
+    expect(completed.setHistory.at(-1)).toEqual({
+      own: 10, opponent: 8,
+    });
+  });
+});

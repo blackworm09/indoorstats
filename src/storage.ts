@@ -4,7 +4,7 @@ import { validateRoster, validRosterIdentities } from './roster';
 import { withTestTeams } from './testTeams';
 import { validOpponentRoster } from './opponentRoster';
 import { isMatchOver, validMatchDate } from './utils';
-import { isResumeLocation, isSetupDraft, resumeLocation, type MatchResume, type ResumeLocation, type SetupDraft } from './resumeContext';
+import { analysisResumeLocation, isResumeLocation, isSetupDraft, resumeLocation, type MatchResume, type ResumeLocation, type SetupDraft } from './resumeContext';
 
 export interface Team { id: string; name: string; players: Player[]; subLimit: number; lastLineup?: SetLineup | null; isDefault?: boolean }
 export interface SavedMatch { id: string; teamId: string | null; teamName: string; savedAt: number; state: GameState }
@@ -298,9 +298,26 @@ export function openLocalData() {
       const stored = currentState();
       if (!lifecycleReady() || !stored || !hasStoredMatch(stored) || !match(next)
         || (stored.matchId ?? null) !== (next.matchId ?? null) || !canPause(next, location, next.matchId ?? null)) return false;
+      // IDS-146 B06: resuming Live must not discard a saved analysis
+      // preference when the same match is paused again.
+      // Resolve against the new match/set, never against stale metadata
+      // retained only by an earlier in-memory GameState.
+      const priorReview = location.page !== 'analysis'
+        && !(location.page === 'live' && location.analysis)
+        ? analysisResumeLocation({ ...next, resume: stored.resume })
+        : undefined;
+
       const resume = fromSavedAnalysis && location.page === 'analysis'
         ? reviewEnvelope({ ...next, resume: stored.resume }, location, next.matchId ?? null)
-        : envelope(next, location);
+        : {
+          ...envelope(next, location),
+          ...(priorReview ? {
+            review: {
+              ...priorReview,
+              selection: location.page === 'live' ? location.selection : undefined,
+            },
+          } : {}),
+        };
       return commit(MATCH_KEY, active, structuredClone({ ...next, resume, archivedMatches: modernArchives(),
         lifecycle: active.value?.lifecycle, creationDraft: active.value?.creationDraft }));
     },

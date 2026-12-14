@@ -44,9 +44,28 @@ export function getSetEndWinner(
 }
 
 // Preserve the confirmed set transition, including manual completion.
-export function completeSet(state: GameState, winner: TeamSide): GameState {
+export function completeSet(
+  state: GameState,
+  winner: TeamSide,
+  expected?: { matchId: string | null; set: number },
+): GameState {
   const s = currentSetNumber(state);
+
+  // IDS-146 RV-B03: reject stale or repeated set confirmations.
+  if (isMatchOver(state.sets) || s > 5) return state;
+
+  if (expected && (
+    expected.matchId !== (state.matchId ?? null)
+    || expected.set !== s
+  )) return state;
+
   const sc = scoreForSet(state.events, s);
+  const other: TeamSide = winner === 'own' ? 'opponent' : 'own';
+
+  // Manual early completion remains possible, but never a tie
+  // or a set awarded to the side that is not leading.
+  if (sc[winner] <= sc[other]) return state;
+
   const sets = { ...state.sets, [winner]: state.sets[winner] + 1 };
   return {
     ...state,

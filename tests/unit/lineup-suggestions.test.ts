@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { OppLineupSheet } from '../../src/OppViews';
 import { suggestStartingRoles } from '../../src/lineupSuggestions';
 import { emptyOppLineup } from '../../src/opp';
+import { placeOpponentStarter, validOpponentLineup } from '../../src/opponentRoster';
 import type { OppRole, OpponentRosterPlayer } from '../../src/types';
 
 type Anchor = OppRole | undefined;
@@ -64,5 +65,139 @@ describe('IDS-146 A3.2 starting lineup suggestions', () => {
     const manual = renderToStaticMarkup(createElement(OppLineupSheet, props));
     expect(manual).toContain('data-keypad');
     expect(manual).not.toContain('data-lineup-suggested');
+  });
+});
+
+const b05Roles = [
+  'setter', 'outside', 'middle', 'opposite',
+  'outside', 'middle', 'outside', 'libero',
+] as const;
+
+const b05Roster: OpponentRosterPlayer[] = b05Roles.map((role, i) => ({
+  id: `opp-b05-${i + 1}`,
+  number: String(i + 1),
+  name: `Player ${i + 1}`,
+  role,
+}));
+
+const b05Partial = {
+  ...emptyOppLineup(),
+  nums: ['1', '2', '3', '4', '', '6'],
+};
+
+const b05Full = {
+  ...b05Partial,
+  nums: ['1', '2', '3', '4', '5', '6'],
+};
+
+function b05Card(html: string, number: number) {
+  return [...html.matchAll(
+    /data-lineup-player-card="opponent"[^]*?<\/button>/g,
+  )].map(match => match[0]).find(
+    card => card.includes(`title="Player ${number}"`),
+  );
+}
+
+describe('IDS-146 RV-B05 occupied opponent starters', () => {
+  it('B05_RED occupied suggested card remains available', () => {
+    const html = renderToStaticMarkup(createElement(OppLineupSheet, {
+      setNum: 2,
+      initial: b05Partial,
+      roster: b05Roster,
+      onSave: () => {},
+      onClose: () => {},
+    }));
+
+    const occupied = b05Card(html, 2);
+
+    expect(occupied, 'B05_OCCUPIED_CARD_MISSING').toBeDefined();
+    expect(occupied).toContain('data-lineup-suggested="1"');
+    expect(occupied).toContain('opacity-35');
+    expect(occupied).toContain('P2');
+    expect(occupied).not.toContain('disabled=""');
+    expect(b05Card(html, 5)).toBeDefined();
+  });
+});
+
+describe('IDS-146 RV-B05 safe opponent position changes', () => {
+  const libero = {
+    mode: 'one' as const,
+    rec: '8',
+    def: '',
+    replaces: [2, 5],
+  };
+
+  it('keeps already assigned players excluded in current-court mode', () => {
+    const html = renderToStaticMarkup(createElement(OppLineupSheet, {
+      setNum: 2, initial: b05Partial, roster: b05Roster,
+      current: true, onSave: () => {}, onClose: () => {},
+    }));
+
+    expect(b05Card(html, 2)).toBeUndefined();
+    expect(b05Card(html, 5)).toBeDefined();
+  });
+
+  it('keeps the player of the edited slot selected and undimmed', () => {
+    const html = renderToStaticMarkup(createElement(OppLineupSheet, {
+      setNum: 2, initial: b05Full, roster: b05Roster,
+      editor: {
+        lineup: b05Full, slot: 1, number: '', liberoNumber: '',
+        pending: null, phase: null, reapplyReplacements: false,
+      },
+      onSave: () => {}, onClose: () => {},
+    }));
+
+    const selected = b05Card(html, 2);
+    expect(selected).toBeDefined();
+    // aria-pressed precedes the card data attribute in the markup.
+    expect(html).toMatch(/aria-pressed="true" data-lineup-player-card="opponent"/);
+    expect(selected).not.toContain('opacity-35');
+  });
+
+  it('moves an assigned player into an empty slot and frees the old slot', () => {
+    const before = { ...b05Partial, libero };
+    const snapshot = JSON.stringify(before);
+
+    const next = placeOpponentStarter(before, 4, '3', 'MB')!;
+
+    expect(next.nums).toEqual(['1', '2', '', '4', '3', '6']);
+    expect(next.roles[4]).toBe('MB');
+    expect(next.libero.replaces).toEqual([4, 5]);
+    expect(JSON.stringify(before)).toBe(snapshot);
+  });
+
+  it('swaps two assigned players with their roles and libero references', () => {
+    const before = { ...b05Full, libero };
+    const snapshot = JSON.stringify(before);
+
+    const next = placeOpponentStarter(before, 1, '3', 'MB')!;
+
+    expect(next.nums).toEqual(['1', '3', '2', '4', '5', '6']);
+    expect(next.roles).toEqual(['S', 'MB', 'OH', 'OPP', 'OH', 'MB']);
+    expect(next.libero).toEqual({ ...libero, replaces: [1, 5] });
+    expect(validOpponentLineup(next, b05Roster)).toBe(true);
+    expect(JSON.stringify(before)).toBe(snapshot);
+  });
+
+  it('retains the existing behavior for an unassigned reserve', () => {
+    const before = { ...b05Full, libero };
+    const next = placeOpponentStarter(before, 4, '7', 'OH')!;
+
+    expect(next.nums).toEqual(['1', '2', '3', '4', '7', '6']);
+    expect(next.libero).toEqual(libero);
+    expect(validOpponentLineup(next, b05Roster)).toBe(true);
+  });
+
+  it('rejects invalid slots and ambiguous duplicate identities', () => {
+    expect(placeOpponentStarter(b05Full, 6, '7', 'OH')).toBeNull();
+    expect(placeOpponentStarter(b05Full, -1, '7', 'OH')).toBeNull();
+    expect(placeOpponentStarter(b05Full, 4, '?', 'OH')).toBeNull();
+
+    const duplicate = {
+      ...b05Full,
+      nums: ['1', '2', '3', '4', '2', '6'],
+    };
+
+    expect(placeOpponentStarter(duplicate, 0, '2', 'OH')).toBeNull();
   });
 });

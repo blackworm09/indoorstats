@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveMatchEditor } from '../../src/LiveMatchEditor';
 import { renderRallyTrail } from '../../src/RallyView';
 import { t } from '../../src/i18n';
-import { commitRosterDraft, createRosterDraft, planRosterSave, type RosterDraft } from '../../src/rosterAutosave';
+import { commitRosterDraft, createRosterDraft, isRosterDraftFullySaved, planRosterSave, type RosterDraft } from '../../src/rosterAutosave';
 import { activePlayers } from '../../src/roster';
 import { calculateStats } from '../../src/utils';
 import { openLocalData } from '../../src/storage';
@@ -340,5 +340,106 @@ describe('IDS-125 RV-B02 · no-op recovery checks the confirmed storage snapshot
       getSavedState: () => base, isStorageCurrent: local.isActiveCurrent,
     }));
     expect(html).toContain(t('Roster not saved'));
+  });
+});
+
+describe('IDS-146 B06.1 saved roster resume', () => {
+  it('recognizes a clean roster including its existing bench', () => {
+    const base = makeGame();
+    const draft = createRosterDraft(base, bench);
+
+    expect(isRosterDraftFullySaved(base, draft, bench)).toBe(true);
+  });
+
+  it('recognizes a successfully committed roster edit', () => {
+    const base = makeGame();
+    const changed = {
+      ...createRosterDraft(base, bench),
+      subLimit: base.subLimit + 1,
+    };
+
+    const plan = planRosterSave(base, changed);
+    expect(plan.kind).toBe('ready');
+
+    if (plan.kind !== 'ready') throw new Error('Invalid fixture');
+
+    const normalized = createRosterDraft(plan.next, bench);
+
+    expect(isRosterDraftFullySaved(plan.next, normalized, bench)).toBe(true);
+    expect(isRosterDraftFullySaved(base, changed, bench)).toBe(false);
+  });
+
+  it('retains incomplete and invalid raw input', () => {
+    const base = makeGame();
+    const draft = createRosterDraft(base, bench);
+
+    expect(isRosterDraftFullySaved(base, {
+      ...draft, opponent: '',
+    }, bench)).toBe(false);
+
+    expect(isRosterDraftFullySaved(base, {
+      ...draft, date: '',
+    }, bench)).toBe(false);
+  });
+
+  it('retains unsaved edits of unselected bench players', () => {
+    const base = makeGame();
+    const draft = edit(createRosterDraft(base, bench),
+      'G', { name: 'Unsaved bench name' });
+
+    expect(planRosterSave(base, draft).kind).toBe('unchanged');
+    expect(isRosterDraftFullySaved(base, draft, bench)).toBe(false);
+  });
+
+  it('retains a new unselected player absent from confirmed storage', () => {
+    const base = makeGame();
+    const draft = createRosterDraft(base, bench);
+
+    const extra = {
+      ...draft,
+      players: [...draft.players, player('New', '99')],
+    };
+
+    expect(planRosterSave(base, extra).kind).toBe('unchanged');
+    expect(isRosterDraftFullySaved(base, extra, bench)).toBe(false);
+  });
+
+  it('does not discard a raw opponent value normalized by the save plan', () => {
+    const base = makeGame();
+    const draft = {
+      ...createRosterDraft(base, bench),
+      opponent: ' ' + base.opponentName + ' ',
+    };
+
+    expect(planRosterSave(base, draft).kind).toBe('unchanged');
+    expect(isRosterDraftFullySaved(base, draft, bench)).toBe(false);
+  });
+
+  it('accepts different display ordering without losing identities', () => {
+    const base = makeGame();
+    const draft = createRosterDraft(base, bench);
+
+    const reordered = {
+      ...draft,
+      players: [...draft.players].reverse(),
+      selected: [...draft.selected].reverse(),
+    };
+
+    expect(isRosterDraftFullySaved(base, reordered, bench)).toBe(true);
+  });
+
+  it('rejects duplicate or unknown draft identities', () => {
+    const base = makeGame();
+    const draft = createRosterDraft(base, bench);
+
+    expect(isRosterDraftFullySaved(base, {
+      ...draft,
+      selected: [...draft.selected, draft.selected[0]],
+    }, bench)).toBe(false);
+
+    expect(isRosterDraftFullySaved(base, {
+      ...draft,
+      selected: [...draft.selected, 'missing'],
+    }, bench)).toBe(false);
   });
 });
