@@ -7,7 +7,7 @@ import { catAt, effOf, Line, numsOf, OPP_CATS, oppAtRotation, OppCourt, OppSelec
 import { compareJerseys } from './roster';
 import { opponentCourtRole, opponentStartingOrdinals, validOpponentLibero, validOpponentLineup, placeOpponentStarter } from './opponentRoster';
 import { buttonClass, MatchRosterLimitNotice } from './RosterEditor';
-import { PASS_SCALE, TONE_CLASS } from './RallyView';
+import { PASS_SCALE, TONE_CLASS } from './shared/ui/ratingScales';
 import { isExpectedReceiver } from './receptionGuidance';
 import { toggleReplacedSlotByRow } from './liberoSelection';
 import { LineupPlayerCard } from './LineupPlayerCard';
