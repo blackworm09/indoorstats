@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { RotateCcw, RotateCw } from 'lucide-react';
 import { COURT_LAYOUT, Player, ROLE_SHORT, SetLineup } from './types';
 import { playerLabel } from './utils';
-import { InfoDot } from './RallyView';
+import { InfoDot } from './shared/ui/InfoDot';
 import { hasCustomLiberoReplaces, reconcileLiberoReplaces, toggleLiberoReplaceByRow } from './liberoSelection';
 import type { PendingLiberoReplacement } from './liberoSelection';
 import { LineupPlayerCard } from './LineupPlayerCard';

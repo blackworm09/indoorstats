@@ -1,9 +1,9 @@
 import { t } from './i18n';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { RotateCcw, RotateCw, X } from 'lucide-react';
 import {
-  AttackCode, GameState, Grade, MatchEvent, PendingRally, Player, PointReason, RallyStep, RatingCode, ScaleCode, Skill, StatEvent, TeamSide,
+  AttackCode, GameState, MatchEvent, PendingRally, Player, PointReason, RallyStep, RatingCode, ScaleCode, Skill, StatEvent, TeamSide,
   ROLE_LABEL, ROLE_SHORT, COURT_LAYOUT,
 } from './types';
 import { currentSetNumber, legalSubsIn, playerLabel, setterFor, subsUsed } from './utils';
@@ -20,6 +20,10 @@ import { opponentCourtRole, opponentLiberoSwap } from './opponentRoster';
 import { isExpectedReceiver } from './receptionGuidance';
 import type { RallyEditor, RallySelection } from './resumeContext';
 import { MatchHomeButton } from './SetupActionBar';
+import { gradeFor, THEIR_PASS_TO_SERVE } from './domain/ratings/ratings';
+import { InfoDot } from './shared/ui/InfoDot';
+import { ATTACK_SCALE, OPP_ATTACK_SCALE, PASS_SCALE, SERVE_SCALE, THEIR_PASS_SCALE, TONE_BORDER, TONE_CLASS } from './shared/ui/ratingScales';
+import type { ScaleItem, Tone } from './shared/ui/ratingScales';
 
 interface RallyViewProps {
   gameState: GameState;
@@ -42,78 +46,6 @@ interface RallyViewProps {
 }
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-
-// ---------- Rating scales ----------
-// Colour = quality of the action being rated: dark red worst … dark green best
-export type Tone = 'poor' | 'rose' | 'low' | 'neu' | 'good' | 'mid' | 'top';
-export const TONE_CLASS: Record<Tone, string> = {
-  poor: 'bg-[#9F1239] text-white',
-  rose: 'bg-[#F43F5E] text-[#0D0F12]',
-  low: 'bg-[#FDA4AF] text-[#0D0F12]',
-  neu: 'bg-[#262B33] text-[#F5F7FA]',
-  good: 'bg-[#6EE7B7] text-[#0D0F12]',
-  mid: 'bg-[#10B981] text-[#0D0F12]',
-  top: 'bg-[#047857] text-white',
-};
-// Only tappable buttons get a border (lighter shade of the fill).
-export const TONE_BORDER: Record<Tone, string> = {
-  poor: 'border-2 border-[#C81E4E]', rose: 'border-2 border-[#FB7185]', low: 'border-2 border-[#FECDD3]',
-  neu: 'border-2 border-[#4A515C]', good: 'border-2 border-[#A7F3D0]', mid: 'border-2 border-[#34D399]', top: 'border-2 border-[#10B981]',
-};
-
-interface ScaleItem<C extends RatingCode> { code: C; sym: string; label: string; tone: Tone; info: string; dataCode?: string }
-
-export const SERVE_SCALE: ScaleItem<ScaleCode>[] = [
-  { code: '=', sym: '=', label: 'Error', tone: 'poor', info: 'Serve error. +1 them.' },
-  { code: '-', sym: '−', label: 'Negative', tone: 'low', info: 'They pass # or +. All options for them.' },
-  { code: '!', sym: '!', label: 'OK', tone: 'neu', info: 'They pass !. No quick for them.' },
-  { code: '+', sym: '+', label: 'Positive', tone: 'good', info: 'They pass −. High ball only for them.' },
-  { code: '/', sym: '/', label: 'Overpass', tone: 'mid', info: 'They send it straight back. Free ball: our attack next.' },
-  { code: '#', sym: '#', label: 'Ace', tone: 'top', info: '+1 us.' },
-];
-
-export const PASS_SCALE: ScaleItem<ScaleCode>[] = [
-  { code: '=', sym: '=', label: 'Error', tone: 'poor', info: 'Aced or reception error. +1 them.' },
-  { code: '/', sym: '/', label: 'Overpass', tone: 'rose', info: "Straight back or can't be attacked. Free ball for them." },
-  { code: '-', sym: '−', label: 'Negative', tone: 'low', info: 'Far off the net or so low the setter must bump. High ball only.' },
-  { code: '!', sym: '!', label: 'OK', tone: 'neu', info: 'High ball inside 3 m. No quick.' },
-  { code: '+', sym: '+', label: 'Positive', tone: 'good', info: 'Setter moves a little. Quick still possible.' },
-  { code: '#', sym: '#', label: 'Perfect', tone: 'top', info: 'Setter has every option.' },
-];
-// Our serve is rated by THEIR pass, on the same scale and colours as our own pass.
-// Stored as a serve stat: THEIR_PASS_TO_SERVE maps their pass to our serve code; oppPass keeps the exact pass.
-export const THEIR_PASS_TO_SERVE: Record<string, ScaleCode> = { '=': '#', '/': '/', '-': '+', '!': '!', '+': '-', '#': '-' };
-export const THEIR_PASS_SCALE: ScaleItem<ScaleCode>[] = [
-  { code: '=', sym: '=', label: 'Error', tone: 'poor', info: 'They are aced or make a reception error. +1 us.', dataCode: '#' },
-  { code: '/', sym: '/', label: 'Overpass', tone: 'rose', info: 'Straight back to us. Free ball: our attack next.', dataCode: '/' },
-  { code: '-', sym: '−', label: 'Negative', tone: 'low', info: 'Far off the net. High ball only for them.', dataCode: '+' },
-  { code: '!', sym: '!', label: 'OK', tone: 'neu', info: 'High ball inside 3 m. No quick for them.', dataCode: '!' },
-  { code: '+', sym: '+', label: 'Positive', tone: 'good', info: 'Setter moves a little. Quick still possible.', dataCode: '-' },
-  { code: '#', sym: '#', label: 'Perfect', tone: 'top', info: 'Their setter has every option.', dataCode: '-' },
-];
-
-export const ATTACK_SCALE: ScaleItem<AttackCode>[] = [
-  { code: 'err', sym: '−', label: 'Error', tone: 'poor', info: 'Out or net. +1 them.' },
-  { code: 'blk', sym: '■', label: 'Blocked', tone: 'rose', info: 'Blocked for a point. +1 them. Counts as an error.' },
-  { code: 'play', sym: '0', label: 'In play', tone: 'neu', info: 'They defend it.' },
-  { code: 'rec', sym: '↺', label: 'Recycle', tone: 'good', info: 'Covered or played back by us. We attack again.' },
-  { code: 'kill', sym: '#', label: 'Kill', tone: 'top', info: '+1 us.' },
-];
-
-export const OPP_ATTACK_SCALE: ScaleItem<AttackCode>[] = [
-  { code: 'err', sym: '−', label: 'Error', tone: 'poor', info: 'Their attack out or net. +1 us.' },
-  { code: 'blk', sym: '■', label: 'We block', tone: 'rose', info: 'We block it for a point. +1 us.' },
-  { code: 'play', sym: '0', label: 'We dig', tone: 'neu', info: 'We dig it. Our attack next.' },
-  { code: 'rec', sym: '↺', label: 'Recycle', tone: 'good', info: 'They keep it alive and attack again.' },
-  { code: 'kill', sym: '#', label: 'Kill', tone: 'top', info: 'Their kill. +1 them.' },
-];
-
-// Coarse grade for the existing reports (stage 4 replaces these with the full scale)
-export function gradeFor(skill: Skill, code: RatingCode): Grade {
-  if (skill === 'attack' || skill === 'set') return code === 'kill' ? 'plus' : code === 'err' || code === 'blk' ? 'minus' : 'zero';
-  if (skill === 'serve') return code === '#' ? 'plus' : code === '=' ? 'minus' : 'zero';
-  return code === '#' || code === '+' ? 'plus' : code === '=' || code === '/' ? 'minus' : 'zero'; // pass
-}
 
 const CODE_TEXT: Record<string, string> = { err: 'error', blk: 'blocked', play: 'in play', rec: 'recycle', kill: 'kill', '-': '−' };
 const codeText = (c: RatingCode) => (CODE_TEXT[c] ? t(CODE_TEXT[c]) : c);
@@ -726,33 +658,6 @@ export function freshRally(servingTeam: TeamSide, set: number): PendingRally {
 }
 
 // ---------- Pieces ----------
-
-export function InfoDot({ text, light }: { text: string; light?: boolean }) {
-  const [open, setOpen] = useState(false);
-  // Closes on its own after 4.5 s, or on the next tap anywhere
-  useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => setOpen(false), 4500);
-    const close = () => setOpen(false);
-    const id = window.setTimeout(() => document.addEventListener('pointerdown', close), 0);
-    return () => { window.clearTimeout(timer); window.clearTimeout(id); document.removeEventListener('pointerdown', close); };
-  }, [open]);
-  return (
-    <span className="relative inline-flex leading-none">
-      {/* Small circle with a ~24px tap area, kept in the corner so it is not hit by accident */}
-      <span role="button" tabIndex={0} aria-label="Info"
-        onClick={e => { e.stopPropagation(); setOpen(o => !o); }}
-        onPointerDown={e => e.stopPropagation()}
-        className="p-[5px] -m-[5px] cursor-pointer inline-flex">
-        <span className={`w-[14px] h-[14px] rounded-full border flex items-center justify-center text-[10px] leading-none italic font-bold font-serif ${light ? 'border-white/45 text-white/75' : 'border-black/30 text-black/55'}`}>i</span>
-      </span>
-      {open && (
-        <span onClick={e => { e.stopPropagation(); setOpen(false); }}
-          className="absolute right-0 bottom-[calc(100%+8px)] z-20 w-52 rounded-lg bg-ink text-[#0B0C0E] px-3 py-2 text-[13px] font-bold leading-snug shadow-2xl normal-case tracking-normal text-left font-sans">{text}</span>
-      )}
-    </span>
-  );
-}
 
 function Scale<C extends RatingCode>({ items, cols, disabled, onPick }: { items: ScaleItem<C>[]; cols: 3 | 5; disabled: boolean; onPick: (c: C) => void }) {
   return (
