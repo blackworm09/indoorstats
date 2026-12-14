@@ -26,6 +26,7 @@ interface RallyViewProps {
   initialSelection?: RallySelection;
   onSelection?: (selection: RallySelection) => void;
   onPause?: (selection: RallySelection) => void;
+  onDismissRestoredEditor?: (editor: RallyEditor, selection: RallySelection) => boolean;
   setPending: (p: PendingRally | null) => void;
   commitRally: (events: MatchEvent[], message: string, snapshot?: PendingRally) => void;
   onSub: (inId: string, outId: string) => void;
@@ -157,7 +158,7 @@ const STEP_TITLE: Record<RallyStep, string> = {
   our_serve: 'Their pass', opp_serve: 'Our pass', our_attack: 'Our attack', opp_attack: 'Their attack',
 };
 
-export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup, onAddOpponentPlayer, initialSelection, onSelection, onPause }: RallyViewProps) {
+export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup, onAddOpponentPlayer, initialSelection, onSelection, onPause, onDismissRestoredEditor }: RallyViewProps) {
   const setNum = currentSetNumber(gameState);
   const stored = gameState.pending && gameState.pending.set === setNum ? gameState.pending : null;
   const rally: PendingRally | null = stored ?? (court.serving ? { ...freshRally(court.serving, setNum), id: `r-${setNum}-${gameState.events.length}` } : null);
@@ -203,6 +204,8 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     onSelection?.({ own: pick, opponent: currentOppPick });
   }, [pick, currentOppPick, onSelection]);
   const pauseEditor = (editor: RallyEditor) => onPause?.({ own: pick, opponent: currentOppPick, editor });
+  const dismissRestored = (candidate?: RallyEditor) => !candidate
+    || onDismissRestoredEditor?.(candidate, { own: pick, opponent: currentOppPick }) !== false;
 
   const roleOf = (id: string) => gameState.players.find(p => p.id === id)?.role;
   const nameOf = (id: string) => {
@@ -456,7 +459,9 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
 
       {oppSubFor !== null && opponentRoster && (
         <OpponentChangeSheet key={oppSubFor} court={oc} roster={opponentRoster} target={oppSubFor} opponentName={gameState.opponentName}
-          onAdd={onAddOpponentPlayer} onClose={closeOpponentSub}
+          onAdd={onAddOpponentPlayer} onClose={() => {
+            if (dismissRestored(restoredOpponentEditor && editor?.kind === 'opponent-change' ? editor : undefined)) closeOpponentSub();
+          }}
           initialPlayer={restoredOpponentEditor && editor?.kind === 'opponent-change' ? editor.adding : undefined}
           onPause={onPause && ((target, adding) => pauseEditor({ kind: 'opponent-change', target, adding }))}
           onPick={(player, target) => {
@@ -474,13 +479,17 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
           }} />
       )}
       {typeof oppSubFor === 'number' && !opponentRoster && (
-        <OppSubSheet c={oc} slot={oppSubFor} onClose={closeOpponentSub}
+        <OppSubSheet c={oc} slot={oppSubFor} onClose={() => {
+          if (dismissRestored(restoredOpponentEditor && editor?.kind === 'opponent-sub' ? editor : undefined)) closeOpponentSub();
+        }}
           initial={restoredOpponentEditor && editor?.kind === 'opponent-sub' ? editor : undefined}
           onPause={onPause && ((number, role) => pauseEditor({ kind: 'opponent-sub', slot: oppSubFor, number, role }))}
           onDone={(num: string, role: OppRole, fix: boolean) => { onOppEvent({ kind: 'oppSub', id: uid('e'), set: setNum, slot: oppSubFor, num, role, ...(fix ? { fix: true } : {}), timestamp: Date.now() }); closeOpponentSub(); }} />
       )}
       {oppLibOpen && (
-        <OppLiberoSheet c={oc} roster={opponentRoster} onClose={closeOpponentLibero}
+        <OppLiberoSheet c={oc} roster={opponentRoster} onClose={() => {
+          if (dismissRestored(restoredOpponentEditor && editor?.kind === 'opponent-libero' ? editor : undefined)) closeOpponentLibero();
+        }}
           initial={restoredOpponentEditor && editor?.kind === 'opponent-libero' ? editor : undefined}
           onPause={onPause && (draft => pauseEditor({ kind: 'opponent-libero', ...draft }))}
           onDone={(l: OppLibero) => { onOppEvent({ kind: 'oppLibero', id: uid('e'), set: setNum, libero: l, timestamp: Date.now() }); closeOpponentLibero(); }} />
@@ -491,7 +500,9 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
             label={nameOf(quickFor)} players={roster} legal={legalFor(quickFor)} blocked={rallyRunning} canError={!!rally}
             used={used} limit={gameState.subLimit}
             onPause={onPause && (() => pauseEditor({ kind: 'quick', playerId: quickFor }))}
-            onError={() => unforcedError(quickFor)} onSub={inId => { onSub(inId, quickFor); setQuickFor(null); }} onClose={() => setQuickFor(null)} />
+            onError={() => unforcedError(quickFor)} onSub={inId => { onSub(inId, quickFor); setQuickFor(null); }} onClose={() => {
+              if (dismissRestored(editor?.kind === 'quick' && editor.playerId === quickFor ? editor : undefined)) setQuickFor(null);
+            }} />
         )}
       </AnimatePresence>
     </div>

@@ -33,7 +33,7 @@ import { usableOpponentLineup, validOpponentLineup, validOpponentRoster, validOp
 import { buttonClass, primaryClass } from './RosterEditor';
 import { FullscreenButton } from './FullscreenButton';
 import { MatchHomeButton } from './SetupActionBar';
-import { analysisResumeLocation, resumeLocation, bindRestoredLive, readRestoredLive, consumeRestoredEditor, type RestoredLiveSnapshot, type LiveEditorDraft, type PreparedDraft, type RallySelection, type ResumeLocation, type SetupDraft } from './resumeContext';
+import { analysisResumeLocation, resumeLocation, bindRestoredLive, readRestoredLive, consumeRestoredEditor, type RestoredLiveSnapshot, type LiveEditorDraft, type PreparedDraft, type RallyEditor, type RallySelection, type ResumeLocation, type SetupDraft } from './resumeContext';
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -840,6 +840,49 @@ export default function App({ local, testTeamInitialization }: {
       () => { lastSaved.current = next; setStorageFailed(false); },
     );
   };
+  // IDS-146 RV-N03: explicit dismissal of a restored rally editor consumes
+  // just that editor. It is not a new match action or a pause to Home.
+  const dismissRestoredRallyEditor = (editor: RallyEditor, selection: RallySelection): boolean => {
+    const next = latestGame.current;
+    const owned = readRestoredLive(next, restoredLiveSnapshot);
+    if (JSON.stringify(owned?.selection?.editor) !== JSON.stringify(editor)) return true;
+    if (view !== 'track' || reviewingFromHome.current || next !== gameState
+      || next !== lastSaved.current || storageFailed || !local.isLifecycleCurrent()) {
+      notify(storageMessage);
+      return false;
+    }
+    const stored = local.active;
+    const saved = stored && resumeLocation(stored);
+    if (!stored || (stored.matchId ?? null) !== (next.matchId ?? null)
+      || currentSetNumber(stored) !== currentSetNumber(next)) {
+      notify(storageMessage);
+      return false;
+    }
+    if ((saved?.page === 'live' || saved?.page === 'analysis') && saved.selection?.editor) {
+      if (JSON.stringify(saved.selection.editor) !== JSON.stringify(editor)) {
+        notify(storageMessage);
+        return false;
+      }
+      const review = analysisResumeLocation(stored);
+      const location: ResumeLocation = saved.page === 'live'
+        ? { ...saved, selection, ...(saved.analysis ? { analysis: { ...(review ?? saved.analysis), selection } } : {}) }
+        : { ...(review ?? saved), selection };
+      if (!local.pauseActive(next, location)) {
+        notify(storageMessage);
+        return false;
+      }
+    } else if (saved && saved.page !== 'live' && saved.page !== 'analysis') {
+      notify(storageMessage);
+      return false;
+    }
+    rallySelection.current = selection;
+    setRestoredLive(prev => {
+      const current = readRestoredLive(next, prev);
+      return current && JSON.stringify(current.selection?.editor) === JSON.stringify(editor)
+        ? bindRestoredLive(next, { ...current, selection }) : prev;
+    });
+    return true;
+  };
   const analysisLocation = (): Extract<ResumeLocation, { page: 'analysis' }> =>
     ({ page: 'analysis', mode: analysisMode, filter: analysisSet, betweenSets,
       selection: reportMatchId || preparationStep || matchOver ? undefined : rallySelection.current });
@@ -1045,6 +1088,7 @@ export default function App({ local, testTeamInitialization }: {
               gameState={gameState}
               initialSelection={restoredLive?.selection} onSelection={selection => { rallySelection.current = selection; }}
               onPause={selection => pauseLive(undefined, selection)}
+              onDismissRestoredEditor={dismissRestoredRallyEditor}
               setPending={setPending}
               commitRally={commitRally}
               onSub={handleSub}
@@ -1183,7 +1227,15 @@ export default function App({ local, testTeamInitialization }: {
               notify(storageMessage);
               return;
             }
-            if (!persistMatch(latestGame.current)) return;
+            // B08: consume only the owned roster draft, retaining the
+            // saved analysis preference and any other rally editor.
+            const next = latestGame.current;
+            const selection = saved.selection?.editor ? saved.selection : rallySelection.current ?? saved.selection;
+            if (next !== lastSaved.current || storageFailed || !local.isLifecycleCurrent()
+              || !local.pauseActive(next, { page: 'live', selection })) {
+              notify(storageMessage);
+              return;
+            }
           }
 
           setRestoredLive(prev => consumeRestoredEditor(latestGame.current, prev, 'roster'));

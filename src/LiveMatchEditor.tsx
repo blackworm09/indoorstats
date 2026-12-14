@@ -8,11 +8,13 @@ import { activePlayers, hasPlayerReference } from './roster';
 import { buttonClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { useBackdropCancel } from './useBackdropCancel';
-import { commitRosterDraft, createRosterDraft, isRosterDraftFullySaved, planRosterSave, type RosterDraft } from './rosterAutosave';
+import { commitRosterDraft, createRosterDraft, isRosterDraftFullySaved, planRosterSave, removeUnconfirmedRosterPlayer, type RosterDraft } from './rosterAutosave';
 import type { GameState, Player } from './types';
 import { playerLabel } from './utils';
 
-type Decision = { kind: 'remove'; id: string; label: string } | { kind: 'discard' };
+type Decision = { kind: 'remove'; id: string; label: string }
+  | { kind: 'remove-draft'; id: string; label: string }
+  | { kind: 'discard' } | { kind: 'revert-inputs' };
 const saveError = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
 
 export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose, getSavedState, isStorageCurrent, initialDraft, onPause, readOnly = false }: {
@@ -48,7 +50,8 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
   const statisticIds = new Set(getSavedState().events.flatMap(e => e.kind === 'stat' ? [e.playerId] : []));
   const plan = planRosterSave(baseRef.current, draft, approvedRemovals.current);
   const saved = !saveFailed && plan.kind === 'unchanged' && getSavedState() === baseRef.current
-    && state === baseRef.current && isStorageCurrent();
+    && state === baseRef.current && isStorageCurrent()
+    && isRosterDraftFullySaved(baseRef.current, draft, teamPlayers);
   const visibleProblem = problem ?? (saveFailed ? saveError : null);
 
   function update(next: RosterDraft) {
@@ -143,6 +146,16 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
     change({ players: [...current.players, p], selected: [...current.selected, p.id] }, false);
   }
 
+  function canRemoveDraft(id: string) {
+    return !readOnly && !!removeUnconfirmedRosterPlayer(baseRef.current, draftRef.current, teamPlayers, id);
+  }
+
+  function requestRemoveDraft(id: string) {
+    if (decisionRef.current || !canRemoveDraft(id)) return;
+    const player = draftRef.current.players.find(p => p.id === id)!;
+    ask({ kind: 'remove-draft', id, label: playerLabel(player) });
+  }
+
   function editPlayer(player: Player) {
     const current = draftRef.current;
     const previous = current.players.find(p => p.id === player.id);
@@ -189,10 +202,12 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
     if (tryCommit()) {
       // A loaded draft must not disappear merely because its save
       // plan ignores remaining raw input.
-      if (initialDraft && !isRosterDraftFullySaved(
+      if (onPause && !isRosterDraftFullySaved(
         baseRef.current, draftRef.current, teamPlayers,
       )) {
-        setProblem('Roster not saved');
+        // B08: a successful save plan can leave raw, unapplied input.
+        // Offer an explicit, cancellable way out; never silently lose it.
+        ask({ kind: 'revert-inputs' });
         return;
       }
       onClose();
@@ -203,6 +218,23 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
     const pending = decisionRef.current;
     ask(null);
     if (pending?.kind === 'discard') onClose();
+    if (pending?.kind === 'revert-inputs' || pending?.kind === 'remove-draft') {
+      const base = baseRef.current;
+      if (readOnly || latestState.current !== base || getSavedState() !== base || !isStorageCurrent()) {
+        setProblem(saveError);
+        return;
+      }
+      if (pending.kind === 'remove-draft') {
+        const next = removeUnconfirmedRosterPlayer(base, draftRef.current, teamPlayers, pending.id);
+        if (next) update(next);
+        else setProblem('The roster change could not be applied safely.');
+      } else if (planRosterSave(base, draftRef.current).kind === 'unchanged') {
+        // Only unapplied input is abandoned. App consumes the owned stored
+        // draft on successful close; on failure the original input stays here.
+        onClose();
+      } else setProblem('Roster not saved');
+      return;
+    }
     if (pending?.kind === 'remove') {
       approvedRemovals.current.add(pending.id);
       deselect(pending.id);
@@ -239,6 +271,7 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
             <button onClick={() => change({ subLimit: draftRef.current.subLimit + 1 }, true)} className={buttonClass} aria-label="+">+</button>
           </div>
           <RosterEditor players={draft.players} selected={draft.selected} locked={locked} onToggle={toggle} onAdd={addPlayer}
+            onRemove={requestRemoveDraft} canRemove={canRemoveDraft} removeLabel="Remove unconfirmed player"
             checkboxList statisticIds={statisticIds} allowReferencedNumberEdit onChange={editPlayer} />
         </fieldset>
         <footer className="shrink-0 p-3 border-t border-line space-y-1">
@@ -253,11 +286,16 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
       </div>
       {decision && <div {...decisionBackdrop} className="fixed inset-0 z-[110] bg-black/80 grid place-items-center p-5">
         <div ref={confirmation} role="dialog" aria-modal="true" aria-labelledby="roster-confirmation-title" tabIndex={-1}
-          className="bg-surface border border-line rounded-xl p-5 space-y-4 w-full max-w-sm">
-          <p id="roster-confirmation-title">{decision.kind === 'discard' ? t('Discard unsaved roster changes?') : t('Apply roster changes? The match history for {players} is preserved.', { players: decision.label })}</p>
+          data-roster-decision={decision.kind} className="bg-surface border border-line rounded-xl p-5 space-y-4 w-full max-w-sm">
+          <p id="roster-confirmation-title">{decision.kind === 'discard' ? t('Discard unsaved roster changes?')
+            : decision.kind === 'revert-inputs' ? t('Finish without unapplied roster input? Saved players and match history are unchanged.')
+            : decision.kind === 'remove-draft' ? t('Remove unconfirmed player {player} from this draft only?', { player: decision.label })
+            : t('Apply roster changes? The match history for {players} is preserved.', { players: decision.label })}</p>
           <div className="flex flex-wrap gap-2">
-            <button className={buttonClass} onClick={cancelDecision}>{t(decision.kind === 'discard' ? 'Keep editing' : 'Cancel')}</button>
-            <button className={primaryClass} onClick={acceptDecision}>{t(decision.kind === 'discard' ? 'Discard unsaved changes' : 'Apply')}</button>
+            <button type="button" className={buttonClass} onClick={cancelDecision}>{t(decision.kind === 'discard' || decision.kind === 'revert-inputs' ? 'Keep editing' : 'Cancel')}</button>
+            <button type="button" className={primaryClass} onClick={acceptDecision}>{t(decision.kind === 'discard' ? 'Discard unsaved changes'
+              : decision.kind === 'revert-inputs' ? 'Finish without unapplied input'
+              : decision.kind === 'remove-draft' ? 'Remove unconfirmed player' : 'Apply')}</button>
           </div>
         </div>
       </div>}

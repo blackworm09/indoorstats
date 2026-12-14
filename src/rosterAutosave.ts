@@ -1,5 +1,5 @@
 import { correctRoster, removalProblem } from './matchRoster';
-import { activePlayers, hasPlayerReference, validateRoster } from './roster';
+import { activePlayers, hasPlayerReference, lineupIds, validateRoster } from './roster';
 import type { GameState, Player } from './types';
 import { localDate, parseMatchDate, validMatchDate } from './utils';
 
@@ -85,6 +85,19 @@ export function commitRosterDraft(
   if (plan.kind === 'unchanged' && confirmUnchanged && !confirmUnchanged()) return { kind: 'failed' };
   if (plan.kind !== 'ready') return plan;
   return persist(state, plan.next) ? { kind: 'saved', state: plan.next } : { kind: 'failed' };
+}
+
+// IDS-146 RV-B08: only an identity which exists exclusively in the draft
+// can be removed here. Never remove a registered or historically used player.
+export function removeUnconfirmedRosterPlayer(
+  state: GameState, draft: RosterDraft, pool: readonly Player[], id: string,
+): RosterDraft | undefined {
+  if (!id || draft.players.filter(p => p.id === id).length !== 1
+    || state.players.some(p => p.id === id) || pool.some(p => p.id === id)
+    || state.activeRosterIds?.includes(id) || hasPlayerReference(state, id)
+    || (state.templateLineup && lineupIds(state.templateLineup).includes(id))) return undefined;
+  return { ...draft, players: draft.players.filter(p => p.id !== id),
+    selected: draft.selected.filter(value => value !== id) };
 }
 
 // IDS-146 B06.1: a clean roster is not an unfinished editor.

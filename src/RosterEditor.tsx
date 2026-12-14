@@ -30,6 +30,8 @@ type RosterEditorProps = {
   onChange: (player: Player) => void;
   onAdd?: (player: Player) => void;
   onRemove?: (id: string) => void;
+  canRemove?: (id: string) => boolean;
+  removeLabel?: string;
   validationRoster?: Player[];
   selected?: string[];
   onToggle?: (id: string) => void;
@@ -44,7 +46,7 @@ type RosterEditorProps = {
 
 export function RosterEditor({ players, onChange, onAdd, selected, onToggle, locked, onRemove, opponent = false,
   validationRoster, checkboxList = false, toggleOnRowTap = false, addBelowList = false,
-  statisticIds, allowReferencedNumberEdit = false }: RosterEditorProps) {
+  statisticIds, allowReferencedNumberEdit = false, canRemove, removeLabel = 'Remove player' }: RosterEditorProps) {
   const active = selected === undefined ? players : players.filter(p => selected.includes(p.id));
   const fullList = checkboxList && selected !== undefined && !!onToggle;
   const rowTap = fullList && toggleOnRowTap;
@@ -209,7 +211,7 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
                       ))}
                     </div>
                     {onToggle && !fullList && <button className={buttonClass} onClick={() => onToggle(p.id)}>{t('Deselect')}</button>}
-                    {onRemove && <button className="size-11 shrink-0 rounded-lg border border-line" aria-label={t('Remove player')}
+                    {onRemove && (!canRemove || canRemove(p.id)) && <button type="button" data-roster-remove className="size-11 shrink-0 rounded-lg border border-line" aria-label={t(removeLabel)}
                       onClick={() => onRemove(p.id)}><Trash2 className="w-4 h-4 mx-auto" /></button>}
                   </div>
                 </div>
