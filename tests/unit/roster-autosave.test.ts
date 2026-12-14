@@ -86,15 +86,31 @@ describe('IDS-125 · live roster autosave transaction', () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
-  it('allows 14 selected players, rejects 15 without writing', () => {
-    const base = makeGame();
-    const pool = Array.from({ length: 10 }, (_, i) => player(`P${i}`, String(i + 7)));
-    const draft = createRosterDraft(base, pool);
-    const fourteen = select(draft, ...pool.slice(0, 8).map(p => p.id));
-    const save = vi.fn(() => true);
-    expect(commitRosterDraft(base, fourteen, empty, save).kind).toBe('saved');
-    expect(commitRosterDraft(base, select(fourteen, pool[8].id), empty, save).kind).toBe('invalid');
-    expect(save).toHaveBeenCalledTimes(1);
+  it('autosaves 14, 15 and 18 players, including historical bench reactivation', () => {
+    const benchPool = Array.from({ length: 12 }, (_, i) => player(`P${i}`, String(i + 7)));
+    const base = makeGame([{ ...attack('historical', 'kill'), playerId: benchPool[8].id }]);
+    base.activeRosterIds = base.players.map(p => p.id);
+    base.players.push(benchPool[8]);
+    memoryStorage(base);
+    const local = openLocalData();
+    let confirmed = base;
+    const save = vi.fn((expected: GameState, next: GameState) => {
+      if (expected !== confirmed || !local.saveActive(next)) return false;
+      confirmed = next;
+      return true;
+    });
+    let count = 6;
+    for (const nextCount of [14, 15, 18]) {
+      const draft = select(createRosterDraft(confirmed, benchPool), ...benchPool.slice(count - 6, nextCount - 6).map(p => p.id));
+      expect(commitRosterDraft(confirmed, draft, empty, save).kind).toBe('saved');
+      const loaded = openLocalData().active!;
+      expect(activePlayers(loaded)).toHaveLength(nextCount);
+      expect(loaded.events).toEqual(base.events);
+      expect(loaded.lineups).toEqual(base.lineups);
+      count = nextCount;
+    }
+    expect(confirmed.players.filter(p => p.id === benchPool[8].id)).toEqual([benchPool[8]]);
+    expect(save).toHaveBeenCalledTimes(3);
   });
 
   it('protects current court and history, but allows confirmed historical bench deselection', () => {

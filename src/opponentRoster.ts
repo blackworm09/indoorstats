@@ -1,4 +1,5 @@
 import type { OppCourt } from './opp';
+import type { OppLineupDraft } from './resumeContext';
 import { compareJerseys, validateRoster, validRosterIdentities } from './roster';
 import { MatchEvent, OPP_DEFAULT_ROLES, OppLibero, OppLineup, OpponentRosterPlayer, OppRole, Role } from './types';
 
@@ -23,7 +24,7 @@ export function opponentStartingOrdinals(lineup: OppLineup): (1 | 2 | undefined)
 }
 
 export function validOpponentRoster(roster: OpponentRosterPlayer[]): boolean {
-  return validateRoster(roster, 'opponent-match').valid && validRosterIdentities(roster)
+  return validateRoster(roster).valid && validRosterIdentities(roster)
     && roster.filter(p => opponentCourtRole(p) !== undefined).length >= 6;
 }
 
@@ -54,11 +55,16 @@ export function usableOpponentLineup(lineup: OppLineup, roster: OpponentRosterPl
   return { ...lineup, nums, libero };
 }
 
+function retainedPlayer(number: string, matchesRole: (p: OpponentRosterPlayer) => boolean,
+  before: readonly OpponentRosterPlayer[], after: readonly OpponentRosterPlayer[]): boolean {
+  if (!number) return false;
+  const previous = before.filter(p => p.number === number && matchesRole(p));
+  return previous.length === 1 && after.some(p => p.id === previous[0].id && p.number === number && matchesRole(p));
+}
+
 // IDS-134 R2: remove stale references without attaching a saved number to another player.
 export function reconcileOpponentDraft(lineup: OppLineup, before: OpponentRosterPlayer[], after: OpponentRosterPlayer[]): OppLineup {
-  const retained = (number: string, matchesRole: (p: OpponentRosterPlayer) => boolean) => !!number
-    && before.some(p => p.number === number && matchesRole(p)
-      && after.some(next => next.id === p.id && next.number === number && matchesRole(next)));
+  const retained = (number: string, matchesRole: (p: OpponentRosterPlayer) => boolean) => retainedPlayer(number, matchesRole, before, after);
   const nums = lineup.nums.map((number, slot) =>
     retained(number, p => opponentCourtRole(p) === lineup.roles[slot]) ? number : '');
   const libero = lineup.libero;
@@ -71,6 +77,15 @@ export function reconcileOpponentDraft(lineup: OppLineup, before: OpponentRoster
     def = '';
   }
   return { ...lineup, nums, libero: { ...libero, mode, rec, def } };
+}
+
+// IDS-146 B01: preserve draft input and reopen a position only if the previous selection was complete.
+export function updateOpponentEditor(editor: OppLineupDraft, lineup: OppLineup,
+  before: readonly OpponentRosterPlayer[], after: readonly OpponentRosterPlayer[]): OppLineupDraft {
+  const removed = lineup.nums.findIndex((number, slot) => !number && !!editor.lineup.nums[slot]);
+  const pending = editor.pending && retainedPlayer(editor.pending, p => p.role === 'libero', before, after)
+    ? editor.pending : null;
+  return { ...editor, lineup, pending, slot: editor.slot ?? (removed >= 0 ? removed : null) };
 }
 
 export function opponentBank(court: OppCourt, roster: OpponentRosterPlayer[], slot: number): OpponentRosterPlayer[] {

@@ -6,6 +6,8 @@ import { LiveMatchEditor } from '../../src/LiveMatchEditor';
 import { LineupPlayerCard } from '../../src/LineupPlayerCard';
 import { LineupSheet } from '../../src/Lineup';
 import { emptyStartingLineup } from '../../src/court';
+import { emptyOppLineup } from '../../src/opp';
+import type { OpponentSetupResume } from '../../src/resumeContext';
 import { emptyOpponentDraft, newMatchOpponentDraft, OpponentMatchRoster, OpponentSetupFlow, selectedOpponentRoster } from '../../src/OpponentRosterEditor';
 import { validOpponentRoster } from '../../src/opponentRoster';
 import type { Team } from '../../src/storage';
@@ -25,18 +27,20 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
       const html = render('Käthe Sommerwiesen-Birkenfeld');
       expect(html).toContain('font-display text-lg font-bold');
       expect(html).toContain('data-lineup-suggested="1"');
-      expect(html).toContain(`class="text-${accent}">#18`);
+      expect(html).toContain(`class="shrink-0 text-${accent}">#18`);
       expect(html).toContain(`class="text-${accent}">MB`);
-      expect(html).toContain('wrap-anywhere">Käthe Sommerwiesen-Birkenfeld');
+      expect(html).toContain('min-w-0 truncate">Käthe Sommerwiesen-Birkenfeld');
+      expect(html).toContain('title="Käthe Sommerwiesen-Birkenfeld"');
+      expect(html).toContain('flex min-w-0 items-baseline gap-x-1.5');
       expect(html).toMatch(new RegExp(`Käthe Sommerwiesen-Birkenfeld</span></span><span[^>]*><span class="text-${accent}">MB</span>`));
-      expect(render('')).not.toContain('wrap-anywhere');
+      expect(render('')).not.toContain('min-w-0 truncate');
     }
   });
   it('starts on 1/3 with the default team selected and one free-text opponent field', () => {
     const own: Team = { id: 'default-own', name: 'Same name', players: [], subLimit: 8, isDefault: true };
     const html = renderToStaticMarkup(createElement(Setup, {
       teams: [own, { ...own, id: 'saved-opponent', isDefault: false }],
-      prepare: () => makeGame(), renameTeam: () => true, addTeam: () => true, onStart: () => true, onClose: () => {},
+      prepare: () => makeGame(), renameTeam: () => true, addTeam: () => true, onPrepare: () => true, onSaveOwn: () => true, onSaveOpponent: () => true, onClose: () => {},
     }));
     expect(html).toContain('1/3');
     expect(html).toContain('data-team-select="own" data-selected="true"');
@@ -70,7 +74,7 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
   it('requires an explicit own-team choice when no team is marked as default', () => {
     const html = renderToStaticMarkup(createElement(Setup, {
       teams: [{ id: 'own', name: 'Synthetic team', players: [], subLimit: 8 }],
-      prepare: () => makeGame(), renameTeam: () => true, addTeam: () => true, onStart: () => true, onClose: () => {},
+      prepare: () => makeGame(), renameTeam: () => true, addTeam: () => true, onPrepare: () => true, onSaveOwn: () => true, onSaveOpponent: () => true, onClose: () => {},
     }));
     expect(html).toContain('data-team-select="own" data-selected="false"');
     expect(html).toContain('<option value="" disabled="" selected="">Select a team</option>');
@@ -108,6 +112,24 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
     }
   });
 
+  it('restores a paused roster screen independently of its opponent lineup editor (IDS-146 B01)', () => {
+    const lineup = emptyOppLineup();
+    const draft = { roster: pool, lineup };
+    const snapshot: OpponentSetupResume = {
+      kind: 'opponent-setup', roster: draft,
+      lineup: { lineup, slot: 2, number: '', liberoNumber: '', pending: null, phase: null, reapplyReplacements: false },
+    };
+    const render = (step?: OpponentSetupResume['step']) => renderToStaticMarkup(createElement(OpponentSetupFlow, {
+      setNum: 1, draft, initial: { ...snapshot, step }, opponentName: 'Synthetic opponent',
+      onChange: () => {}, onSave: () => {}, onClose: () => {},
+    }));
+    expect(render('roster')).toContain('data-opponent-roster');
+    expect(render('roster')).not.toContain('data-opp-lineup');
+    for (const html of [render('lineup'), render()]) {
+      expect(html).toMatch(/data-opp-pos="3"[^>]+border-2 border-secondary/);
+    }
+  });
+
   it.each([12, 14, 18])('preselects all %i copied opponents for the initial match setup (IDS-134 R4)', count => {
     const source = pool.slice(0, count);
     const draft = newMatchOpponentDraft(source);
@@ -118,21 +140,25 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
     expect(emptyOpponentDraft()).toEqual({ roster: [], lineup: null });
   });
 
-  it('distinguishes the own and opponent match rosters at the 14-player boundary (IDS-145 B01)', () => {
+  it.each([14, 15, 18])('keeps own and opponent manual entry available with %i players (IDS-146)', count => {
     const state = { ...makeGame(), teamName: 'Same name', players: pool,
-      activeRosterIds: pool.slice(0, 14).map(p => p.id), lineups: {} };
+      activeRosterIds: pool.slice(0, count).map(p => p.id), lineups: {} };
     const own = renderToStaticMarkup(createElement(LiveMatchEditor, {
       state, teamPlayers: pool, getSavedState: () => state, isStorageCurrent: () => true,
       onSave: () => true, onClose: () => {},
     }));
     const draft = newMatchOpponentDraft(pool);
     const opponent = renderToStaticMarkup(createElement(OpponentSetupFlow, {
-      setNum: 1, draft: { ...draft, selected: draft.roster.slice(0, 14).map(p => p.id) }, opponentName: 'Same name',
+      setNum: 1, draft: { ...draft, selected: draft.roster.slice(0, count).map(p => p.id) }, opponentName: 'Same name',
       onChange: () => {}, onSave: () => {}, onClose: () => {},
     }));
     const addButton = (html: string) => html.match(/<button[^>]*data-roster-add[^>]*>/)?.[0];
     expect(own).toContain('Own match roster');
-    expect(addButton(own)).toContain(' disabled=""');
+    expect(addButton(own)).toBeDefined();
+    expect(addButton(own)).not.toContain(' disabled=""');
+    const footer = own.match(/<footer[^]*?<\/footer>/)?.[0];
+    expect(footer?.includes(`${count} own players selected.`)).toBe(count > 14);
+    if (count > 14) expect(footer!.indexOf('text-yellow-300')).toBeLessThan(footer!.indexOf('Roster saved'));
     expect(own).not.toContain('data-roster-row-tap');
     expect(opponent).toContain('aria-label="Opponent match roster · Same name"');
     expect(addButton(opponent)).toBeDefined();
@@ -151,14 +177,15 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
     expect(validOpponentRoster(selectedOpponentRoster({ ...next, selected: draft.roster.slice(0, 6).map(p => p.id) }))).toBe(false);
 
     const render = (value: typeof draft) => renderToStaticMarkup(createElement(OpponentMatchRoster, {
-      draft: value, opponentName: 'Synthetic opponent', setup: { onBack: () => {}, ownTeamName: 'Synthetic own team' },
+      draft: value, opponentName: 'Synthetic opponent', setup: { onBack: () => {} },
       onChange: () => {}, onNext: () => {}, onClose: () => {},
     }));
     const initial = render(draft);
     const after = render(next);
     const rows = (html: string) => Array.from(html.matchAll(/data-roster-row="([^"]+)"/g), match => match[1]);
     expect(after).toContain('3/5');
-    expect(after).toContain('Next · Own starting lineup · Synthetic own team');
+    expect(after).toMatch(/<span[^>]*>Own starting lineup<\/span><svg[^>]*lucide-chevron-right/);
+    expect(after).toMatch(/lucide-chevron-left[^]*?<span[^>]*>Own match roster<\/span>/);
     expect(after).toContain('Synthetic opponent');
     expect(rows(initial)).toEqual(draft.roster.map(p => p.id).reverse());
     expect(rows(after)).toEqual(rows(initial));
@@ -166,7 +193,7 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
     expect(after.match(/type="checkbox"/g)).toHaveLength(18);
     expect(after.match(/checked=""/g)).toHaveLength(6);
     expect(initial.lastIndexOf('data-roster-row=')).toBeLessThan(initial.indexOf('data-roster-add'));
-    expect(initial.indexOf('data-setup-actions')).toBeLessThan(initial.indexOf('Next · Own starting lineup'));
+    expect(initial.indexOf('data-setup-actions')).toBeLessThan(initial.indexOf('>Own starting lineup</span>'));
     expect(initial.match(/aria-label="Cancel"/g)).toHaveLength(1);
     expect(initial.match(/<footer[^]*?<\/footer>/)?.[0]).not.toContain('Cancel');
   });

@@ -23,9 +23,9 @@ export function LineupPlayerCard({ number, name, role, side, suggested = false, 
       className={`min-h-14 min-w-0 rounded-lg px-3 py-2 text-left font-display text-lg font-bold leading-tight
         focus-visible:outline-2 focus-visible:outline-offset-2 ${side === 'own' ? 'focus-visible:outline-primary' : 'focus-visible:outline-secondary'}
         ${stateClasses} ${occupiedPosition ? 'opacity-35' : ''}`}>
-      <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-        {number.trim() && <span className={accent}>#{number.trim()}</span>}
-        {name.trim() && <span className="min-w-0 wrap-anywhere">{name.trim()}</span>}
+      <span className="flex min-w-0 items-baseline gap-x-1.5">
+        {number.trim() && <span className={`shrink-0 ${accent}`}>#{number.trim()}</span>}
+        {name.trim() && <span title={name.trim()} className="min-w-0 truncate">{name.trim()}</span>}
       </span>
       <span className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
         <span className={accent}>{t(ROLE_SHORT[role])}</span>

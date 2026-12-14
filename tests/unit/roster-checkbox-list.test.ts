@@ -10,8 +10,7 @@ const render = (players: Player[], selected: string[], statisticIds?: ReadonlySe
     players, selected, statisticIds, checkboxList: true, toggleOnRowTap,
     onChange: () => {}, onAdd: () => {}, onToggle: () => {},
   };
-  return renderToStaticMarkup(createElement(RosterEditor,
-    opponent ? { ...props, opponent: true, rosterPolicy: 'opponent-match' } : props));
+  return renderToStaticMarkup(createElement(RosterEditor, { ...props, opponent }));
 };
 const rows = (html: string) => Array.from(html.matchAll(/data-roster-row="([^"]+)"/g), m => m[1]);
 
@@ -56,15 +55,18 @@ describe('IDS-125 / IDS-129 full match roster selection', () => {
     expect(render(pool, ['B'], undefined, opponent)).not.toContain('data-roster-row-tap');
   });
 
-  it('uses the same warning treatment on both sides and asks the own team to reduce its count', () => {
+  it('uses the same advisory warning on both sides only from 15 selections', () => {
     const renderNotice = (count: number, own: boolean) => renderToStaticMarkup(createElement(MatchRosterLimitNotice, { count, own }));
     expect(renderNotice(14, true)).toBe('');
     expect(renderNotice(14, false)).toBe('');
-    const own = renderNotice(18, true);
-    const opponent = renderNotice(18, false);
-    expect(own.match(/class="([^"]+)"/)?.[1]).toBe(opponent.match(/class="([^"]+)"/)?.[1]);
-    expect(own).toContain('18 of 14 own players selected. Deselect players to continue.');
-    expect(opponent).toContain('18 opponent players selected.');
+    for (const count of [15, 18]) {
+      const own = renderNotice(count, true);
+      const opponent = renderNotice(count, false);
+      expect(own.match(/class="([^"]+)"/)?.[1]).toBe(opponent.match(/class="([^"]+)"/)?.[1]);
+      expect(own).toContain(`${count} own players selected. This roster exceeds 14 players.`);
+      expect(opponent).toContain(`${count} opponent players selected.`);
+      expect(own).toContain('text-yellow-300');
+    }
   });
 
   it('shows statistics only for the provided recorded player ids, including unselected players', () => {

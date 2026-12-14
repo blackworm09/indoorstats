@@ -1,5 +1,5 @@
 import { courtState } from './court';
-import { activePlayers, hasPlayerReference, validateRoster } from './roster';
+import { activePlayers, hasPlayerReference, validateRoster, validRosterIdentities } from './roster';
 import { GameState, Player } from './types';
 import { currentSetNumber, requiredReturnIds } from './utils';
 
@@ -30,7 +30,7 @@ export function removalProblem(state: GameState, id: string): string | null {
 // IDS-82 AK82-05: a live correction updates future membership while preserving the historical registry.
 export function correctRoster(state: GameState, selected: Player[]): GameState | null {
   const selectedIds = selected.map(p => p.id);
-  if (new Set(selectedIds).size !== selectedIds.length || !validateRoster(selected).valid) return null;
+  if (!validRosterIdentities(selected) || !validateRoster(selected).valid) return null;
   if (activePlayers(state).some(p => !selectedIds.includes(p.id) && removalProblem(state, p.id))) return null;
   const incoming = new Map(selected.map(p => [p.id, p]));
   const known = new Set(state.players.map(p => p.id));

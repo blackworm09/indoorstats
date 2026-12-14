@@ -1,6 +1,6 @@
 import { GameState, MatchEvent, Player, ROLES, SetLineup } from './types';
 
-export const MAX_MATCH_PLAYERS = 14;
+export const MATCH_ROSTER_WARNING_THRESHOLD = 14;
 
 export function activePlayers(state: Pick<GameState, 'players' | 'activeRosterIds'>): Player[] {
   const ids = state.activeRosterIds;
@@ -20,10 +20,8 @@ export function compareJerseys(a: string, b: string): number {
   return first.length - second.length || first.localeCompare(second);
 }
 
-export type RosterPolicy = 'own-match' | 'opponent-match' | 'team';
-
-// IDS-118 AK118-01/02 and IDS-145 A2: keep the own match limit and validate jersey numbers in every policy.
-export function validateRoster(players: Player[], policy: RosterPolicy = 'own-match') {
+// IDS-146 ROSTER-LIMIT-R1: the count is advisory for either side; jersey validation remains mandatory.
+export function validateRoster(players: Player[]) {
   const numbers = new Map<string, string[]>();
   const missing = new Set<string>();
   const duplicate = new Set<string>();
@@ -38,8 +36,7 @@ export function validateRoster(players: Player[], policy: RosterPolicy = 'own-ma
   for (const ids of numbers.values()) {
     if (ids.length > 1) ids.forEach(id => duplicate.add(id));
   }
-  const tooMany = policy === 'own-match' && players.length > MAX_MATCH_PLAYERS;
-  return { missing, duplicate, tooMany, valid: !tooMany && !missing.size && !duplicate.size };
+  return { missing, duplicate, valid: !missing.size && !duplicate.size };
 }
 
 export function validRosterIdentities(players: Player[]): boolean {

@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { RotateCcw, RotateCw, X } from 'lucide-react';
 import {
@@ -18,9 +18,14 @@ import { activePlayers } from './roster';
 import { OpponentChangeSheet } from './OpponentRosterEditor';
 import { opponentCourtRole, opponentLiberoSwap } from './opponentRoster';
 import { isExpectedReceiver } from './receptionGuidance';
+import type { RallyEditor, RallySelection } from './resumeContext';
+import { MatchHomeButton } from './SetupActionBar';
 
 interface RallyViewProps {
   gameState: GameState;
+  initialSelection?: RallySelection;
+  onSelection?: (selection: RallySelection) => void;
+  onPause?: (selection: RallySelection) => void;
   setPending: (p: PendingRally | null) => void;
   commitRally: (events: MatchEvent[], message: string, snapshot?: PendingRally) => void;
   onSub: (inId: string, outId: string) => void;
@@ -152,18 +157,23 @@ const STEP_TITLE: Record<RallyStep, string> = {
   our_serve: 'Their pass', opp_serve: 'Our pass', our_attack: 'Our attack', opp_attack: 'Their attack',
 };
 
-export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup, onAddOpponentPlayer }: RallyViewProps) {
+export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup, onAddOpponentPlayer, initialSelection, onSelection, onPause }: RallyViewProps) {
   const setNum = currentSetNumber(gameState);
   const stored = gameState.pending && gameState.pending.set === setNum ? gameState.pending : null;
   const rally: PendingRally | null = stored ?? (court.serving ? { ...freshRally(court.serving, setNum), id: `r-${setNum}-${gameState.events.length}` } : null);
 
   // Selection belongs to one step: a new step starts clean in the same render (no leftover highlight)
-  const [pick, setPick] = useState<{ key: string; id: string | null }>({ key: '', id: null });
-  const [quickFor, setQuickFor] = useState<string | null>(null);
-  const [oppPick, setOppPick] = useState<OppPick | null>(null);
-  const [oppSubFor, setOppSubFor] = useState<number | 'libero' | null>(null);
+  const [pick, setPick] = useState<{ key: string; id: string | null }>(initialSelection?.own ?? { key: '', id: null });
+  const editor = initialSelection?.editor;
+  const [quickFor, setQuickFor] = useState<string | null>(editor?.kind === 'quick' ? editor.playerId : null);
+  const [oppPick, setOppPick] = useState<OppPick | null>(initialSelection?.opponent ?? null);
+  const [oppSubFor, setOppSubFor] = useState<number | 'libero' | null>(
+    editor?.kind === 'opponent-change' ? editor.target : editor?.kind === 'opponent-sub' ? editor.slot : null);
+  const closeOpponentSub = () => { setOppSubFor(null); setRestoredOpponentEditor(false); };
+  const [restoredOpponentEditor, setRestoredOpponentEditor] = useState(true);
   const opponentRoster = gameState.oppRoster?.length ? gameState.oppRoster : undefined;
-  const [oppLibOpen, setOppLibOpen] = useState(false);
+  const [oppLibOpen, setOppLibOpen] = useState(editor?.kind === 'opponent-libero');
+  const closeOpponentLibero = () => { setOppLibOpen(false); setRestoredOpponentEditor(false); };
   const oppOn = oppActive(gameState, setNum);
   const oc: OppCourt = useMemo(() => oppCourt(gameState, setNum), [gameState, setNum]);
 
@@ -188,6 +198,11 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const oppSel = currentOppPick && currentOppPick.key === oppSelectionKey
     ? validOppSelection(oc, currentOppPick.slot, receiving, currentOppPick.num)
     : null;
+
+  useLayoutEffect(() => {
+    onSelection?.({ own: pick, opponent: currentOppPick });
+  }, [pick, currentOppPick, onSelection]);
+  const pauseEditor = (editor: RallyEditor) => onPause?.({ own: pick, opponent: currentOppPick, editor });
 
   const roleOf = (id: string) => gameState.players.find(p => p.id === id)?.role;
   const nameOf = (id: string) => {
@@ -441,7 +456,9 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
 
       {oppSubFor !== null && opponentRoster && (
         <OpponentChangeSheet key={oppSubFor} court={oc} roster={opponentRoster} target={oppSubFor} opponentName={gameState.opponentName}
-          onAdd={onAddOpponentPlayer} onClose={() => setOppSubFor(null)}
+          onAdd={onAddOpponentPlayer} onClose={closeOpponentSub}
+          initialPlayer={restoredOpponentEditor && editor?.kind === 'opponent-change' ? editor.adding : undefined}
+          onPause={onPause && ((target, adding) => pauseEditor({ kind: 'opponent-change', target, adding }))}
           onPick={(player, target) => {
             const common = { id: uid('e'), set: setNum, timestamp: Date.now() };
             if (target === 'libero') {
@@ -453,22 +470,27 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
               if (!role) return;
               onOppEvent({ ...common, kind: 'oppSub', slot: target, num: player.number, role });
             }
-            setOppSubFor(null);
+            closeOpponentSub();
           }} />
       )}
       {typeof oppSubFor === 'number' && !opponentRoster && (
-        <OppSubSheet c={oc} slot={oppSubFor} onClose={() => setOppSubFor(null)}
-          onDone={(num: string, role: OppRole, fix: boolean) => { onOppEvent({ kind: 'oppSub', id: uid('e'), set: setNum, slot: oppSubFor, num, role, ...(fix ? { fix: true } : {}), timestamp: Date.now() }); setOppSubFor(null); }} />
+        <OppSubSheet c={oc} slot={oppSubFor} onClose={closeOpponentSub}
+          initial={restoredOpponentEditor && editor?.kind === 'opponent-sub' ? editor : undefined}
+          onPause={onPause && ((number, role) => pauseEditor({ kind: 'opponent-sub', slot: oppSubFor, number, role }))}
+          onDone={(num: string, role: OppRole, fix: boolean) => { onOppEvent({ kind: 'oppSub', id: uid('e'), set: setNum, slot: oppSubFor, num, role, ...(fix ? { fix: true } : {}), timestamp: Date.now() }); closeOpponentSub(); }} />
       )}
       {oppLibOpen && (
-        <OppLiberoSheet c={oc} roster={opponentRoster} onClose={() => setOppLibOpen(false)}
-          onDone={(l: OppLibero) => { onOppEvent({ kind: 'oppLibero', id: uid('e'), set: setNum, libero: l, timestamp: Date.now() }); setOppLibOpen(false); }} />
+        <OppLiberoSheet c={oc} roster={opponentRoster} onClose={closeOpponentLibero}
+          initial={restoredOpponentEditor && editor?.kind === 'opponent-libero' ? editor : undefined}
+          onPause={onPause && (draft => pauseEditor({ kind: 'opponent-libero', ...draft }))}
+          onDone={(l: OppLibero) => { onOppEvent({ kind: 'oppLibero', id: uid('e'), set: setNum, libero: l, timestamp: Date.now() }); closeOpponentLibero(); }} />
       )}
       <AnimatePresence>
         {quickFor && quickPlayer && (
           <QuickSheet key="quick" player={quickPlayer} pos={positionOf(court, quickFor)}
             label={nameOf(quickFor)} players={roster} legal={legalFor(quickFor)} blocked={rallyRunning} canError={!!rally}
             used={used} limit={gameState.subLimit}
+            onPause={onPause && (() => pauseEditor({ kind: 'quick', playerId: quickFor }))}
             onError={() => unforcedError(quickFor)} onSub={inId => { onSub(inId, quickFor); setQuickFor(null); }} onClose={() => setQuickFor(null)} />
         )}
       </AnimatePresence>
@@ -793,9 +815,9 @@ function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () =
   );
 }
 
-function QuickSheet({ player, pos, label, players, legal, blocked, canError, used, limit, onError, onSub, onClose }: {
+function QuickSheet({ player, pos, label, players, legal, blocked, canError, used, limit, onError, onSub, onClose, onPause }: {
   player: Player; pos: number | null; label: string; players: Player[]; legal: string[]; blocked: boolean; canError: boolean;
-  used: number; limit: number; onError: () => void; onSub: (inId: string) => void; onClose: () => void;
+  used: number; limit: number; onError: () => void; onSub: (inId: string) => void; onClose: () => void; onPause?: () => void;
 }) {
   // Only legal subs are offered (see legalSubsIn)
   const bench = players.map((p, i) => ({ p, i })).filter(x => legal.includes(x.p.id));
@@ -813,7 +835,10 @@ function QuickSheet({ player, pos, label, players, legal, blocked, canError, use
           <div className="font-display text-3xl font-bold uppercase tracking-[0.04em] leading-none">{label}</div>
           <div className="font-display text-xs font-semibold tracking-[0.12em] text-mute mt-1">{t(ROLE_SHORT[player.role])}{pos ? ` · P${pos}` : ''}</div>
         </div>
-        <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
+        <div className="flex items-center gap-2">
+          {onPause && <MatchHomeButton onHome={onPause} />}
+          <button onClick={onClose} aria-label={t('Close')} className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
+        </div>
       </div>
       <div className="relative">
         <button onClick={onError} disabled={!canError}

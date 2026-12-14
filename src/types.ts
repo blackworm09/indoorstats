@@ -145,6 +145,8 @@ export interface PendingRally {
 export type TrackMode = 'rally' | 'quick';
 
 export interface GameState {
+  resume?: import('./resumeContext').MatchResume;
+  matchId?: string; // IDS-146: stable identity across activation and archive; absent in legacy saves
   players: Player[];
   activeRosterIds?: string[];
   teamName?: string;

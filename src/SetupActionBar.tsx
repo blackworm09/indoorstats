@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Home as HomeIcon, X } from 'lucide-react';
 import { FullscreenButton } from './FullscreenButton';
 import { t } from './i18n';
 
@@ -24,6 +24,22 @@ export function SetupActionBar({ children, notice, navigation }: {
   </footer>;
 }
 
+export function SetupLink({ target, direction, ...button }: {
+  target: string;
+  direction: 'back' | 'forward';
+  onClick: () => void;
+  disabled?: boolean;
+  className: string;
+}) {
+  const icon = 'size-5 shrink-0';
+  return <button {...button} type="button"
+    className={`inline-flex items-center gap-2 text-start ${button.className}`}>
+    {direction === 'back' && <ChevronLeft aria-hidden="true" className={icon} />}
+    <span className="min-w-0 wrap-anywhere">{t(target)}</span>
+    {direction === 'forward' && <ChevronRight aria-hidden="true" className={icon} />}
+  </button>;
+}
+
 export function SetupCancelButton({ onClose }: { onClose: () => void }) {
   return <button type="button" onClick={onClose} aria-label={t('Cancel')}
     className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-line">
@@ -31,9 +47,17 @@ export function SetupCancelButton({ onClose }: { onClose: () => void }) {
   </button>;
 }
 
-export function LineupHeader({ children, onClose, clear }: {
+export function MatchHomeButton({ onHome }: { onHome: () => void }) {
+  return <button type="button" onClick={onHome} aria-label={t('Home')} data-pause-home
+    className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-line">
+    <HomeIcon aria-hidden="true" className="size-5" />
+  </button>;
+}
+
+export function LineupHeader({ children, onClose, onHome, clear }: {
   children: ReactNode;
   onClose: (() => void) | null;
+  onHome?: () => void;
   clear?: { run: () => void; disabled: boolean };
 }) {
   return <header className="shrink-0 flex items-start justify-between gap-2 border-b border-line bg-surface px-4 py-2 sm:items-center sm:px-6">
@@ -46,7 +70,7 @@ export function LineupHeader({ children, onClose, clear }: {
           {t('Clear all')}
         </button>
       </>}
-      {onClose && <SetupCancelButton onClose={onClose} />}
+      {onHome ? <MatchHomeButton onHome={onHome} /> : onClose && <SetupCancelButton onClose={onClose} />}
     </div>
   </header>;
 }
