@@ -5,13 +5,16 @@ import { Delete, X } from 'lucide-react';
 import { COURT_LAYOUT, GameState, OppCat as OppCatT, OppLibero, OppLineup, OpponentRosterPlayer, OppRole, ROLE_SHORT } from './types';
 import { catAt, effOf, Line, numsOf, OPP_CATS, oppAtRotation, OppCourt, OppSelection, oppDistribution, oppPassRows, OppPhase, oppSlotShares } from './opp';
 import { compareJerseys } from './roster';
-import { opponentCourtRole, opponentStartingOrdinals, validOpponentLibero, validOpponentLineup } from './opponentRoster';
+import { opponentCourtRole, opponentStartingOrdinals, validOpponentLibero, validOpponentLineup, placeOpponentStarter } from './opponentRoster';
 import { buttonClass, MatchRosterLimitNotice } from './RosterEditor';
 import { PASS_SCALE, TONE_CLASS } from './RallyView';
 import { isExpectedReceiver } from './receptionGuidance';
 import { toggleReplacedSlotByRow } from './liberoSelection';
 import { LineupPlayerCard } from './LineupPlayerCard';
-import { LineupHeader, SetupActionBar } from './SetupActionBar';
+import { pickPhaseLibero, nextLiberoPhase, type LiberoPhase } from './liberoPhase';
+import { LineupHeader, MatchHomeButton, SetupActionBar, SetupLink } from './SetupActionBar';
+import { suggestStartingRoles } from './lineupSuggestions';
+import type { OppLineupDraft } from './resumeContext';
 
 const ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP'];
 const pct = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`);
@@ -75,10 +78,14 @@ export function OppPlayerCards({ players, onPick, current, suggested = false }: 
   );
 }
 
-// ---------- Libero panel (lineup step 2 and the live sheet) ----------
-export function OppLiberoPanel({ libero, onChange, slots, roster }: { libero: OppLibero; onChange: (l: OppLibero) => void; slots: { slot: number; label: string }[]; roster?: OpponentRosterPlayer[] }) {
-  const [field, setField] = useState<'rec' | 'def'>('rec');
-  const [draft, setDraft] = useState('');
+type OppLiberoDraft = { libero: OppLibero; field: 'rec' | 'def'; number: string };
+
+function OppLiberoPanel({ libero, onChange, slots, roster, field, setField, draft, setDraft }: {
+  libero: OppLibero; onChange: (l: OppLibero) => void;
+  slots: { slot: number; label: string }[]; roster?: OpponentRosterPlayer[];
+  field: OppLiberoDraft['field']; setField: (field: OppLiberoDraft['field']) => void;
+  draft: string; setDraft: (draft: string) => void;
+}) {
   const liberos = roster?.filter(p => p.role === 'libero').sort((a, b) => compareJerseys(a.number, b.number));
   const selectNumber = (number: string) => {
     onChange({ ...libero, [field]: number });
@@ -142,53 +149,77 @@ const defaultOppReplaces = (roles: OppRole[]) => {
   return middles.length ? middles : [2, 5];
 };
 
-export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current, setupTitle, backLabel, initialPendingLibero }: {
+export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current, setupTitle, backLabel, initialPendingLibero, editor, onPause }: {
   current?: boolean;
   setNum: number; initial: OppLineup; onSave: (l: OppLineup) => void; onClose: (dirty?: boolean) => void;
-  roster?: OpponentRosterPlayer[]; onBackToRoster?: (lineup: OppLineup, pendingLibero?: string) => void;
+  roster?: OpponentRosterPlayer[]; onBackToRoster?: (draft: OppLineupDraft) => void;
+  editor?: OppLineupDraft;
+  onPause?: (draft: OppLineupDraft) => void;
   setupTitle?: string;
   backLabel?: string;
   initialPendingLibero?: string;
 }) {
-  const reapplyLiberoDefaults = useRef(!!setupTitle && initial.libero.mode !== 'none'
-    && initial.libero.replaces.length === 0 && initial.nums.some(n => !n));
-  const [lu, setLu] = useState<OppLineup>(() => (
+  const reapplyLiberoDefaults = useRef(editor?.reapplyReplacements ?? (!!setupTitle && initial.libero.mode !== 'none'
+    && initial.libero.replaces.length === 0 && initial.nums.some(n => !n)));
+  const [lu, setLu] = useState<OppLineup>(() => editor?.lineup ?? (
     initial.libero.mode !== 'none' && initial.libero.replaces.length === 0 && !reapplyLiberoDefaults.current
       ? { ...initial, libero: { ...initial.libero, replaces: defaultOppReplaces(initial.roles) } }
       : initial
   ));
   const firstEmpty = lu.nums.findIndex(n => !n);
-  const [slot, setSlot] = useState<number | null>(firstEmpty >= 0 ? firstEmpty : null); // index 0-5 = P1..P6
-  const [draft, setDraft] = useState('');
-  const [libDraft, setLibDraft] = useState('');
-  const [pending, setPending] = useState<string | null>(() => initial.libero.mode === 'two' ? initialPendingLibero ?? null : null);
+  const [slot, setSlot] = useState<number | null>(editor ? editor.slot : firstEmpty >= 0 ? firstEmpty : null);
+  const [draft, setDraft] = useState(editor?.number ?? '');
+  const [libDraft, setLibDraft] = useState(editor?.liberoNumber ?? '');
+  const [pending, setPending] = useState<string | null>(() => editor ? editor.pending
+    : initial.libero.mode === 'two' ? initialPendingLibero ?? null : null);
+  const [selectedPhase, setSelectedPhase] = useState<LiberoPhase | null>(editor?.phase ?? null);
+  const phaseFirst = roster !== undefined && !current;
+  const phase = selectedPhase ?? nextLiberoPhase(lu.libero.rec, lu.libero.def);
   // IDS-134 RV-B01: include unfinished lineup and libero choices when cancelling setup.
-  const draftSnapshot = JSON.stringify({ lu, draft, libDraft, pending });
+  const draftSnapshot = JSON.stringify({ lu, draft, libDraft, pending, selectedPhase });
   const [initialDraftSnapshot] = useState(draftSnapshot);
+  const editorSnapshot: OppLineupDraft = { lineup: lu, slot, number: draft, liberoNumber: libDraft, pending,
+    phase: selectedPhase, reapplyReplacements: reapplyLiberoDefaults.current };
   const filled = lu.nums.filter(Boolean).length;
   const lib = lu.libero;
   const ordinals = setupTitle ? opponentStartingOrdinals(lu) : [];
-  const candidates = slot === null ? [] : roster?.filter(p => opponentCourtRole(p) && (p.number === lu.nums[slot] || !lu.nums.includes(p.number)))
+  // IDS-146 RV-B05: occupied starters remain visible, like own players.
+  // Keep the existing current-court candidate restrictions.
+  const allowStarterSwap = roster !== undefined && !current;
+  const candidates = slot === null ? [] : roster?.filter(p =>
+    opponentCourtRole(p) && (allowStarterSwap
+      || p.number === lu.nums[slot] || !lu.nums.includes(p.number)))
     .sort((a, b) => compareJerseys(a.number, b.number));
   const liberoCards = roster?.filter(p => p.role === 'libero').sort((a, b) => compareJerseys(a.number, b.number));
-  const rotationRoles: OppRole[] = ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'];
-  let setterSlot = lu.nums.findIndex((n, i) => !!n && lu.roles[i] === 'S');
-  if (setterSlot < 0) {
-    const oppositeSlot = lu.nums.findIndex((n, i) => !!n && lu.roles[i] === 'OPP');
-    if (oppositeSlot >= 0) setterSlot = (oppositeSlot + 3) % 6;
-  }
-  const suggestedRole = slot === null ? null : setterSlot >= 0
-    ? rotationRoles[(slot - setterSlot + 6) % 6]
-    : filled === 0 ? 'S' : null;
-  const suggested = candidates?.filter(p => opponentCourtRole(p) === suggestedRole) ?? [];
+  const suggestedRoles = slot === null || roster === undefined ? []
+    : suggestStartingRoles(lu.nums.map((number, i) => number && number !== '?' ? lu.roles[i] : undefined), slot);
+  const suggested = candidates?.filter(p => {
+    const role = opponentCourtRole(p);
+    return role !== undefined && suggestedRoles.includes(role);
+  }) ?? [];
   const others = candidates?.filter(p => !suggested.includes(p)) ?? [];
   const put = (num: string, role = slot === null ? 'S' as OppRole : lu.roles[slot]) => {
     if (slot === null) return;
-    const nums = [...lu.nums]; nums[slot] = num;
-    const roles = [...lu.roles]; roles[slot] = role;
+    const next = allowStarterSwap
+      ? placeOpponentStarter(lu, slot, num, role)
+      : {
+        ...lu,
+        nums: lu.nums.map((n, i) => i === slot ? num : n),
+        roles: lu.roles.map((r, i) => i === slot ? role : r),
+      };
+
+    if (!next) return;
+
+    const { nums, roles } = next;
     const restoreReplacements = reapplyLiberoDefaults.current && nums.every(Boolean);
     if (restoreReplacements) reapplyLiberoDefaults.current = false;
-    setLu({ ...lu, nums, roles, libero: restoreReplacements ? { ...lib, replaces: defaultOppReplaces(roles) } : lib });
+
+    setLu({
+      ...next,
+      libero: restoreReplacements
+        ? { ...next.libero, replaces: defaultOppReplaces(roles) }
+        : next.libero,
+    });
     setDraft('');
     for (let k = 1; k <= 6; k++) { const i = (slot + k) % 6; if (!nums[i]) { setSlot(i); return; } }
     setSlot(null);
@@ -202,13 +233,23 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
   const setLib = (next: Partial<OppLibero>) => setLu({ ...lu, libero: { ...lib, ...next } });
   const chooseMode = (mode: OppLibero['mode']) => {
     reapplyLiberoDefaults.current = false;
-    setPending(null); setLibDraft('');
+    setPending(null); setSelectedPhase(null); setLibDraft('');
     setLu({ ...lu, libero: { mode, rec: '', def: '', replaces: mode === 'none' ? [] : defaultOppReplaces(lu.roles) } });
   };
   const tapNumber = (num: string) => {
     setLibDraft('');
     if (!num) return;
     if (lib.mode === 'one') return setLib({ rec: lib.rec === num ? '' : num });
+    if (phaseFirst && !pending) {
+      if (!phase) {
+        if (lib.rec === num) setLib({ rec: '' });
+        else if (lib.def === num) setLib({ def: '' });
+        return;
+      }
+      const next = pickPhaseLibero(liberoCards?.map(p => p.number) ?? [], lib.rec, lib.def, phase, num);
+      if (next) { setLib({ rec: next.rec ?? '', def: next.def ?? '' }); setSelectedPhase(null); }
+      return;
+    }
     if (lib.rec === num) return setLib({ rec: '' });
     if (lib.def === num) return setLib({ def: '' });
     if (pending === num) return setPending(null);
@@ -219,18 +260,26 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
   };
   const pickRole = (role: 'rec' | 'def') => {
     if (!pending) return;
-    setLib({ [role]: pending });
+    if (phaseFirst) {
+      const next = pickPhaseLibero(liberoCards?.map(p => p.number) ?? [], lib.rec, lib.def, role, pending);
+      if (next) setLib({ rec: next.rec ?? '', def: next.def ?? '' });
+    } else setLib({ [role]: pending });
     setPending(null);
+    setSelectedPhase(null);
   };
   const anyLibero = lib.mode !== 'none' && !!(lib.rec || lib.def);
   const liberoComplete = lib.mode === 'none'
     || (!pending && !!lib.rec && lib.replaces.length > 0 && (lib.mode === 'one' || (!!lib.def && lib.def !== lib.rec)));
   const canGo = filled === 6 && liberoComplete && (roster === undefined || validOpponentLineup(lu, roster));
-  const pickBtn = (p: OpponentRosterPlayer, suggested: boolean) => (
-    <LineupPlayerCard key={p.id} number={p.number} name={p.name} role={p.role} side="opponent"
-      suggested={suggested} selected={slot !== null && p.number === lu.nums[slot]}
-      onPick={() => put(p.number, opponentCourtRole(p))} />
-  );
+  const pickBtn = (p: OpponentRosterPlayer, suggested: boolean) => {
+    const at = lu.nums.indexOf(p.number);
+    const here = slot !== null && at === slot;
+
+    return <LineupPlayerCard key={p.id} number={p.number} name={p.name} role={p.role} side="opponent"
+      suggested={suggested} selected={here}
+      occupiedPosition={allowStarterSwap && at >= 0 && !here ? at + 1 : undefined}
+      onPick={() => put(p.number, opponentCourtRole(p))} />;
+  };
   const replaceMode = filled === 6 && slot === null && anyLibero && !pending;
   const label = (text: string, accent = false) => (
     <span className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${accent ? 'text-secondary' : 'text-mute'}`}>{text}</span>
@@ -249,7 +298,8 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
     <div className="fixed inset-0 z-[125] bg-background flex flex-col" data-opp-lineup>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}
         className="flex-1 min-h-0 flex flex-col">
-        <LineupHeader onClose={setupTitle ? () => onClose(draftSnapshot !== initialDraftSnapshot) : onClose} clear={setupTitle ? { run: clearAll, disabled: filled === 0 } : undefined}>
+        <LineupHeader onHome={onPause && (() => onPause(editorSnapshot))}
+          onClose={setupTitle ? () => onClose(draftSnapshot !== initialDraftSnapshot) : onClose} clear={setupTitle ? { run: clearAll, disabled: filled === 0 } : undefined}>
           {setupTitle ? <span className="text-secondary">{setupTitle}</span> : <>{t('Set {n}', { n: setNum })} · <span className="text-secondary">{t('Opponent')}</span></>}
         </LineupHeader>
         <div className="min-h-0 flex-1 flex flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-lineup-content>
@@ -261,6 +311,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
                 {row.map(pos => {
                   const i = pos - 1;
                   const n = lu.nums[i];
+                  const name = !current ? roster?.find(p => p.number === n)?.name.trim() : undefined;
                   const active = slot === i;
                   const isLib = anyLibero && lib.replaces.includes(i);
                   const onClick = replaceMode
@@ -270,9 +321,9 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
                     <button key={pos} onClick={onClick} data-opp-pos={pos} data-libero-replaced={isLib ? '1' : '0'}
                       className={`h-20 lg:h-24 rounded-lg flex flex-col items-center justify-center gap-0.5 ${active ? 'border-2 border-secondary' : isLib ? 'border-[1.5px] border-secondary bg-secondary/10' : n ? 'border border-line' : 'border border-dashed border-mute'}`}>
                       <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
-                      {n ? <span className="font-display text-3xl font-bold leading-none">{n}</span>
+                      {n ? <span title={name ? `#${n} ${name}` : undefined} className={`font-display font-bold leading-none truncate max-w-full px-1 ${name ? 'text-xl uppercase' : 'text-3xl'}`}>{name ? `#${n} ${name}` : n}</span>
                         : <span className={`font-display text-2xl font-medium ${active ? 'text-secondary' : 'text-mute'}`}>+</span>}
-                      <span data-opp-starting-role className={`font-display text-[11px] font-bold tracking-[0.1em] ${isLib ? 'text-secondary' : 'text-mute'}`}>{t(lu.roles[i])}{ordinals[i] ?? ''}{isLib ? ' · L ✓' : ''}</span>
+                      {n && <span data-opp-starting-role className={`font-display text-[11px] font-bold tracking-[0.1em] ${isLib ? 'text-secondary' : 'text-mute'}`}>{t(lu.roles[i])}{ordinals[i] ?? ''}{isLib ? ' · L ✓' : ''}</span>}
                     </button>
                   );
                 })}
@@ -291,7 +342,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
                 <>
                   {suggested.length > 0 && (
                     <div className="space-y-2">
-                      <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-secondary">{t('Suggested')}{suggestedRole ? ` - ${t(suggestedRole)}` : ''}</span>
+                      <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-secondary">{t('Suggested')} · {suggestedRoles.map(role => t(role)).join(' / ')}</span>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{suggested.map(p => pickBtn(p, true))}</div>
                     </div>
                   )}
@@ -321,18 +372,32 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
                 {choice('one', 'One libero', 'All set', liberoCards !== undefined && liberoCards.length < 1)}
                 {choice('two', 'Two liberos', 'By phase', liberoCards !== undefined && liberoCards.length < 2)}
               </div>
-              {lib.mode !== 'none' && (
+              {phaseFirst && lib.mode === 'two' && !pending && (
                 <>
-                  {label(lib.mode === 'one' ? t('Which libero?') : lib.rec && lib.def ? t('Two liberos') : (lib.rec || lib.def) ? t('Second libero · gets the other role') : t('First libero'))}
+                  {label(t('Choose role'), true)}
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['def', 'rec'] as const).map(role => (
+                      <button key={role} type="button" onClick={() => setSelectedPhase(role)} data-libero-role={role}
+                        aria-pressed={phase === role} className={`h-14 rounded-lg border font-display text-lg font-bold uppercase ${phase === role ? 'border-secondary bg-secondary/10' : 'border-line'}`}>
+                        {t(role === 'rec' ? 'Receive' : 'Defence')}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {lib.mode !== 'none' && (!phaseFirst || lib.mode === 'one' || phase || anyLibero || pending) && (
+                <>
+                  {label(lib.mode === 'one' ? t('Which libero?') : phaseFirst && phase ? t(phase === 'rec' ? 'Receive' : 'Defence') : lib.rec && lib.def ? t('Two liberos') : (lib.rec || lib.def) ? t('Second libero · gets the other role') : t('First libero'))}
                   {liberoCards ? (
                     <div className="flex flex-wrap gap-2">
-                      {liberoCards.map(p => {
+                      {liberoCards.filter(p => !phaseFirst || lib.mode === 'one' || phase || pending || lib.rec === p.number || lib.def === p.number).map(p => {
                         const on = lib.rec === p.number || lib.def === p.number || pending === p.number;
                         const tag = tagFor(p.number);
                         return (
-                          <button key={p.id} onClick={() => tapNumber(p.number)} data-libero-pick={p.number}
-                            className={`min-w-[120px] h-14 px-4 rounded-lg flex flex-col items-start justify-center ${on ? 'border-[1.5px] border-secondary bg-secondary/10' : 'border border-line'}`}>
-                            <span className="font-display text-xl font-bold leading-tight">#{p.number}{p.name.trim() ? <span className="text-mute text-xs ml-1.5 uppercase">{p.name.trim()}</span> : null}</span>
+                          <button key={p.id} onClick={() => tapNumber(p.number)} data-libero-pick={p.number} aria-pressed={on}
+                            disabled={phaseFirst && lib.mode === 'two' && !!phase && liberoCards.length > 2 && (phase === 'rec' ? lib.def : lib.rec) === p.number}
+                            className={`min-w-[120px] max-w-full h-14 px-4 rounded-lg flex flex-col items-start justify-center disabled:opacity-40 ${on ? 'border-[1.5px] border-secondary bg-secondary/10' : 'border border-line'}`}>
+                            <span title={`#${p.number} ${p.name.trim()}`.trim()} className="font-display text-xl font-bold leading-tight truncate max-w-full">#{p.number}{p.name.trim() ? <span className="text-mute text-xs ml-1.5 uppercase">{p.name.trim()}</span> : null}</span>
                             {tag && <span className="font-display text-[11px] font-bold tracking-[0.1em] uppercase text-secondary">{tag}</span>}
                           </button>
                         );
@@ -368,7 +433,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
                 </>
               )}
               {lib.mode === 'two' && lib.rec && lib.def && (
-                <button onClick={() => setLib({ rec: lib.def, def: lib.rec })} data-libero-swap className={`${buttonClass} self-start`}>⇄ {t('Swap')}</button>
+                <button onClick={() => { setLib({ rec: lib.def, def: lib.rec }); setSelectedPhase(null); }} data-libero-swap className={`${buttonClass} self-start`}>⇄ {t('Swap')}</button>
               )}
               {anyLibero && !pending && (
                 <div className="flex flex-col gap-1.5 border-t border-dashed border-line pt-3">
@@ -381,10 +446,9 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
         </section>
         </div>
         <SetupActionBar notice={roster && <MatchRosterLimitNotice count={roster.length} />}
-          navigation={setupTitle ? { back: onBackToRoster && <button className={buttonClass} onClick={() => onBackToRoster(lu, pending ?? undefined)}>
-            {t('Back')} · {t(backLabel ?? 'Opponent match roster')}
-          </button> } : undefined}>
-          {!setupTitle && onBackToRoster && <button className={buttonClass} onClick={() => onBackToRoster(lu)}>{t('Opponent match roster')}</button>}
+          navigation={setupTitle ? { back: onBackToRoster && <SetupLink target={backLabel ?? 'Opponent match roster'} direction="back"
+            className={buttonClass} onClick={() => onBackToRoster(editorSnapshot)} /> } : undefined}>
+          {!setupTitle && onBackToRoster && <button className={buttonClass} onClick={() => onBackToRoster(editorSnapshot)}>{t('Opponent match roster')}</button>}
           <button onClick={() => canGo && onSave(lu)} disabled={!canGo} data-opp-go
             className={`${setupTitle ? 'min-w-24 px-4' : 'flex-1'} h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35`}>{filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}</button>
         </SetupActionBar>
@@ -461,10 +525,13 @@ function OppTile({ children, className, style, onTap, onLong, disabled, data }: 
 }
 
 // ---------- Their sub (or a number that was unknown) ----------
-export function OppSubSheet({ c, slot, onDone, onClose }: { c: OppCourt; slot: number; onDone: (num: string, role: OppRole, fix: boolean) => void; onClose: () => void }) {
+export function OppSubSheet({ c, slot, onDone, onClose, initial, onPause }: {
+  c: OppCourt; slot: number; onDone: (num: string, role: OppRole, fix: boolean) => void; onClose: () => void;
+  initial?: { number: string; role: OppRole }; onPause?: (number: string, role: OppRole) => void;
+}) {
   const fix = c.nums[slot] === '?';
-  const [role, setRole] = useState<OppRole>(c.roles[slot]);
-  const [num, setNum] = useState('');
+  const [role, setRole] = useState<OppRole>(initial?.role ?? c.roles[slot]);
+  const [num, setNum] = useState(initial?.number ?? '');
   const pos = c.posSlot.indexOf(slot) + 1;
   const openedAt = useRef(Date.now());
   return (
@@ -474,7 +541,10 @@ export function OppSubSheet({ c, slot, onDone, onClose }: { c: OppCourt; slot: n
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-display text-2xl font-bold tracking-[0.04em] uppercase text-secondary">{fix ? t('Number') : t('Opponent sub')}</span>
-            <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
+            <div className="flex items-center gap-2">
+              {onPause && <MatchHomeButton onHome={() => onPause(num, role)} />}
+              <button onClick={onClose} aria-label={t('Close')} className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
+            </div>
           </div>
           <div className="flex items-center gap-3 px-3.5 py-3 rounded-lg bg-card">
             <span className="font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">{fix ? `P${pos}` : t('Out')}</span>
@@ -493,8 +563,13 @@ export function OppSubSheet({ c, slot, onDone, onClose }: { c: OppCourt; slot: n
   );
 }
 
-export function OppLiberoSheet({ c, onDone, onClose, roster }: { c: OppCourt; onDone: (l: OppLibero) => void; onClose: () => void; roster?: OpponentRosterPlayer[] }) {
-  const [lib, setLib] = useState<OppLibero>(c.libero);
+export function OppLiberoSheet({ c, onDone, onClose, roster, initial, onPause }: {
+  c: OppCourt; onDone: (l: OppLibero) => void; onClose: () => void; roster?: OpponentRosterPlayer[];
+  initial?: OppLiberoDraft; onPause?: (draft: OppLiberoDraft) => void;
+}) {
+  const [lib, setLib] = useState<OppLibero>(initial?.libero ?? c.libero);
+  const [field, setField] = useState<OppLiberoDraft['field']>(initial?.field ?? 'rec');
+  const [draft, setDraft] = useState(initial?.number ?? '');
   const slots = c.nums.map((n, i) => ({ slot: i, label: `#${n} ${t(c.roles[i])}` }));
   return (
     <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/70" onClick={onClose}>
@@ -502,9 +577,13 @@ export function OppLiberoSheet({ c, onDone, onClose, roster }: { c: OppCourt; on
         className="bg-surface border border-line border-b-0 rounded-t-2xl w-full max-w-4xl p-5 lg:p-6 space-y-4 max-h-[92dvh] overflow-y-auto" data-opp-libero>
         <div className="flex items-center justify-between">
           <span className="font-display text-2xl font-bold tracking-[0.04em] uppercase">{t('Libero')}</span>
-          <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
+          <div className="flex items-center gap-2">
+            {onPause && <MatchHomeButton onHome={() => onPause({ libero: lib, field, number: draft })} />}
+            <button onClick={onClose} aria-label={t('Close')} className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
+          </div>
         </div>
-        <OppLiberoPanel libero={lib} onChange={setLib} slots={slots} roster={roster} />
+        <OppLiberoPanel libero={lib} onChange={setLib} slots={slots} roster={roster}
+          field={field} setField={setField} draft={draft} setDraft={setDraft} />
         <div className="flex gap-2">
           <button onClick={onClose} className="w-36 h-14 rounded-lg border border-line font-display font-bold tracking-[0.12em] uppercase">{t('Cancel')}</button>
           <button onClick={() => onDone(lib)} disabled={roster !== undefined && !validOpponentLibero(lib, roster)} data-opp-libero-ok className="flex-1 h-14 rounded-lg bg-secondary text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35">{t('Apply')}</button>

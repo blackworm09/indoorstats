@@ -1,5 +1,5 @@
 import { correctRoster, removalProblem } from './matchRoster';
-import { activePlayers, hasPlayerReference, validateRoster } from './roster';
+import { activePlayers, hasPlayerReference, lineupIds, validateRoster } from './roster';
 import type { GameState, Player } from './types';
 import { localDate, parseMatchDate, validMatchDate } from './utils';
 
@@ -85,4 +85,52 @@ export function commitRosterDraft(
   if (plan.kind === 'unchanged' && confirmUnchanged && !confirmUnchanged()) return { kind: 'failed' };
   if (plan.kind !== 'ready') return plan;
   return persist(state, plan.next) ? { kind: 'saved', state: plan.next } : { kind: 'failed' };
+}
+
+// IDS-146 RV-B08: only an identity which exists exclusively in the draft
+// can be removed here. Never remove a registered or historically used player.
+export function removeUnconfirmedRosterPlayer(
+  state: GameState, draft: RosterDraft, pool: readonly Player[], id: string,
+): RosterDraft | undefined {
+  if (!id || draft.players.filter(p => p.id === id).length !== 1
+    || state.players.some(p => p.id === id) || pool.some(p => p.id === id)
+    || state.activeRosterIds?.includes(id) || hasPlayerReference(state, id)
+    || (state.templateLineup && lineupIds(state.templateLineup).includes(id))) return undefined;
+  return { ...draft, players: draft.players.filter(p => p.id !== id),
+    selected: draft.selected.filter(value => value !== id) };
+}
+
+// IDS-146 B06.1: a clean roster is not an unfinished editor.
+// Check raw input too: a save plan can ignore unselected pool entries.
+export function isRosterDraftFullySaved(
+  state: GameState,
+  draft: RosterDraft,
+  pool: readonly Player[],
+): boolean {
+  if (planRosterSave(state, draft).kind !== 'unchanged') return false;
+
+  const canonical = createRosterDraft(state, pool);
+
+  if (draft.opponent !== canonical.opponent
+    || draft.date !== canonical.date
+    || draft.subLimit !== canonical.subLimit
+    || draft.selected.length !== canonical.selected.length
+    || new Set(draft.selected).size !== draft.selected.length
+    || !canonical.selected.every(id => draft.selected.includes(id))
+    || draft.players.length !== canonical.players.length
+    || new Set(draft.players.map(p => p.id)).size !== draft.players.length
+    || new Set(canonical.players.map(p => p.id)).size !== canonical.players.length) {
+    return false;
+  }
+
+  return draft.players.every(player => {
+    const saved = canonical.players.find(p => p.id === player.id);
+
+    return !!saved
+      && player.name === saved.name
+      && player.number === saved.number
+      && player.role === saved.role
+      && player.slot === saved.slot
+      && player.onCourt === saved.onCourt;
+  });
 }

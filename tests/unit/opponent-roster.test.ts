@@ -7,6 +7,7 @@ import {
   opponentLiberoSwap,
   opponentStartingOrdinals,
   reconcileOpponentDraft,
+  updateOpponentEditor,
   validOpponentRoster,
   validOpponentLineup,
   validOpponentRosterEvent,
@@ -106,6 +107,32 @@ describe('IDS-8 OR04-06: opponent roster', () => {
     expect(checked.libero).toEqual({ mode: 'one', rec: '14', def: '', replaces: [5] });
     expect(lineup.nums[0]).toBe('1');
     expect(lineup.libero.rec).toBe('12');
+  });
+
+  it('preserves the live opponent editor through an unrelated roster edit (IDS-146 B01)', () => {
+    const { oppRoster: roster, oppLineups } = setup();
+    const lineup = oppLineups![1];
+    const editor = { lineup, slot: 2, number: '07', liberoNumber: '9', pending: null,
+      phase: 'def' as const, reapplyReplacements: false };
+    const after = [...roster!, player('21', 'middle')];
+
+    expect(updateOpponentEditor(editor, reconcileOpponentDraft(lineup, roster!, after), roster!, after)).toEqual(editor);
+  });
+
+  it('clears only invalid opponent editor references after a roster edit (IDS-146 B01)', () => {
+    const { oppRoster: roster, oppLineups } = setup();
+    const lineup = oppLineups![1];
+    const editor = { lineup, slot: null, number: '07', liberoNumber: '9', pending: '12',
+      phase: 'def' as const, reapplyReplacements: true };
+    const after = roster!.filter(p => p.number !== '3' && p.number !== '12')
+      .map(p => p.number === '19' ? { ...p, number: '3' } : p);
+    const updated = updateOpponentEditor(editor, reconcileOpponentDraft(lineup, roster!, after), roster!, after);
+
+    expect(updated).toEqual({ ...editor, slot: 2, pending: null, lineup: {
+      ...lineup, nums: ['1', '2', '', '4', '5', '6'],
+      libero: { mode: 'one', rec: '14', def: '', replaces: [5] },
+    } });
+    expect(updateOpponentEditor({ ...editor, slot: 4 }, updated.lineup, roster!, after).slot).toBe(4);
   });
 
   it('supports a substitution and return after rotation', () => {
@@ -210,7 +237,7 @@ describe('IDS-8 OR04-06: opponent roster', () => {
       expect(extended).toHaveLength(count);
       expect(validOpponentRoster(extended)).toBe(true);
       expect(validOpponentLineup(lineup, extended)).toBe(true);
-      expect(validateRoster(extended).valid).toBe(count === 14);
+      expect(validateRoster(extended).valid).toBe(true);
       expect(extended.slice(0, original.length)).toEqual(original);
       expect(opponentBank(oppCourt(state, 1), extended, 4)).toContainEqual(extended.at(-1));
     }

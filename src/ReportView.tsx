@@ -14,6 +14,7 @@ interface ReportViewProps {
   gameState: GameState;
   onExport: () => void;
   onReset: () => void;     // this match: new match. Saved match: delete it
+  resetDisabled?: boolean;
   past?: boolean;          // viewing a saved match
   selector?: React.ReactNode;
   setFilter: number | null;
@@ -80,7 +81,7 @@ function ScaleCounts({ row, scale }: { row: ScaleRow; scale: typeof PASS_SCALE }
   return <>{scale.map(sc => <span key={sc.code} className={`text-center font-display text-base tabular-nums ${row.counts[sc.code] ? '' : 'text-mute/40'}`}>{row.counts[sc.code]}</span>)}</>;
 }
 
-export default function ReportView({ gameState, onExport, onReset, past, selector, setFilter, onSetFilter }: ReportViewProps) {
+export default function ReportView({ gameState, onExport, onReset, resetDisabled, past, selector, setFilter, onSetFilter }: ReportViewProps) {
   const heat = useMemo(() => { const h = attackByRotation(gameState, setFilter); return { ...h, rows: bestFirst(h.rows, r => r.all) }; }, [gameState, setFilter]);
   const phase = useMemo(() => {
     const rows = attackByPhase(gameState, setFilter);
@@ -337,7 +338,7 @@ export default function ReportView({ gameState, onExport, onReset, past, selecto
 
       <div className="flex flex-wrap gap-2 border-t border-line pt-5">
         <button onClick={onExport} className="h-11 px-4 rounded-lg border border-line font-display font-bold tracking-[0.1em] uppercase text-sm flex items-center gap-2"><Download className="w-4 h-4" /> {t("Export (CSV)")}</button>
-        <button onClick={onReset} className="h-11 px-4 rounded-lg border border-bad/40 text-bad font-display font-bold tracking-[0.1em] uppercase text-sm flex items-center gap-2">{past ? <Trash2 className="w-4 h-4" /> : <RotateCcw className="w-4 h-4" />} {past ? t("Delete match") : t("New match")}</button>
+        <button onClick={onReset} disabled={resetDisabled} className="h-11 px-4 rounded-lg border border-bad/40 disabled:opacity-40 text-bad font-display font-bold tracking-[0.1em] uppercase text-sm flex items-center gap-2">{past ? <Trash2 className="w-4 h-4" /> : <RotateCcw className="w-4 h-4" />} {past ? t("Delete match") : t("New match")}</button>
       </div>
     </div>
   );

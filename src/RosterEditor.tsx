@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, ty
 import { t } from './i18n';
 import { Player, ROLES, ROLE_SHORT } from './types';
 import { useRosterSort } from './rosterSort';
-import { MAX_MATCH_PLAYERS, validateRoster } from './roster';
+import { MATCH_ROSTER_WARNING_THRESHOLD, validateRoster } from './roster';
 import { countRosterPlayers, playerLabel } from './utils';
 import { newId } from './storage';
 
@@ -16,12 +16,12 @@ export const inputClass = 'min-w-0 bg-card border border-line rounded-lg h-11 px
 export const buttonClass = 'min-h-11 px-4 rounded-lg border border-line font-display font-bold uppercase disabled:opacity-40';
 export const primaryClass = `${buttonClass} bg-ink text-background`;
 
-// IDS-134 R5 / IDS-145 A1: the same notice accompanies the two match roster policies.
+// IDS-146 ROSTER-LIMIT-R1: show the same advisory for either match roster.
 export function MatchRosterLimitNotice({ count, own = false }: { count: number; own?: boolean }) {
-  if (count <= MAX_MATCH_PLAYERS) return null;
+  if (count <= MATCH_ROSTER_WARNING_THRESHOLD) return null;
   return <p role="status" className="rounded-lg border border-yellow-300/50 bg-yellow-300/10 px-3 py-2 text-sm text-yellow-300">
-    {t(own ? '{n} of {max} own players selected. Deselect players to continue.'
-      : '{n} opponent players selected. This roster exceeds 14 players.', { n: count, max: MAX_MATCH_PLAYERS })}
+    {t(own ? '{n} own players selected. This roster exceeds {max} players.'
+      : '{n} opponent players selected. This roster exceeds {max} players.', { n: count, max: MATCH_ROSTER_WARNING_THRESHOLD })}
   </p>;
 }
 
@@ -30,32 +30,28 @@ type RosterEditorProps = {
   onChange: (player: Player) => void;
   onAdd?: (player: Player) => void;
   onRemove?: (id: string) => void;
+  canRemove?: (id: string) => boolean;
+  removeLabel?: string;
   validationRoster?: Player[];
   selected?: string[];
   onToggle?: (id: string) => void;
   locked?: ReadonlySet<string>;
   checkboxList?: boolean;
   toggleOnRowTap?: boolean;
-  showLimitWarning?: boolean;
+  opponent?: boolean;
   addBelowList?: boolean;
   statisticIds?: ReadonlySet<string>;
   allowReferencedNumberEdit?: boolean;
-} & (
-  // IDS-145 B01: opponent entry points must choose an unlimited roster policy explicitly.
-  { opponent: true; rosterPolicy: 'opponent-match' | 'team' }
-  | { opponent?: false; rosterPolicy?: 'own-match' | 'team' }
-);
+};
 
 export function RosterEditor({ players, onChange, onAdd, selected, onToggle, locked, onRemove, opponent = false,
-  rosterPolicy = selected === undefined ? 'team' : 'own-match',
-  validationRoster, checkboxList = false, toggleOnRowTap = false, showLimitWarning = true, addBelowList = false,
-  statisticIds, allowReferencedNumberEdit = false }: RosterEditorProps) {
+  validationRoster, checkboxList = false, toggleOnRowTap = false, addBelowList = false,
+  statisticIds, allowReferencedNumberEdit = false, canRemove, removeLabel = 'Remove player' }: RosterEditorProps) {
   const active = selected === undefined ? players : players.filter(p => selected.includes(p.id));
   const fullList = checkboxList && selected !== undefined && !!onToggle;
   const rowTap = fullList && toggleOnRowTap;
   const sort = useRosterSort(fullList ? players : active, true, '');
-  const validation = selected === undefined && !opponent ? null : validateRoster(validationRoster ?? active, rosterPolicy);
-  const canExceedLimit = fullList && rosterPolicy === 'own-match' && players.length > MAX_MATCH_PLAYERS;
+  const validation = selected === undefined && !opponent ? null : validateRoster(validationRoster ?? active);
   const roles = opponent ? ROLES.slice(3, 4).concat(ROLES.slice(0, 3), ROLES.slice(4)) : ROLES;
   const fieldClass = opponent ? inputClass.replace('focus-visible:border-primary', 'focus-visible:border-secondary') : inputClass;
   const available = fullList || selected === undefined ? [] : players.filter(p => !selected.includes(p.id));
@@ -64,10 +60,9 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
   const pendingFocus = useRef<string | null>(null);
   const entryPaused = useRef(false);
   const rowPress = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
-  const canAdd = !!onAdd && (rosterPolicy !== 'own-match' || active.length < MAX_MATCH_PLAYERS);
 
   function addPlayer() {
-    if (!canAdd || !onAdd) return;
+    if (!onAdd) return;
     const player = newRosterPlayer(players);
     pendingFocus.current = player.id;
     onAdd(player);
@@ -131,8 +126,8 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
     if (!event.shiftKey && target === fields.at(-1)) {
       const id = target.closest<HTMLElement>('[data-roster-row]')?.dataset.rosterRow;
       const player = active.find(p => p.id === id);
-      const checked = validation ?? validateRoster(active, rosterPolicy);
-      if (canAdd && player && !checked.missing.has(player.id) && !checked.duplicate.has(player.id)
+      const checked = validation ?? validateRoster(active);
+      if (onAdd && player && !checked.missing.has(player.id) && !checked.duplicate.has(player.id)
         && (opponent || player.name.trim()) && !active.some(p => !p.number.trim() && !p.name.trim())) {
         event.preventDefault();
         target.blur();
@@ -147,7 +142,7 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
   }
 
   const addButton = onAdd && (
-    <button type="button" data-roster-add onClick={addPlayer} disabled={!canAdd}
+    <button type="button" data-roster-add onClick={addPlayer}
       className={`${buttonClass} inline-flex items-center gap-2 border-dashed`}>
       <Plus className="w-4 h-4" /> {t('Add player')}
     </button>
@@ -161,15 +156,11 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
       onPointerDown={() => { entryPaused.current = false; }}>
       {onAdd && <div className={`flex items-center gap-2 ${addBelowList ? 'justify-end' : 'justify-between'}`}>
         {!addBelowList && addButton}
-        <span data-roster-count className={`font-display text-lg font-bold tabular-nums ${validation?.tooMany ? 'text-bad' : opponent ? 'text-secondary' : 'text-primary'}`}>
-          {rosterPolicy === 'own-match' ? `${active.length}/${MAX_MATCH_PLAYERS}` : countRosterPlayers(active)}
+        <span data-roster-count className={`font-display text-lg font-bold tabular-nums ${opponent ? 'text-secondary' : 'text-primary'}`}>
+          {selected !== undefined && !opponent ? active.length : countRosterPlayers(active)}
         </span>
       </div>}
       <p className="text-sm text-mute" id={entryHelpId}>{t('Press Escape in a player field to reach other controls with Tab.')}</p>
-      {showLimitWarning && (validation?.tooMany || canExceedLimit) && (
-        <p role="status" aria-hidden={!validation?.tooMany}
-          className={`text-bad ${validation?.tooMany ? '' : 'invisible'}`}>{t('Select at most 14 players.')}</p>
-      )}
       <div className={fullList ? 'grid gap-2' : opponent ? 'grid gap-2 overflow-x-auto' : 'grid gap-2 lg:grid-cols-2'}>
         {sort.rows.map(({ player: p, originalIndex }) => {
           const issue = validation?.duplicate.has(p.id) ? 'Duplicate jersey number' : validation?.missing.has(p.id) ? 'Jersey number required' : null;
@@ -220,7 +211,7 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
                       ))}
                     </div>
                     {onToggle && !fullList && <button className={buttonClass} onClick={() => onToggle(p.id)}>{t('Deselect')}</button>}
-                    {onRemove && <button className="size-11 shrink-0 rounded-lg border border-line" aria-label={t('Remove player')}
+                    {onRemove && (!canRemove || canRemove(p.id)) && <button type="button" data-roster-remove className="size-11 shrink-0 rounded-lg border border-line" aria-label={t(removeLabel)}
                       onClick={() => onRemove(p.id)}><Trash2 className="w-4 h-4 mx-auto" /></button>}
                   </div>
                 </div>

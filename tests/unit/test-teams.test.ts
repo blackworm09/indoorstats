@@ -14,7 +14,7 @@ describe('IDS-134 R5 synthetic test teams', () => {
     expect(new Set(teams.map(team => team.id)).size).toBe(3);
     expect(new Set(teams.flatMap(team => team.players.map(player => player.id))).size).toBe(44);
     for (const team of teams) {
-      expect(validateRoster(team.players, 'team').valid && validRosterIdentities(team.players)).toBe(true);
+      expect(validateRoster(team.players).valid && validRosterIdentities(team.players)).toBe(true);
       expect(validOpponentRoster(team.players)).toBe(true);
     }
     expect(Object.fromEntries(['outside', 'middle', 'opposite', 'setter', 'libero'].map(role =>

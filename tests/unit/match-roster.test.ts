@@ -9,12 +9,14 @@ import { attack, makeGame } from '../fixtures/game';
 const player = (id: string, number: string, role: Player['role'] = 'outside'): Player => ({ id, number, name: id, role });
 
 describe('IDS-118 AK118-01/02 · match roster validation', () => {
-  it('accepts 14, rejects 15 and only validates selected players', () => {
-    const players = Array.from({ length: 16 }, (_, i) => player(String(i), String(i)));
-    players[15].number = '0';
-    const selection = activePlayers({ players, activeRosterIds: players.slice(0, 14).map(p => p.id) });
-    expect(validateRoster(selection).valid).toBe(true);
-    expect(validateRoster(players.slice(0, 15)).tooMany).toBe(true);
+  it('accepts 14, 15 and 18 selected players and still excludes unselected jersey errors', () => {
+    const players = Array.from({ length: 19 }, (_, i) => player(String(i), String(i)));
+    players[18].number = '0';
+    for (const count of [14, 15, 18]) {
+      const selection = activePlayers({ players, activeRosterIds: players.slice(0, count).map(p => p.id) });
+      expect(validateRoster(selection).valid).toBe(true);
+    }
+    expect(validateRoster(players).valid).toBe(false);
     expect(validateRoster([]).valid).toBe(true);
   });
 
