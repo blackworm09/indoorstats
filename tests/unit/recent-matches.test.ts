@@ -24,7 +24,7 @@ const renderHome = (state: GameState, matches: SavedMatch[], lifecycleBlocked = 
   onResume: vi.fn(), onResumeSaved: vi.fn(), onDelete: vi.fn(), onOpen: vi.fn(),
   onNew: vi.fn(), onTeam: vi.fn(), onHistory: vi.fn(), onSettings: vi.fn(),
 }));
-const rows = (html: string) => html.match(/<li[^>]*data-recent[^]*?<\/li>/g) ?? [];
+const rows = (html: string): string[] => html.match(/<li[^>]*data-recent[^]*?<\/li>/g) ?? [];
 
 function syntheticStorage(active: GameState, matches: SavedMatch[], failLegacyCleanup = false) {
   const values = new Map([[MATCH, JSON.stringify(active)], [LEGACY, JSON.stringify(matches)]]);
