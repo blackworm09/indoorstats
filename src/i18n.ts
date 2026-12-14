@@ -105,6 +105,7 @@ export const DE: Record<string, string> = {
   "Retry": "Erneut versuchen",
   "Roster saved": "Kader gespeichert",
   "Roster not saved": "Kader nicht gespeichert",
+  "A paused draft is saved. Use Home and Resume to continue editing.": "Ein pausierter Entwurf ist gespeichert. Zum Weiterbearbeiten Home und Fortsetzen wählen.",
   "Close": "Schließen",
   "Close roster": "Kader schließen",
   "Discard unsaved roster changes?": "Nicht gespeicherte Änderungen am Kader verwerfen?",

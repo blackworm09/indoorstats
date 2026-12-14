@@ -15,12 +15,13 @@ import { playerLabel } from './utils';
 type Decision = { kind: 'remove'; id: string; label: string } | { kind: 'discard' };
 const saveError = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
 
-export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose, getSavedState, isStorageCurrent, initialDraft, onPause }: {
+export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose, getSavedState, isStorageCurrent, initialDraft, onPause, readOnly = false }: {
   state: GameState;
   teamPlayers: Player[];
   teamName?: string;
   onSave: (expected: GameState, next: GameState) => boolean;
   initialDraft?: RosterDraft;
+  readOnly?: boolean;
   onPause?: (draft?: RosterDraft) => void;
   onClose: () => void;
   getSavedState: () => GameState;
@@ -70,7 +71,7 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
   // IDS-125: refs serialize synchronous input/blur/click transactions even before
   // React renders the next draft. Failure leaves both the previous state and draft intact.
   function tryCommit(retry = false): boolean {
-    if (decisionRef.current) return false;
+    if (readOnly || decisionRef.current) return false;
     const current = draftRef.current;
     const base = baseRef.current;
     if (!retry && lastFailure.current === current) return false;
@@ -106,7 +107,7 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
   }
 
   function change(values: Partial<RosterDraft>, complete: boolean) {
-    if (decisionRef.current) return;
+    if (readOnly || decisionRef.current) return;
     update({ ...draftRef.current, ...values });
     if (complete) tryCommit();
   }
@@ -116,7 +117,7 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
   }
 
   function toggle(id: string) {
-    if (decisionRef.current) return;
+    if (readOnly || decisionRef.current) return;
     const current = draftRef.current;
     const base = baseRef.current;
     if (current.selected.includes(id)) {
@@ -161,6 +162,10 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
   // Never force another roster commit just to navigate Home.
   function pauseRoster() {
     if (!onPause || decisionRef.current) return;
+    if (readOnly) {
+      onPause();
+      return;
+    }
 
     const current = draftRef.current;
     const base = baseRef.current;
@@ -177,8 +182,21 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
 
   function requestClose() {
     if (decisionRef.current) return;
-    if (tryCommit()) onClose();
-    else if (!onPause) ask({ kind: 'discard' });
+    if (readOnly) {
+      onClose();
+      return;
+    }
+    if (tryCommit()) {
+      // A loaded draft must not disappear merely because its save
+      // plan ignores remaining raw input.
+      if (initialDraft && !isRosterDraftFullySaved(
+        baseRef.current, draftRef.current, teamPlayers,
+      )) {
+        setProblem('Roster not saved');
+        return;
+      }
+      onClose();
+    } else if (!onPause) ask({ kind: 'discard' });
   }
 
   function acceptDecision() {
@@ -208,7 +226,10 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
           {onPause ? <MatchHomeButton onHome={pauseRoster} />
             : <button type="button" className={`${buttonClass} shrink-0 !px-3`} aria-label={t('Close roster')} onClick={requestClose}><X aria-hidden="true" className="size-6" /></button>}
         </header>
-        <div className="min-h-0 overflow-y-auto p-4 space-y-4">
+        {readOnly && <p role="status" className="shrink-0 px-4 pt-3 text-sm text-mute">
+          {t('A paused draft is saved. Use Home and Resume to continue editing.')}
+        </p>}
+        <fieldset disabled={readOnly} className="min-h-0 min-w-0 border-0 overflow-y-auto p-4 space-y-4">
           <MatchFields opponent={draft.opponent} date={draft.date}
             setOpponent={opponent => change({ opponent }, false)} setDate={(date, complete) => change({ date }, complete)} />
           <div className="flex items-center gap-2">
@@ -219,7 +240,7 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
           </div>
           <RosterEditor players={draft.players} selected={draft.selected} locked={locked} onToggle={toggle} onAdd={addPlayer}
             checkboxList statisticIds={statisticIds} allowReferencedNumberEdit onChange={editPlayer} />
-        </div>
+        </fieldset>
         <footer className="shrink-0 p-3 border-t border-line space-y-1">
           <MatchRosterLimitNotice count={draft.selected.length} own />
           <div className="flex items-center justify-between gap-2">

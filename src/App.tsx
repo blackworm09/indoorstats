@@ -933,6 +933,21 @@ export default function App({ local, testTeamInitialization }: {
 
   const headerScore = view === 'report' ? analysisScore(viewedState, analysisSet) : score;
   const matchRosterAvailable = !preparationStep && !matchOver && (view === 'track' || (!reportMatchId && matchStarted));
+  // IDS-146 RV-B07: visiting Team is not ownership of a paused editor.
+  const storedForTeam = local.active;
+  const storedTeamResume = storedForTeam
+    && (storedForTeam.matchId ?? null) === (gameState.matchId ?? null)
+    && storedForTeam.setHistory.length === gameState.setHistory.length
+    ? resumeLocation(storedForTeam) : undefined;
+  const protectedRosterVisit = !!storedTeamResume
+    && restoredLive?.editor?.kind !== 'roster'
+    && (
+      storedTeamResume.page === 'setup'
+      || storedTeamResume.page === 'starting'
+      || (storedTeamResume.page === 'live'
+        && !!(storedTeamResume.editor || storedTeamResume.selection?.editor))
+    );
+
   const nextSetAvailable = view === 'report' && !reportMatchId && betweenSets && !matchOver;
   const reportSelector = matches.length > 0 ? (
     <select value={reportMatchId ?? ''} onChange={e => selectReportMatch(e.target.value || null)} aria-label={t('Match')}
@@ -1137,19 +1152,40 @@ export default function App({ local, testTeamInitialization }: {
 
       {matchRosterAvailable && showConfig && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []} teamName={matchTeam?.name}
         initialDraft={restoredLive?.editor?.kind === 'roster' ? restoredLive.editor.draft : undefined}
+        readOnly={protectedRosterVisit}
         onPause={draft => {
+          if (protectedRosterVisit && storedTeamResume) {
+            // Preserve the actual paused editor, not the additional visit.
+            if (view === 'report') pauseActive(analysisLocation(), true);
+            else pauseActive(storedTeamResume);
+            return;
+          }
           if (draft) pauseLive({ kind: 'roster', draft });
-          else if (view === 'report') pauseActive(analysisLocation());
+          else if (view === 'report') pauseActive(analysisLocation(), reviewingFromHome.current);
           else pauseLive();
         }}
         getSavedState={() => lastSaved.current}
         isStorageCurrent={local.isActiveCurrent}
         onSave={(expected, next) => lastSaved.current === expected && persistMatch(next, undefined, false)}
         onClose={() => {
+          if (protectedRosterVisit) {
+            setShowConfig(false);
+            return;
+          }
+
           const stored = local.active;
           const saved = stored && resumeLocation(stored);
+          const resumed = restoredLive?.editor;
+
           if (saved?.page === 'live' && saved.editor?.kind === 'roster'
-            && !persistMatch(latestGame.current)) return;
+            && resumed?.kind === 'roster') {
+            if (JSON.stringify(saved.editor.draft) !== JSON.stringify(resumed.draft)) {
+              notify(storageMessage);
+              return;
+            }
+            if (!persistMatch(latestGame.current)) return;
+          }
+
           setRestoredLive(prev => consumeRestoredEditor(latestGame.current, prev, 'roster'));
           setShowConfig(false);
         }} />}
