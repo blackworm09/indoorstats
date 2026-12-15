@@ -35,7 +35,7 @@ IndoorStats uses an incrementally modularized monolith. The approved Architectur
 - Preserve existing storage keys, event contracts, identifiers, Resume V1 and established failure semantics.
 - Prefer shared business rules where the semantics genuinely match; own-team, opponent, statistical and legacy behavior must not be silently unified.
 
-This is an implementation map, not a claim that every existing import meets the target dependency direction. Controllers still derive some contracts from storage, and `useLiveMatchActions.ts` uses a compatibility export from `OpponentRosterEditor.tsx`. `TrackingView.tsx` remains unchanged. These observations do not authorize additional refactoring.
+This is an implementation map, not a claim that every existing import meets the target dependency direction. Controllers still derive some contracts from storage, and `useLiveMatchActions.ts` uses a compatibility export from `OpponentRosterEditor.tsx`. These observations do not authorize additional refactoring.
 
 Architecture baseline and accepted limitations: [IDS-156](https://indoorstats.atlassian.net/browse/IDS-156), including the R5b2 closure and R6 documentation scope.
 

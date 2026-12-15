@@ -128,16 +128,6 @@ body {
   animation: shake 0.2s cubic-bezier(.36,.07,.19,.97) both;
 }
 
-/* Pulse glow animation */
-@keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(225, 255, 23, 0.3); }
-  50% { box-shadow: 0 0 20px 4px rgba(225, 255, 23, 0.15); }
-}
-
-.pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-
 /* Mobile touch targets */
 @media (hover: none) and (pointer: coarse) {
   button, [role="button"] {
