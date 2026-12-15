@@ -122,6 +122,12 @@ function checkState(own: number, opponent: number, sets: number) {
     'Unexpected tied completed set');
 }
 
+function checkDisplayedScore(own: number, opponent: number) {
+  const score = [...mount.querySelectorAll('header .tabular-nums.leading-none')]
+    .map(element => element.textContent);
+  expect(score.join(':') === `${own}:${opponent}`, 'Wrong displayed point score: ' + score.join(':'));
+}
+
 async function main() {
   if (location.hostname !== '127.0.0.1' || location.port !== '41731') {
     throw new Error('STOP: dedicated loopback origin required');
@@ -189,6 +195,7 @@ async function main() {
 
           await tick();
           checkState(2, 0, 2);
+          checkDisplayedScore(25, 10);
           expect(writes === 1, 'Expected exactly one confirmed write');
           expect(visible('[data-next-set]'), 'Missing next set action');
         },
@@ -207,6 +214,7 @@ async function main() {
           expect(writes === 1, 'Manual confirmation written more than once');
           expect(stored().setHistory[1].own === 10,
             'Manual early completion changed score');
+          checkDisplayedScore(10, 8);
         },
       },
       {
@@ -219,6 +227,7 @@ async function main() {
           await tick();
 
           checkState(2, 3, 5);
+          checkDisplayedScore(84, 70);
           expect(writes === 1, 'Final set written more than once');
           expect(!visible('[data-next-set]'), 'Next set offered after match end');
         },
@@ -239,6 +248,7 @@ async function main() {
           expect(writes === 0, 'Unexpected successful write');
           expect(visible('[data-nav="track"][aria-current="page"]'),
             'Navigated away after failed write');
+          checkDisplayedScore(25, 10);
 
           failWrite = false;
           click(confirm);
@@ -248,6 +258,7 @@ async function main() {
           await tick();
 
           checkState(2, 0, 2);
+          checkDisplayedScore(25, 10);
           expect(Number(writes) === 1, 'Retry did not produce exactly one write');
         },
       },

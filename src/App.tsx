@@ -4,12 +4,11 @@ import { motion, AnimatePresence } from 'motion/react';
 import { TIMEOUTS_PER_SET } from './types';
 import type {
   GameState, LiveEditorDraft, MatchEvent, OppLineup, OpponentRosterPlayer, PendingRally, Player,
-  PreparedDraft, RallyEditor, RallySelection, ResumeLocation, SetLineup, SetupDraft, Team, TeamSide,
+  PreparedDraft, RallyEditor, RallySelection, ResumeLocation, RotateEvent, SetLineup, SetupDraft, Team, TeamSide, TimeoutEvent,
 } from './types';
-import { currentSetNumber, getSetLimit, scoreForSet, isMatchOver, willFinishMatch, getSetEndWinner, completeSet } from './scoring';
+import { currentSetNumber, getSetLimit, scoreForSet, isMatchOver, willFinishMatch, getSetEndWinner } from './scoring';
 import { formatMatchDate, validMatchDate, localDate } from './matchDate';
 import { playerLabel } from './utils';
-import { legalSubsIn } from './substitutions';
 import RallyView from './RallyView';
 import ReportView from './ReportView';
 import QuickAnalysisView from './QuickAnalysisView';
@@ -28,16 +27,20 @@ import { Home, matchIdentity, Setup, PreparedLineups } from './Home';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { useBackdropCancel } from './useBackdropCancel';
 import { OppLineupSheet } from './OppViews';
-import { oppCourt, captureOpponentLineup, isCurrentOpponentLineup, opponentLineupForCapture, rewindOpponentCapture } from './opp';
+import { captureOpponentLineup, isCurrentOpponentLineup, opponentLineupForCapture } from './opp';
 import { activePlayers, lineupIds, usableLineup, validLineup, validateRoster } from './roster';
-import { hasMatch, inactiveCourtReference } from './matchRoster';
+import { hasMatch } from './matchRoster';
 import { TeamManagement } from './TeamManagement';
 import { LiveMatchEditor } from './LiveMatchEditor';
 import { emptyOpponentDraft, OpponentSetupFlow } from './OpponentRosterEditor';
-import { usableOpponentLineup, validOpponentLineup, validOpponentRoster, validOpponentRosterEvent } from './opponentRoster';
+import { usableOpponentLineup, validOpponentLineup, validOpponentRoster } from './opponentRoster';
 import { buttonClass, primaryClass } from './RosterEditor';
 import { FullscreenButton } from './FullscreenButton';
 import { MatchHomeButton } from './SetupActionBar';
+import {
+  appendMatchEvent, applyOpponentEvent, applyTimeout, back, canBack, canUndo, chooseFirstServe,
+  commitRally as commitMatchRally, countTimeouts, finishSet, redoCandidate, reopenSet, substitution, undo, updatePending,
+} from './domain/match/matchEngine';
 import {
   analysisResumeLocation,
   resumeLocation,
@@ -77,7 +80,10 @@ function readMatch(state: GameState, fallbackTeamId?: string, fallbackTeamName?:
 }
 
 // Events between rallies: Undo takes them off alone
-const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'rotate', 'timeout', 'oppSub', 'oppRotate', 'oppLibero'];
+const historyError = {
+  'opponent-capture': 'Cannot safely undo across the opponent lineup capture.',
+  'inactive-player': 'Reactivate the required player before restoring this court state.',
+};
 
 type ConfirmState = { message: string; confirmLabel: string; onConfirm: () => void } | null;
 
@@ -397,28 +403,19 @@ export default function App({ local, testTeamInitialization }: {
     if (!validOpponentRoster(next)) return false;
     return persistMatch({ ...gameState, oppRoster: next });
   };
-  // Their sub / rotation fix / libero change. A number that was '?' also fixes this set's earlier attacks of that player
-  const handleOppEvent = (e: MatchEvent) => setGameState(prev => {
-    if (prev.oppRoster?.length && !validOpponentRosterEvent(oppCourt(prev, e.set), prev.oppRoster, e)) return prev;
-    let events = prev.events;
-    if (e.kind === 'oppSub' && e.fix) events = events.map(x => (x.kind === 'oppAttack' && x.set === e.set && x.slot === e.slot && x.num === '?' ? { ...x, num: e.num } : x));
-    return { ...prev, events: [...events, e] };
-  });
+  const handleOppEvent = (event: MatchEvent) => setGameState(prev => applyOpponentEvent(prev, event));
 
-  const timeoutsUsed = (team: TeamSide) => currentSetEvents.filter(e => e.kind === 'timeout' && e.team === team).length;
+  const timeoutsUsed = (team: TeamSide) => countTimeouts(currentSetEvents, setNum, team);
   const callTimeout = (team: TeamSide) => {
     if (view !== 'track' || matchOver || timeoutsUsed(team) >= TIMEOUTS_PER_SET) return;
-    const event: MatchEvent = { kind: 'timeout', id: uid('e'), set: setNum, team, timestamp: Date.now() };
-    setGameState(prev => {
-      if (currentSetNumber(prev) !== setNum || isMatchOver(prev.sets)
-        || prev.events.filter(e => e.set === setNum && e.kind === 'timeout' && e.team === team).length >= TIMEOUTS_PER_SET) return prev;
-      return { ...prev, events: [...prev.events, event] };
-    });
+    const event: TimeoutEvent = { kind: 'timeout', id: uid('e'), set: setNum, team, timestamp: Date.now() };
+    setGameState(prev => applyTimeout(prev, event));
     openLiveAnalysis();
   };
 
   const rotateCourt = (delta: number) => {
-    pushEvent({ kind: 'rotate', id: uid('e'), set: setNum, delta, timestamp: Date.now() });
+    const event: RotateEvent = { kind: 'rotate', id: uid('e'), set: setNum, delta, timestamp: Date.now() };
+    setGameState(prev => appendMatchEvent(prev, event));
     flash(delta > 0 ? 'Rotated forward' : 'Rotated back');
   };
 
@@ -430,85 +427,21 @@ export default function App({ local, testTeamInitialization }: {
   // No pop-up notifications during play (kept as a hook in case a quiet status line comes back)
   const flash = (_msg: string) => {};
 
-  const pushEvent = (e: MatchEvent) => setGameState(prev => ({ ...prev, events: [...prev.events, e] }));
-
   const handleSub = (inId: string, outId: string) => {
-    const inP = roster.find(p => p.id === inId);
-    const outP = roster.find(p => p.id === outId);
-    if (!inP || !outP || inId === outId) return;
-    const counts = inP.role !== 'libero' && outP.role !== 'libero';
-    if (gameState.activeRosterIds !== undefined) {
-      if (!court.display.includes(outId)) return;
-      if (counts && !legalSubsIn(gameState, setNum, outId, court.positions).includes(inId)) return;
-      if (!counts && (inP.role !== 'libero' || outP.role !== 'libero')) return;
-    }
-    // Incoming player takes the outgoing player's court position (see court.ts replay)
-    setGameState(prev => ({
-      ...prev,
-      events: [...prev.events, { kind: 'sub', id: uid('e'), set: setNum, inId, outId, counts, timestamp: Date.now() }],
+    const sub = substitution(gameState, setNum, roster, court, inId, outId);
+    if (!sub) return;
+    setGameState(prev => appendMatchEvent(prev, {
+      kind: 'sub', id: uid('e'), set: setNum, inId, outId, counts: sub.counts, timestamp: Date.now(),
     }));
-    flash(`${playerLabel(inP)} in · ${playerLabel(outP)} out`);
+    flash(`${playerLabel(sub.inPlayer)} in · ${playerLabel(sub.outPlayer)} out`);
   };
 
-  // Back = last action: one step back in the rally; right after a point it reopens that rally at its final rating
   const handleBack = () => {
-    const snapshot = gameState.lastRally?.pending;
-    if (!gameState.pending && snapshot?.actions.some(e => e.kind === 'stat' && !roster.some(p => p.id === e.playerId))) {
-      notify('Reactivate the required player before restoring this court state.');
-      return;
-    }
-    const prev = gameState;
-    const s = currentSetNumber(prev);
-    const p = prev.pending && prev.pending.set === s ? prev.pending : null;
-    if (p && p.history.length > 0) {
-      const h = p.history[p.history.length - 1];
-      setGameState({ ...prev, pending: { ...p, step: h.step, actions: p.actions.slice(0, h.actionCount), trail: (p.trail ?? []).slice(0, h.trailCount ?? 0), history: p.history.slice(0, -1) } });
-      return;
-    }
-    const lr = prev.lastRally;
-    if (!lr || lr.set !== s) return;
-    const inSet = prev.events.filter(e => e.set === s);
-    if (inSet[inSet.length - 1]?.rallyId !== lr.rallyId) return; // something happened since (sub, timeout)
-    const next = rewindOpponentCapture(prev, { ...prev, events: prev.events.filter(e => e.rallyId !== lr.rallyId), pending: lr.pending, lastRally: null });
-    if (!next) { notify('Cannot safely undo across the opponent lineup capture.'); return; }
-    setGameState(next);
+    const next = back(gameState, roster);
+    if (typeof next === 'string') { notify(historyError[next]); return; }
+    if (next !== gameState) setGameState(next);
   };
-  const canBack = (() => {
-    const p = gameState.pending && gameState.pending.set === setNum ? gameState.pending : null;
-    if (p && p.history.length > 0) return true;
-    const lr = gameState.lastRally;
-    return !!lr && lr.set === setNum && currentSetEvents[currentSetEvents.length - 1]?.rallyId === lr.rallyId;
-  })();
 
-  // Undo (header) = the whole last rally (or the last sub/rotate/timeout); a rally in progress is dropped too
-  const undoRallyOf = (prev: GameState): GameState => {
-    const s = currentSetNumber(prev);
-    // Mid-rally, Undo first drops the rally in progress (replaces the old Replay button),
-    // unless a timeout/sub/rotate came after the rally started: that comes off first, alone.
-    const pend = prev.pending && prev.pending.set === s && prev.pending.actions.length > 0 ? prev.pending : null;
-    if (pend) {
-      const lastEv = [...prev.events].reverse().find(e => e.set === s);
-      const sideAfter = lastEv && (SIDE_KINDS.includes(lastEv.kind)) && lastEv.timestamp >= pend.actions[0].timestamp;
-      if (!sideAfter) return { ...prev, pending: null };
-    }
-    let lastIdx = -1;
-    for (let i = prev.events.length - 1; i >= 0; i--) {
-      if (prev.events[i].set === s) { lastIdx = i; break; }
-    }
-    if (lastIdx < 0) {
-      if (prev.pending) return { ...prev, pending: null };
-      // Nothing played yet: undo the first-serve choice so it can be picked again
-      const lu = prev.lineups?.[s];
-      return lu?.firstServe ? { ...prev, lineups: { ...prev.lineups, [s]: { ...lu, firstServe: null } } } : prev;
-    }
-    const last = prev.events[lastIdx];
-    const events = last.rallyId
-      ? prev.events.filter(e => e.rallyId !== last.rallyId)
-      : prev.events.filter((_, i) => i !== lastIdx);
-    // A timeout/sub comes off alone; the rally in progress stays
-    const side = SIDE_KINDS.includes(last.kind);
-    return { ...prev, events, pending: side ? prev.pending : null, lastRally: side ? prev.lastRally : null };
-  };
   // Redo brings back what Undo removed, as long as nothing else happened in between
   const [redoStack, setRedoStack] = useState<GameState[]>([]);
   const undoResult = useRef<GameState | null>(null);
@@ -516,32 +449,28 @@ export default function App({ local, testTeamInitialization }: {
     if (gameState !== undoResult.current && redoStack.length) setRedoStack([]);
   }, [gameState]); // eslint-disable-line react-hooks/exhaustive-deps
   const handleUndo = () => {
-    const candidate = undoRallyOf(gameState);
-    if (candidate === gameState) return;
-    const next = rewindOpponentCapture(gameState, candidate);
-    if (!next) { notify('Cannot safely undo across the opponent lineup capture.'); return; }
-    if (inactiveCourtReference(next)) { notify('Reactivate the required player before restoring this court state.'); return; }
+    const next = undo(gameState);
+    if (typeof next === 'string') { notify(historyError[next]); return; }
+    if (next === gameState) return;
     setRedoStack(r => [...r, gameState]);
     undoResult.current = next;
     setGameState(next);
   };
   const handleRedo = () => {
-    const top = redoStack[redoStack.length - 1];
+    const top = redoCandidate(redoStack);
     if (!top) return;
     setRedoStack(r => r.slice(0, -1));
     undoResult.current = top;
     setGameState(top);
   };
-  const canUndo = currentSetEvents.length > 0 || !!(gameState.pending && gameState.pending.set === setNum) || !!gameState.lineups?.[setNum]?.firstServe;
 
   const commitRally = (events: MatchEvent[], message: string, snapshot?: PendingRally) => {
     const rallyId = events.find(e => e.rallyId)?.rallyId;
-    setGameState(prev => ({ ...prev, events: [...prev.events, ...events], pending: null,
-      lastRally: snapshot && rallyId ? { set: currentSetNumber(prev), rallyId, pending: snapshot } : null }));
+    setGameState(prev => commitMatchRally(prev, events, rallyId, snapshot));
     flash(message);
   };
 
-  const setPending = (pending: PendingRally | null) => setGameState(prev => ({ ...prev, pending }));
+  const setPending = (pending: PendingRally | null) => setGameState(prev => updatePending(prev, pending));
 
   const closeSet = (winner: TeamSide, manual = false) => {
     if (needsOpponentLineup) return;
@@ -549,12 +478,10 @@ export default function App({ local, testTeamInitialization }: {
       || latestSetCompletionScope.current !== setCompletionScope
       || latestGame.current !== gameState) return;
 
-    if (!manual && getSetEndWinner(score, setNum, matchOver) !== winner) return;
-
-    const next = completeSet(gameState, winner, {
+    const next = finishSet(gameState, winner, {
       matchId: gameState.matchId ?? null,
       set: setNum,
-    });
+    }, score, manual);
 
     if (next === gameState || !canChangeMatches()) return;
 
@@ -570,14 +497,10 @@ export default function App({ local, testTeamInitialization }: {
     openLiveAnalysis(setNum, isMatchOver(next.sets));
   };
 
-  // Undo a set end (e.g. the last point of the match was a mistake): the set is open again
   const reopenLastSet = () => {
-    const last = gameState.setHistory.at(-1);
-    if (!last) return;
-    const winner: TeamSide = last.own > last.opponent ? 'own' : 'opponent';
-    const next = { ...gameState, setHistory: gameState.setHistory.slice(0, -1),
-      sets: { ...gameState.sets, [winner]: Math.max(0, gameState.sets[winner] - 1) } };
-    if (inactiveCourtReference(next)) { notify('Reactivate the required player before restoring this court state.'); return; }
+    const next = reopenSet(gameState);
+    if (typeof next === 'string') { notify(historyError[next]); return; }
+    if (next === gameState) return;
     setRestoredLive(undefined);
     setGameState(next);
   };
@@ -982,7 +905,7 @@ export default function App({ local, testTeamInitialization }: {
         {view === 'track' && !needsOpponentLineup && (
           <div className="flex flex-wrap items-center gap-1.5">
             {!matchOver && <>
-              <button onClick={handleUndo} disabled={!canUndo} data-undo-rally aria-label={t('Undo last rally')} title={t('Undo last rally')}
+              <button onClick={handleUndo} disabled={!canUndo(gameState)} data-undo-rally aria-label={t('Undo last rally')} title={t('Undo last rally')}
                 className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Undo2 className="w-4 h-4" /></button>
               <button onClick={handleRedo} disabled={!redoStack.length} data-redo-rally aria-label={t('Redo')} title={t('Redo')}
                 className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Redo2 className="w-4 h-4" /></button>
@@ -1034,7 +957,7 @@ export default function App({ local, testTeamInitialization }: {
               commitRally={commitRally}
               onSub={handleSub}
               onBack={handleBack}
-              canBack={canBack}
+              canBack={canBack(gameState)}
               onRotate={rotateCourt}
               court={court}
               onOpenLineup={() => {
@@ -1046,7 +969,7 @@ export default function App({ local, testTeamInitialization }: {
                 setRestoredLive(undefined);
                 setShowLineup(true);
               }}
-              onFirstServe={team => setGameState(prev => prev.lineups?.[setNum] ? ({ ...prev, lineups: { ...prev.lineups, [setNum]: { ...prev.lineups[setNum], firstServe: team } } }) : prev)}
+              onFirstServe={team => setGameState(prev => chooseFirstServe(prev, setNum, team))}
               onOppEvent={handleOppEvent}
               onOpenOppLineup={openOpponentLineup}
               onAddOpponentPlayer={addOpponentPlayer}

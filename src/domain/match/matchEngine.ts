@@ -1,0 +1,198 @@
+import type { courtState } from '../../court';
+import { inactiveCourtReference } from '../../matchRoster';
+import { oppCourt, rewindOpponentCapture } from '../../opp';
+import { validOpponentRosterEvent } from '../../opponentRoster';
+import { completeSet, currentSetNumber, getSetEndWinner, isMatchOver } from '../../scoring';
+import { legalSubsIn } from '../../substitutions';
+import { TIMEOUTS_PER_SET } from '../../types';
+import type { GameState, MatchEvent, PendingRally, Player, TeamSide, TimeoutEvent } from '../../types';
+
+// Refs: IDS-156. Preserve the existing match and history transitions.
+type HistoryFailure = 'opponent-capture' | 'inactive-player';
+type HistoryResult = GameState | HistoryFailure;
+
+const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'rotate', 'timeout', 'oppSub', 'oppRotate', 'oppLibero'];
+
+function lastEventIndex(events: readonly MatchEvent[], set: number): number {
+  for (let i = events.length - 1; i >= 0; i--) {
+    if (events[i].set === set) return i;
+  }
+  return -1;
+}
+
+function rallyToReopen(state: GameState, set: number) {
+  const last = state.lastRally;
+  if (!last || last.set !== set) return null;
+  return state.events[lastEventIndex(state.events, set)]?.rallyId === last.rallyId ? last : null;
+}
+
+export function canBack(state: GameState): boolean {
+  const set = currentSetNumber(state);
+  return (state.pending?.set === set && state.pending.history.length > 0) || !!rallyToReopen(state, set);
+}
+
+// Back restores one step, or reopens the last point at its final rating.
+export function back(state: GameState, roster: readonly Player[]): HistoryResult {
+  const snapshot = state.lastRally?.pending;
+  if (!state.pending && snapshot?.actions.some(e => e.kind === 'stat' && !roster.some(p => p.id === e.playerId))) {
+    return 'inactive-player';
+  }
+  const set = currentSetNumber(state);
+  const pending = state.pending?.set === set ? state.pending : null;
+  if (pending && pending.history.length > 0) {
+    const entry = pending.history[pending.history.length - 1];
+    return { ...state, pending: {
+      ...pending,
+      step: entry.step,
+      actions: pending.actions.slice(0, entry.actionCount),
+      trail: (pending.trail ?? []).slice(0, entry.trailCount ?? 0),
+      history: pending.history.slice(0, -1),
+    } };
+  }
+  const last = rallyToReopen(state, set);
+  if (!last) return state;
+  const candidate = {
+    ...state,
+    events: state.events.filter(e => e.rallyId !== last.rallyId),
+    pending: last.pending,
+    lastRally: null,
+  };
+  return rewindOpponentCapture(state, candidate) ?? 'opponent-capture';
+}
+
+export function canUndo(state: GameState): boolean {
+  const set = currentSetNumber(state);
+  return lastEventIndex(state.events, set) >= 0 || state.pending?.set === set || !!state.lineups?.[set]?.firstServe;
+}
+
+function undoCandidate(state: GameState): GameState {
+  const set = currentSetNumber(state);
+  const lastIndex = lastEventIndex(state.events, set);
+  const last = state.events[lastIndex];
+  const pending = state.pending;
+  // A side event at or after the first action goes first. Later Pending actions
+  // and events in other sets do not affect that ordering.
+  if (pending && pending.set === set && pending.actions.length > 0) {
+    const sideAfter = last && SIDE_KINDS.includes(last.kind) && last.timestamp >= pending.actions[0].timestamp;
+    if (!sideAfter) return { ...state, pending: null };
+  }
+  if (lastIndex < 0) {
+    if (pending) return { ...state, pending: null };
+    const lineup = state.lineups?.[set];
+    return lineup?.firstServe
+      ? { ...state, lineups: { ...state.lineups, [set]: { ...lineup, firstServe: null } } }
+      : state;
+  }
+  const events = last.rallyId
+    ? state.events.filter(e => e.rallyId !== last.rallyId)
+    : state.events.filter((_, i) => i !== lastIndex);
+  const side = SIDE_KINDS.includes(last.kind);
+  return { ...state, events, pending: side ? pending : null, lastRally: side ? state.lastRally : null };
+}
+
+export function undo(state: GameState): HistoryResult {
+  const candidate = undoCandidate(state);
+  if (candidate === state) return state;
+  const next = rewindOpponentCapture(state, candidate);
+  if (!next) return 'opponent-capture';
+  if (inactiveCourtReference(next)) return 'inactive-player';
+  return next;
+}
+
+export function redoCandidate(stack: readonly GameState[]): GameState | undefined {
+  return stack[stack.length - 1];
+}
+
+export function appendMatchEvent(state: GameState, event: MatchEvent): GameState {
+  return { ...state, events: [...state.events, event] };
+}
+
+export function applyOpponentEvent(state: GameState, event: MatchEvent): GameState {
+  if (state.oppRoster?.length && !validOpponentRosterEvent(oppCourt(state, event.set), state.oppRoster, event)) return state;
+  // Legacy number corrections also resolve unknown attacks for that slot in this set.
+  const events = event.kind === 'oppSub' && event.fix
+    ? state.events.map(e => e.kind === 'oppAttack' && e.set === event.set && e.slot === event.slot && e.num === '?'
+      ? { ...e, num: event.num }
+      : e)
+    : state.events;
+  return { ...state, events: [...events, event] };
+}
+
+export function countTimeouts(events: readonly MatchEvent[], set: number, team: TeamSide): number {
+  return events.filter(e => e.set === set && e.kind === 'timeout' && e.team === team).length;
+}
+
+export function applyTimeout(state: GameState, event: TimeoutEvent): GameState {
+  if (currentSetNumber(state) !== event.set || isMatchOver(state.sets)
+    || countTimeouts(state.events, event.set, event.team) >= TIMEOUTS_PER_SET) return state;
+  return appendMatchEvent(state, event);
+}
+
+export function substitution(
+  state: GameState,
+  set: number,
+  roster: readonly Player[],
+  court: Pick<ReturnType<typeof courtState>, 'positions' | 'display'>,
+  inId: string,
+  outId: string,
+) {
+  const inPlayer = roster.find(p => p.id === inId);
+  const outPlayer = roster.find(p => p.id === outId);
+  if (!inPlayer || !outPlayer || inId === outId) return null;
+  const counts = inPlayer.role !== 'libero' && outPlayer.role !== 'libero';
+  if (state.activeRosterIds !== undefined) {
+    if (!court.display.includes(outId)) return null;
+    if (counts && !legalSubsIn(state, set, outId, court.positions).includes(inId)) return null;
+    if (!counts && (inPlayer.role !== 'libero' || outPlayer.role !== 'libero')) return null;
+  }
+  return { inPlayer, outPlayer, counts };
+}
+
+export function commitRally(
+  state: GameState,
+  events: readonly MatchEvent[],
+  rallyId: string | undefined,
+  snapshot?: PendingRally,
+): GameState {
+  return {
+    ...state,
+    events: [...state.events, ...events],
+    pending: null,
+    lastRally: snapshot && rallyId ? { set: currentSetNumber(state), rallyId, pending: snapshot } : null,
+  };
+}
+
+export function updatePending(state: GameState, pending: PendingRally | null): GameState {
+  return { ...state, pending };
+}
+
+export function chooseFirstServe(state: GameState, set: number, team: TeamSide): GameState {
+  const lineup = state.lineups?.[set];
+  return lineup
+    ? { ...state, lineups: { ...state.lineups, [set]: { ...lineup, firstServe: team } } }
+    : state;
+}
+
+export function finishSet(
+  state: GameState,
+  winner: TeamSide,
+  expected: { matchId: string | null; set: number },
+  score: GameState['sets'],
+  manual: boolean,
+): GameState {
+  if (!manual && getSetEndWinner(score, expected.set, isMatchOver(state.sets)) !== winner) return state;
+  return completeSet(state, winner, expected);
+}
+
+// Reopen a completed set, for example to correct the last point of a match.
+export function reopenSet(state: GameState): GameState | 'inactive-player' {
+  const last = state.setHistory.at(-1);
+  if (!last) return state;
+  const winner: TeamSide = last.own > last.opponent ? 'own' : 'opponent';
+  const next = {
+    ...state,
+    setHistory: state.setHistory.slice(0, -1),
+    sets: { ...state.sets, [winner]: Math.max(0, state.sets[winner] - 1) },
+  };
+  return inactiveCourtReference(next) ? 'inactive-player' : next;
+}

@@ -76,9 +76,11 @@ async function check() {
     }
     throw new Error('Condition did not become true: ' + expression);
   };
-  const element = selector => `[...document.querySelectorAll(${JSON.stringify(selector)})].find(el => el.getClientRects().length && !el.disabled)`;
-  const tap = async selector => {
-    const target = element(selector);
+  const element = (selector, label) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find(
+    el => el.getClientRects().length && !el.disabled${label === undefined ? '' : ` && el.textContent.trim() === ${JSON.stringify(label)}`}
+  )`;
+  const tap = async (selector, label) => {
+    const target = element(selector, label);
     await until(`!!(${target})`);
     const touch = await evaluate(`(() => {
       const el = ${target};
@@ -95,6 +97,9 @@ async function check() {
   const saved = condition => until('rallyCheck.then(check => (' + condition + ')(check.state()))');
   const heading = async title => until(`[...document.querySelectorAll('h2')].some(el => el.getClientRects().length && el.textContent === ${JSON.stringify(title)})`);
   const rating = code => `button[data-code="${code}"]`;
+  const score = (own, opponent) => until(`JSON.stringify([...document.querySelectorAll(
+    'header .tabular-nums.leading-none'
+  )].map(el => el.textContent)) === ${JSON.stringify(JSON.stringify([String(own), String(opponent)]))}`);
   const expectEvents = (actual, expected) => {
     assert.equal(actual.length, expected.length);
     for (const [i, fields] of expected.entries()) {
@@ -108,7 +113,7 @@ async function check() {
 
   await page('Runtime.enable');
   await page('Network.enable');
-  await page('Network.setBlockedURLs', { urls: ['https://*', 'http://localhost/*'] });
+  await page('Network.setBlockedURLs', { urls: ['https://*', 'http://localhost/*', origin + '/favicon.ico'] });
   await page('Emulation.setDeviceMetricsOverride', { width: 820, height: 900, deviceScaleFactor: 1, mobile: true });
   await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   const navigation = await page('Page.navigate', { url: fixture });
@@ -167,6 +172,7 @@ async function check() {
       await tap(rating('kill'));
       await saved(`s => s.events.length === ${beforeKill.actions.length + 2}`);
       const won = await state();
+      await score(1, 0);
       assert.equal(won.pending, null);
       assert.deepEqual(won.lastRally.pending, beforeKill);
       assert.deepEqual(won.events.slice(0, -2), beforeKill.actions);
@@ -178,6 +184,7 @@ async function check() {
 
       await tap('[data-back]');
       await saved('s => s.events.length === 0 && s.pending?.step === "our_attack"');
+      await score(0, 0);
       assert.deepEqual((await state()).pending, beforeKill);
       await tap('[data-slot="B"]');
       await tap(rating('err'));
@@ -198,13 +205,141 @@ async function check() {
         { kind: 'point', team: 'opponent', reason: 'opp_ace', rallyId: `r-1-${lost.events.length}` },
       ]);
       assert.deepEqual(end.events.flatMap(event => event.team ?? event.point ?? []), ['opponent', 'opponent']);
+      await score(0, 2);
+
+      // IDS-156 R3b: characterize the real header callbacks and displayed score.
+      const undo = '[data-undo-rally]';
+      const redo = '[data-redo-rally]';
+      await tap(undo);
+      await saved(`s => s.events.length === ${lost.events.length}`);
+      assert.deepEqual((await state()).events, lost.events);
+      await score(0, 1);
+      await tap(undo);
+      await saved('s => s.events.length === 0 && s.pending === null && s.lastRally === null');
+      await score(0, 0);
+      await tap(redo);
+      await saved(`s => s.events.length === ${lost.events.length}`);
+      assert.deepEqual((await state()).events, lost.events);
+      await score(0, 1);
+      await tap(redo);
+      await saved(`s => s.events.length === ${end.events.length}`);
+      assert.deepEqual((await state()).events, end.events);
+      await score(0, 2);
+      await until(`!(${element(redo)})`);
+
+      await tap(undo);
+      await saved(`s => s.events.length === ${lost.events.length}`);
+      await tap('[data-slot="B"]');
+      await tap(rating('='));
+      await saved(`s => s.events.length === ${end.events.length}`);
+      await until(`!(${element(redo)})`);
+      const replacement = await state();
+      await score(0, 2);
+      assert.deepEqual(replacement.events.slice(0, lost.events.length), lost.events);
+      expectEvents(replacement.events.slice(lost.events.length), [
+        { kind: 'stat', skill: 'pass', code: '=', playerId: 'B', point: null },
+        { kind: 'point', team: 'opponent', reason: 'opp_ace' },
+      ]);
+
+      // Count distinct generated events across the whole scenario, including discarded
+      // branches. Reused actions must keep their IDs through Back, resume, and Redo.
+      const generated = [
+        ...afterServe.actions, ...recycle.actions.slice(afterServe.actions.length),
+        ...beforeKill.actions.slice(afterServe.actions.length),
+        ...won.events.slice(beforeKill.actions.length),
+        ...end.events.slice(beforeKill.actions.length),
+        ...replacement.events.slice(lost.events.length),
+      ];
+      expectEvents(generated, generated.map(() => ({})));
+      for (const snapshot of [won, lost, end, replacement]) {
+        expectEvents(snapshot.events, snapshot.events.map(() => ({})));
+      }
+
+      await tap(undo);
+      await saved(`s => s.events.length === ${lost.events.length}`);
+      await until(`!!(${element(redo)})`);
+      await evaluate('rallyCheck.then(check => check.reload())');
+      await tap('[data-resume-btn]');
+      await score(0, 1);
+      await until(`!(${element(redo)})`);
+      assert.deepEqual((await state()).events, lost.events);
+
+      // Activate an archived match in the same App instance with a nonempty Redo stack.
+      await tap(undo);
+      await saved('s => s.events.length === 0');
+      await until(`!!(${element(redo)})`);
+      await tap('[data-nav="home"]');
+      await tap('[data-recent]:not([data-current]) [data-recent-resume]');
+      await tap('[aria-labelledby="app-confirm-message"] button:last-child');
+      await saved('s => s.matchId === "synthetic-archive"');
+      await score(0, 0);
+      await until(`!(${element(redo)})`);
+      assert.deepEqual((await state()).events, []);
+
+      await tap('button', de ? 'Gegner schlägt auf' : 'They serve');
+      await saved('s => s.lineups[1].firstServe === "opponent"');
+      await tap(undo);
+      await saved('s => s.lineups[1].firstServe === null');
+      await tap(redo);
+      await saved('s => s.lineups[1].firstServe === "opponent"');
+
+      await tap('button[aria-label="Rotate forward"]');
+      await saved('s => s.events.length === 1 && s.events[0].kind === "rotate"');
+      await until('document.querySelector("[data-rotation]")?.textContent === "R6"');
+      await tap(`button[aria-label="${de ? 'Eigene Auszeit' : 'Our timeout'}"]`);
+      await saved('s => s.events.length === 2 && s.events[1].kind === "timeout"');
+      const afterTimeout = await state();
+      expectEvents(afterTimeout.events, [
+        { kind: 'rotate', delta: 1 },
+        { kind: 'timeout', team: 'own' },
+      ]);
+      await tap('[data-nav="track"]');
+      await tap(undo);
+      await saved('s => s.events.length === 1');
+      assert.deepEqual((await state()).events, afterTimeout.events.slice(0, 1));
+      await tap(redo);
+      await saved('s => s.events.length === 2');
+      assert.deepEqual((await state()).events, afterTimeout.events);
+      await score(0, 0);
+
+      // Live commits are state-first: a failed autosave leaves the new display and
+      // the previous stored history until the App's retry persists that same rally.
+      await evaluate('rallyCheck.then(check => check.failWrites(true))');
+      await tap('[data-slot="B"]');
+      await tap(rating('='));
+      await score(0, 1);
+      await until(`!!(${element('[role="alert"] button')})`);
+      assert.deepEqual((await state()).events, afterTimeout.events);
+      await evaluate('rallyCheck.then(check => check.failWrites(false))');
+      await tap('[role="alert"] button');
+      await saved('s => s.events.length === 4 && s.events.at(-1)?.reason === "opp_ace"');
+      const afterRetry = await state();
+      assert.deepEqual(afterRetry.events.slice(0, 2), afterTimeout.events);
+      expectEvents(afterRetry.events, [
+        { kind: 'rotate', delta: 1 },
+        { kind: 'timeout', team: 'own' },
+        { kind: 'stat', skill: 'pass', code: '=', playerId: 'B', point: null },
+        { kind: 'point', team: 'opponent', reason: 'opp_ace' },
+      ]);
+      await score(0, 1);
       console.log(JSON.stringify({
         serve: afterServe, recycle, resumed: beforeKill,
         won: won.events, afterReplayAndAce: end.events, finalPoints: [0, 2],
       }));
       console.log('PASS: reception, recycle, in-rally Back, Resume V1, setter/kill, post-point Back, attack error, ace');
+      console.log(`PASS: two Undo/Redo levels, new-event invalidation, remount reset, visible and stored score, ${generated.length} generated event IDs`);
+      console.log('PASS: archived match switch resets Redo, First Serve Undo/Redo, rotation, timeout Undo/Redo, visible 0:0 and both side-event IDs');
+      console.log('PASS: live autosave failure leaves 0:1 visible and 0:0 stored, then retry writes one rally with all IDs intact');
     }
   }
+
+  const confirmation = await page('Page.navigate', { url: origin + '/tests/browser/ids-146-set-end.html' });
+  assert.equal(confirmation.errorText, undefined);
+  await until('/BROWSER GREEN PASS|STOP/.test(document.querySelector("#result")?.textContent ?? "")');
+  const confirmations = await evaluate('document.querySelector("#result").textContent');
+  console.log(confirmations);
+  assert.match(confirmations, /BROWSER GREEN PASS: 10 pass, 0 fail/);
+  assert.deepEqual(pageErrors, []);
 }
 
 browser.once('error', error => console.error(error.message));
