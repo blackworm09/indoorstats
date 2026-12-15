@@ -1,5 +1,4 @@
-// IDS-146 A2.1: editor-only phase assignment; persisted lineup formats are unchanged.
-export type LiberoPhase = 'rec' | 'def';
+import type { LiberoPhase } from './types';
 
 type Pair = { rec: string | null; def: string | null };
 

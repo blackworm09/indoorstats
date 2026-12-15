@@ -2,7 +2,18 @@ import { t } from './i18n';
 import { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Delete, X } from 'lucide-react';
-import { COURT_LAYOUT, GameState, OppCat as OppCatT, OppLibero, OppLineup, OpponentRosterPlayer, OppRole, ROLE_SHORT } from './types';
+import {
+  COURT_LAYOUT,
+  GameState,
+  OppCat as OppCatT,
+  OppLibero,
+  OppLineup,
+  OpponentRosterPlayer,
+  OppRole,
+  ROLE_SHORT,
+  type LiberoPhase,
+  type OppLineupDraft,
+} from './types';
 import { catAt, effOf, Line, numsOf, OPP_CATS, oppAtRotation, OppCourt, OppSelection, oppDistribution, oppPassRows, OppPhase, oppSlotShares } from './opp';
 import { compareJerseys } from './roster';
 import { opponentCourtRole, opponentStartingOrdinals, validOpponentLibero, validOpponentLineup, placeOpponentStarter } from './opponentRoster';
@@ -11,10 +22,9 @@ import { PASS_SCALE, TONE_CLASS } from './shared/ui/ratingScales';
 import { isExpectedReceiver } from './receptionGuidance';
 import { toggleReplacedSlotByRow } from './liberoSelection';
 import { LineupPlayerCard } from './LineupPlayerCard';
-import { pickPhaseLibero, nextLiberoPhase, type LiberoPhase } from './liberoPhase';
+import { pickPhaseLibero, nextLiberoPhase } from './liberoPhase';
 import { LineupHeader, MatchHomeButton, SetupActionBar, SetupLink } from './SetupActionBar';
 import { suggestStartingRoles } from './lineupSuggestions';
-import type { OppLineupDraft } from './resumeContext';
 
 const ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP'];
 const pct = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`);

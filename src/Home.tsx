@@ -1,13 +1,27 @@
 import { getLang, t } from './i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Play, Settings, Trash2 } from 'lucide-react';
-import { GameState, OppLineup, OpponentRosterPlayer, Player, SetLineup } from './types';
-import { hasStoredMatch, newId, SavedMatch, Team, storedMatchStatus } from './storage';
+import {
+  GameState,
+  OppLineup,
+  OpponentRosterPlayer,
+  Player,
+  SetLineup,
+  type SavedMatch,
+  type Team,
+  type StartingLineupEditor,
+  type OppLineupDraft,
+  type OwnLineupDraft,
+  type PreparedDraft,
+  type SetupDraft,
+} from './types';
+import { hasStoredMatch, newId, storedMatchStatus } from './storage';
 import { initialPreparationStep } from './matchPreparation';
-import { currentSetNumber, localDate, parseMatchDate, scoreForSet, validMatchDate } from './utils';
+import { currentSetNumber, scoreForSet } from './scoring';
+import { localDate, parseMatchDate, validMatchDate } from './matchDate';
 import { buttonClass, inputClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
 import { activePlayers, usableLineup, validLineup, validateRoster, validRosterIdentities } from './roster';
-import { LineupSheet, type StartingLineupEditor } from './Lineup';
+import { LineupSheet } from './Lineup';
 import { emptyStartingLineup } from './court';
 import { hasCustomLiberoReplaces } from './liberoSelection';
 import { newMatchOpponentDraft, OpponentMatchRoster, selectedOpponentRoster } from './OpponentRosterEditor';
@@ -17,7 +31,6 @@ import { emptyOppLibero, emptyOppLineup } from './opp';
 import { MatchDateField } from './MatchDateField';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { useBackdropCancel } from './useBackdropCancel';
-import type { OppLineupDraft, OwnLineupDraft, PreparedDraft, SetupDraft } from './resumeContext';
 import { FullscreenButton } from './FullscreenButton';
 import { MatchHomeButton, SetupActionBar, SetupCancelButton, SetupLink } from './SetupActionBar';
 

@@ -8,8 +8,14 @@ import { activePlayers, hasPlayerReference } from './roster';
 import { buttonClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { useBackdropCancel } from './useBackdropCancel';
-import { commitRosterDraft, createRosterDraft, isRosterDraftFullySaved, planRosterSave, removeUnconfirmedRosterPlayer, type RosterDraft } from './rosterAutosave';
-import type { GameState, Player } from './types';
+import {
+  commitRosterDraft,
+  createRosterDraft,
+  isRosterDraftFullySaved,
+  planRosterSave,
+  removeUnconfirmedRosterPlayer,
+} from './rosterAutosave';
+import type { RosterDraft, GameState, Player } from './types';
 import { playerLabel } from './utils';
 
 type Decision = { kind: 'remove'; id: string; label: string }

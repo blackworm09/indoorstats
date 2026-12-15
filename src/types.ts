@@ -145,7 +145,7 @@ export interface PendingRally {
 export type TrackMode = 'rally' | 'quick';
 
 export interface GameState {
-  resume?: import('./resumeContext').MatchResume;
+  resume?: MatchResume;
   matchId?: string; // IDS-146: stable identity across activation and archive; absent in legacy saves
   players: Player[];
   activeRosterIds?: string[];
@@ -198,3 +198,85 @@ export const ROLES: Role[] = ['outside', 'middle', 'opposite', 'setter', 'libero
 
 // Court layout as seen from behind our baseline: front row P4 P3 P2, back row P5 P6 P1
 export const COURT_LAYOUT: number[][] = [[4, 3, 2], [5, 6, 1]];
+
+export interface Team { id: string; name: string; players: Player[]; subLimit: number; lastLineup?: SetLineup | null; isDefault?: boolean }
+export interface SavedMatch { id: string; teamId: string | null; teamName: string; savedAt: number; state: GameState }
+
+// IDS-146 A2.1: editor-only phase assignment; persisted lineup formats are unchanged.
+export type LiberoPhase = 'rec' | 'def';
+
+// An unfinished replacement choice belongs to the lineup draft.
+export type PendingLiberoReplacement = { id: string; slot: number };
+
+export type LiberoMode = 0 | 1 | 2;
+
+// IDS-134 R5: keep unfinished libero choices in the setup draft only.
+export type StartingLineupEditor = {
+  libMode: LiberoMode;
+  pendingLibero: string | null;
+  pendingPhase?: LiberoPhase | null;
+  slot?: number | null;
+  customLiberoReplaces: boolean;
+  pendingLiberoReplaces: PendingLiberoReplacement[];
+};
+
+export type OpponentDraft = { roster: OpponentRosterPlayer[]; lineup: OppLineup | null; selected?: string[] };
+
+// IDS-125: a dialog draft never replaces the match until every selected player
+// and changed field has passed the existing live-roster validation.
+export type RosterDraft = {
+  players: Player[];
+  selected: string[];
+  opponent: string;
+  date: string;
+  subLimit: number;
+};
+
+export type OwnLineupDraft = { lineup: SetLineup; editor: StartingLineupEditor };
+export type OppLineupDraft = {
+  lineup: OppLineup; slot: number | null; number: string; liberoNumber: string;
+  pending: string | null; phase: LiberoPhase | null; reapplyReplacements: boolean;
+};
+
+export type SetupDraft = {
+  id: string; step: number; pick: string; scouting: boolean; date: string;
+  manualOpponent: string | null; opponentChoice: string; newOpponentName: string; acceptedNewName: string;
+  teamRoster: Player[]; pool: Player[]; selected: string[]; nameDraft: string | null;
+  opponent: OpponentDraft; opponentDirty: boolean; pendingOpponentLibero?: OpponentRosterPlayer;
+  own?: OwnLineupDraft; opponentEditor?: OppLineupDraft;
+};
+
+export type PreparedDraft = { side: 'own' | 'opponent'; own?: OwnLineupDraft; opponent?: OppLineupDraft };
+export type RallyEditor =
+  | { kind: 'quick'; playerId: string }
+  | { kind: 'opponent-change'; target: number | 'libero'; adding?: OpponentRosterPlayer }
+  | { kind: 'opponent-sub'; slot: number; number: string; role: OppRole }
+  | { kind: 'opponent-libero'; libero: OppLibero; field: 'rec' | 'def'; number: string };
+export type RallySelection = {
+  editor?: RallyEditor;
+  own: { key: string; id: string | null };
+  opponent: { key: string; slot: number | 'libero'; num: string; receiving: boolean } | null;
+};
+export type OpponentSetupResume = {
+  kind: 'opponent-setup'; roster: OpponentDraft; lineup?: OppLineupDraft; step?: 'roster' | 'lineup';
+};
+export type LiveEditorDraft =
+  | { kind: 'roster'; draft: RosterDraft }
+  | { kind: 'own'; draft: OwnLineupDraft }
+  | { kind: 'opponent'; draft: OppLineupDraft }
+  | OpponentSetupResume;
+
+export type AnalysisLocation = {
+  page: 'analysis'; mode: 'quick' | 'detail'; filter: number | null; betweenSets: boolean;
+  selection?: RallySelection;
+};
+export type ResumeLocation =
+  | { page: 'setup'; draft: SetupDraft }
+  | { page: 'starting'; draft: PreparedDraft }
+  | { page: 'live'; selection?: RallySelection; editor?: LiveEditorDraft; analysis?: AnalysisLocation }
+  | AnalysisLocation;
+export type MatchResume = {
+  version: 1; matchId: string | null; set: number; location: ResumeLocation; review?: AnalysisLocation;
+};
+
+export type LiveResumeLocation = Extract<ResumeLocation, { page: 'live' }>;

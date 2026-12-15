@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { calculateStats } from '../../src/utils';
+import { calculateStats } from '../../src/matchStats';
 import { attackSample, makeGame } from '../fixtures/game';
 
 // IDS-41 T04: 5 kills, 2 negative, 3 neutral attempts.

@@ -5,8 +5,8 @@ import App from '../../src/App';
 import { Home } from '../../src/Home';
 import { getLang, setLang } from '../../src/i18n';
 import { initialPreparationStep } from '../../src/matchPreparation';
-import { openLocalData, type SavedMatch } from '../../src/storage';
-import type { GameState } from '../../src/types';
+import { openLocalData } from '../../src/storage';
+import type { SavedMatch, GameState } from '../../src/types';
 import { attack, makeGame, point } from '../fixtures/game';
 
 const MATCH = 'indoorstats_match';

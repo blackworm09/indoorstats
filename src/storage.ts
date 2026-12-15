@@ -1,13 +1,11 @@
 // Stage 5: teams and finished matches, saved on this device (localStorage)
-import { GameState, Player, SetLineup } from './types';
+import type { GameState, MatchResume, Player, ResumeLocation, SavedMatch, SetLineup, SetupDraft, Team } from './types';
+import { hasLineupShape, hasMatchShape, hasPlayerArrayShape, isRecord } from './matchShape';
+import { validPreparedMatch } from './preparedMatch';
 import { validateRoster, validRosterIdentities } from './roster';
 import { withTestTeams } from './testTeams';
-import { validOpponentRoster } from './opponentRoster';
-import { isMatchOver, validMatchDate } from './utils';
-import { analysisResumeLocation, isResumeLocation, isSetupDraft, resumeLocation, type MatchResume, type ResumeLocation, type SetupDraft } from './resumeContext';
-
-export interface Team { id: string; name: string; players: Player[]; subLimit: number; lastLineup?: SetLineup | null; isDefault?: boolean }
-export interface SavedMatch { id: string; teamId: string | null; teamName: string; savedAt: number; state: GameState }
+import { isMatchOver } from './scoring';
+import { analysisResumeLocation, isResumeLocation, isSetupDraft, resumeLocation } from './resumeContext';
 
 const TEAMS_KEY = 'indoorstats_teams';
 const MATCHES_KEY = 'indoorstats_matches';
@@ -89,82 +87,30 @@ function commit<T>(key: string, previous: Stored<T>, value: T): boolean {
   }
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function players(value: unknown): value is Player[] {
-  return Array.isArray(value) && value.every(p => record(p) && typeof p.id === 'string'
-    && typeof p.name === 'string' && typeof p.number === 'string' && typeof p.role === 'string');
-}
-
-function events(value: unknown) {
-  return Array.isArray(value) && value.every(e => record(e) && typeof e.kind === 'string');
-}
-
-function lineup(value: unknown) {
-  return record(value) && Array.isArray(value.positions) && Array.isArray(value.liberoReplaces);
-}
-
-function pending(value: unknown) {
-  return record(value) && events(value.actions) && Array.isArray(value.history);
-}
-
-function match(value: unknown): value is GameState {
-  return record(value) && players(value.players) && (value.events === undefined || events(value.events))
-    && (value.setHistory === undefined || Array.isArray(value.setHistory))
-    && (value.sets === undefined || (record(value.sets) && typeof value.sets.own === 'number' && typeof value.sets.opponent === 'number'))
-    && (value.lineups == null || (record(value.lineups) && Object.values(value.lineups).every(lineup)))
-    && (value.templateLineup == null || lineup(value.templateLineup))
-    && (value.pending == null || pending(value.pending))
-    && (value.lastRally == null || (record(value.lastRally) && pending(value.lastRally.pending)))
-    && (value.oppRoster === undefined || players(value.oppRoster))
-    && (value.opponentName === undefined || typeof value.opponentName === 'string')
-    && (value.matchDate === undefined || typeof value.matchDate === 'string')
-    && (value.matchId === undefined || (typeof value.matchId === 'string' && !!value.matchId.trim()))
-    && (value.activeRosterIds === undefined || (Array.isArray(value.activeRosterIds)
-      && value.activeRosterIds.every(id => typeof id === 'string')));
-}
-
 function archives(value: unknown): value is SavedMatch[] {
-  return Array.isArray(value) && value.every(m => record(m) && typeof m.id === 'string' && match(m.state));
+  return Array.isArray(value) && value.every(m => isRecord(m) && typeof m.id === 'string' && hasMatchShape(m.state));
 }
 
 function validLifecycle(value: unknown): value is LifecycleMeta {
-  return record(value) && typeof value.empty === 'boolean'
+  return isRecord(value) && typeof value.empty === 'boolean'
     && (value.legacyAdoptions === undefined || archives(value.legacyAdoptions))
-    && (value.fallback === undefined || (record(value.fallback) && players(value.fallback.players)
+    && (value.fallback === undefined || (isRecord(value.fallback) && hasPlayerArrayShape(value.fallback.players)
       && (value.fallback.teamId === undefined || typeof value.fallback.teamId === 'string')));
 }
 
 function matchRecord(value: unknown): value is MatchRecord {
-  return match(value) && (!('archivedMatches' in value) || archives(value.archivedMatches))
+  return hasMatchShape(value) && (!('archivedMatches' in value) || archives(value.archivedMatches))
     && (!('lifecycle' in value) || (validLifecycle(value.lifecycle)
       && (!value.lifecycle.empty || !hasStoredMatch(value))));
 }
 
-export function validPreparedMatch(state: GameState): boolean {
-  if (!match(state) || !state.matchId || !state.teamId?.trim() || !state.opponentName?.trim()
-    || !validMatchDate(state.matchDate) || !Array.isArray(state.events) || state.events.length
-    || !Array.isArray(state.setHistory) || state.setHistory.length || !state.sets
-    || state.sets.own !== 0 || state.sets.opponent !== 0 || state.pending !== null || state.lastRally
-    || !state.lineups || Object.keys(state.lineups).length || Object.keys(state.oppLineups ?? {}).length
-    || state.templateLineup) return false;
-  if (state.activeRosterIds !== undefined && (state.activeRosterIds.length !== state.players.length
-    || new Set(state.activeRosterIds).size !== state.players.length
-    || state.players.some(player => !state.activeRosterIds!.includes(player.id)))) return false;
-  return validateRoster(state.players).valid && validRosterIdentities(state.players)
-    && state.players.filter(player => player.role !== 'libero').length >= 6
-    && (state.oppScout ? validOpponentRoster(state.oppRoster ?? []) : !state.oppRoster?.length);
-}
-
 export function openLocalData() {
   const teams = readChecked(TEAMS_KEY, (v): v is Team[] => Array.isArray(v)
-    && v.every(t => record(t) && typeof t.id === 'string' && typeof t.name === 'string' && players(t.players)
-      && (t.lastLineup == null || lineup(t.lastLineup))));
+    && v.every(t => isRecord(t) && typeof t.id === 'string' && typeof t.name === 'string' && hasPlayerArrayShape(t.players)
+      && (t.lastLineup == null || hasLineupShape(t.lastLineup))));
   const active = readChecked(MATCH_KEY, matchRecord);
   const legacyArchives = readChecked(MATCHES_KEY, archives);
-  const roster = teams.value?.length ? null : readChecked(ROSTER_KEY, players);
+  const roster = teams.value?.length ? null : readChecked(ROSTER_KEY, hasPlayerArrayShape);
   const legacyTeam = readChecked(CURRENT_TEAM_KEY, (v): v is string | null => v === null || typeof v === 'string');
   const invalid = teams.invalid || active.invalid || legacyArchives.invalid || !!roster?.invalid;
   const currentState = (): GameState | null => {
@@ -296,7 +242,7 @@ export function openLocalData() {
     },
     pauseActive: (next: GameState, location: ResumeLocation, fromSavedAnalysis = false) => {
       const stored = currentState();
-      if (!lifecycleReady() || !stored || !hasStoredMatch(stored) || !match(next)
+      if (!lifecycleReady() || !stored || !hasStoredMatch(stored) || !hasMatchShape(next)
         || (stored.matchId ?? null) !== (next.matchId ?? null) || !canPause(next, location, next.matchId ?? null)) return false;
       // IDS-146 B06: resuming Live must not discard a saved analysis
       // preference when the same match is paused again.
@@ -414,7 +360,7 @@ export function openLocalData() {
       // Managed matches may be updated, never silently replaced or resurrected by autosave.
       if (active.value?.lifecycle || active.value?.matchId || next.matchId) {
         const current = currentState();
-        if (archive || !current?.matchId || next.matchId !== current.matchId || !match(next)) return false;
+        if (archive || !current?.matchId || next.matchId !== current.matchId || !hasMatchShape(next)) return false;
         const meta = active.value?.lifecycle ?? { empty: false };
         // Autosave retains ownership evidence; prune only after the legacy snapshot is verified current.
         const sources = sourceIsCurrent() ? retainedAdoptions() : adoptions();

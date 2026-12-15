@@ -1,12 +1,7 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { makeGame, point } from '../fixtures/game';
-import type { GameState } from '../../src/types';
-import type {
-  ResumeLocation,
-  OwnLineupDraft,
-} from '../../src/resumeContext';
-import type { SavedMatch } from '../../src/storage';
+import type { GameState, ResumeLocation, OwnLineupDraft, SavedMatch } from '../../src/types';
 
 type Analysis = Extract<ResumeLocation, { page: 'analysis' }>;
 
@@ -528,7 +523,7 @@ async function main() {
         ...(kind === 'opponent-change' ? { oppRoster: roles.map((role, i) => ({
           id: 'opp-' + i, number: String(i + 1), name: 'Synthetic opponent ' + i, role,
         })) } : {}) };
-      const editor: import('../../src/resumeContext').RallyEditor = kind === 'opponent-sub'
+      const editor: import('../../src/types').RallyEditor = kind === 'opponent-sub'
         ? { kind, slot: 0, number: '99', role: 'S' }
         : kind === 'opponent-libero' ? { kind, libero: lineup.libero, field: 'rec', number: '99' }
         : { kind, target: 0, adding: { id: 'opp-draft', number: '', name: '', role: 'outside' } };

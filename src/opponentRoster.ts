@@ -1,7 +1,6 @@
 import type { OppCourt } from './opp';
-import type { OppLineupDraft } from './resumeContext';
 import { compareJerseys, validateRoster, validRosterIdentities } from './roster';
-import { MatchEvent, OPP_DEFAULT_ROLES, OppLibero, OppLineup, OpponentRosterPlayer, OppRole, Role } from './types';
+import { type OppLineupDraft, MatchEvent, OPP_DEFAULT_ROLES, OppLibero, OppLineup, OpponentRosterPlayer, OppRole, Role } from './types';
 
 const courtRole: Record<Exclude<Role, 'libero'>, OppRole> = {
   setter: 'S', outside: 'OH', middle: 'MB', opposite: 'OPP',

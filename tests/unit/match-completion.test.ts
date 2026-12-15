@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, MatchEvent, TeamSide, SetLineup } from '../../src/types';
-import {
-  completeSet,
-  currentSetNumber,
-  getSetEndWinner,
-  isMatchOver,
-  scoreForSet,
-  willFinishMatch,
-} from '../../src/utils';
+import { completeSet, currentSetNumber, getSetEndWinner, isMatchOver, scoreForSet, willFinishMatch } from '../../src/scoring';
 import { makeGame, point } from '../fixtures/game';
 
 type Score = GameState['sets'];

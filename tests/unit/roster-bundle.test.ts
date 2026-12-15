@@ -7,11 +7,9 @@ import { LineupPlayerCard } from '../../src/LineupPlayerCard';
 import { LineupSheet } from '../../src/Lineup';
 import { emptyStartingLineup } from '../../src/court';
 import { emptyOppLineup } from '../../src/opp';
-import type { OpponentSetupResume } from '../../src/resumeContext';
 import { emptyOpponentDraft, newMatchOpponentDraft, OpponentMatchRoster, OpponentSetupFlow, selectedOpponentRoster } from '../../src/OpponentRosterEditor';
 import { validOpponentRoster } from '../../src/opponentRoster';
-import type { Team } from '../../src/storage';
-import type { Player } from '../../src/types';
+import type { OpponentSetupResume, Team, Player } from '../../src/types';
 import { makeGame } from '../fixtures/game';
 
 const pool: Player[] = Array.from({ length: 18 }, (_, i) => ({

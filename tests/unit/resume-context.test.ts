@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bindRestoredLive, readRestoredLive, consumeRestoredEditor, type LiveResumeLocation, analysisResumeLocation, isSetupDraft, resumeLocation, type OpponentSetupResume, type OwnLineupDraft, type SetupDraft } from '../../src/resumeContext';
+import {
+  bindRestoredLive,
+  readRestoredLive,
+  consumeRestoredEditor,
+  analysisResumeLocation,
+  isSetupDraft,
+  resumeLocation,
+} from '../../src/resumeContext';
+import type { LiveResumeLocation, OpponentSetupResume, OwnLineupDraft, SetupDraft } from '../../src/types';
 import { openLocalData } from '../../src/storage';
 import { emptyOppLineup } from '../../src/opp';
 import { defaultLineup } from '../../src/court';

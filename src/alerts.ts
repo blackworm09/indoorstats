@@ -1,7 +1,9 @@
 // Stage 3: attack board + version-1 alerts (see the Alert Catalog Review doc).
 // Thresholds are relative: "Δ below the team's own average in this set, after N_min actions". Alerts reset every set.
 import { GameState, MatchEvent, StatEvent } from './types';
-import { currentSetNumber, getSetLimit, playerLabel, rotationTable } from './utils';
+import { currentSetNumber, getSetLimit } from './scoring';
+import { playerLabel } from './utils';
+import { rotationTable } from './matchStats';
 import { t } from './i18n';
 
 export const N_MIN = 5;      // no rate before this many actions

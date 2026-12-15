@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  getSetLimit,
-  isSetWon,
-  SETS_TO_WIN,
-  scoreForSet,
-} from '../../src/utils';
+import { getSetLimit, isSetWon, SETS_TO_WIN, scoreForSet } from '../../src/scoring';
 import { attack, point } from '../fixtures/game';
 
 // IDS-41 T01-T02: approved scoring rules.

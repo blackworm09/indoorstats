@@ -1,12 +1,7 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { makeGame, point } from '../fixtures/game';
-import type { GameState } from '../../src/types';
-import type {
-  ResumeLocation,
-  OwnLineupDraft,
-} from '../../src/resumeContext';
-import type { SavedMatch } from '../../src/storage';
+import type { GameState, ResumeLocation, OwnLineupDraft, SavedMatch } from '../../src/types';
 
 type Analysis = Extract<ResumeLocation, { page: 'analysis' }>;
 

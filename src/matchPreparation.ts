@@ -1,8 +1,8 @@
 import type { GameState, SetLineup, OppLineup } from './types';
 import { activePlayers, validLineup } from './roster';
 import { validOpponentLineup, validOpponentRoster } from './opponentRoster';
-import { validPreparedMatch } from './storage';
-import { currentSetNumber, isMatchOver } from './utils';
+import { validPreparedMatch } from './preparedMatch';
+import { currentSetNumber, isMatchOver } from './scoring';
 
 // IDS-146: the new prepared-match flow must never overwrite a played set, pending rally,
 // or the first-serve decision of a match already entered through the live screen.

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hasStoredMatch, openLocalData, storedMatchStatus, type SavedMatch } from '../../src/storage';
+import { hasStoredMatch, openLocalData, storedMatchStatus } from '../../src/storage';
 import { confirmOwnPreparation } from '../../src/matchPreparation';
-import type { GameState } from '../../src/types';
+import type { SavedMatch, GameState } from '../../src/types';
 import { makeGame, point } from '../fixtures/game';
 
 const MATCH = 'indoorstats_match';

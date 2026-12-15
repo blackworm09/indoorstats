@@ -1,7 +1,8 @@
 import { attackByRotation, winLoss, type LogEntry, type PhaseRow, type ScaleRow } from '../../analysis';
 import { effOf, OPP_CATS, oppDistribution, oppPassRows, type OppPhase } from '../../opp';
 import { ROLE_LABEL, type GameState } from '../../types';
-import { calculateStats, formatValue, playerLabel, rotationTable, statsByPosition } from '../../utils';
+import { calculateStats, rotationTable, statsByPosition } from '../../matchStats';
+import { formatValue, playerLabel } from '../../utils';
 
 type MatchCsvContext = {
   matchDateLabel: string;
