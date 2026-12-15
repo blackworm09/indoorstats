@@ -6,9 +6,12 @@ import { makeGame } from '../fixtures/game';
 import '../../src/index.css';
 
 const matchKey = 'indoorstats_match';
+const legacyKey = 'indoorstats_matches';
 const reloadKey = 'ids-156-r4a-synthetic-reload';
 const memory = new Map<string, string>();
 let failMatchWrite = false;
+let failLegacyWrite = false;
+const legacyAttempts: string[] = [];
 const attempts: string[] = [];
 const successfulWrites: string[] = [];
 const syntheticStorage: Storage = {
@@ -17,6 +20,10 @@ const syntheticStorage: Storage = {
     if (key === matchKey) {
       attempts.push(value);
       if (failMatchWrite) throw new DOMException('Synthetic quota failure', 'QuotaExceededError');
+    }
+    if (key === legacyKey) {
+      legacyAttempts.push(value);
+      if (failLegacyWrite) throw new DOMException('Synthetic legacy quota failure', 'QuotaExceededError');
     }
     memory.set(key, value);
     if (key === matchKey) successfulWrites.push(value);
@@ -54,12 +61,13 @@ async function setup() {
     flushSync(() => root!.render(strict ? <StrictMode>{app}</StrictMode> : app));
   }
 
-  function start(lang: 'en' | 'de', scout: boolean, strict = false) {
+  function start(lang: 'en' | 'de', scout: boolean, strict = false, archive: 'modern' | 'legacy' | 'completed' = 'modern') {
     if (root) {
       flushSync(() => root!.unmount());
       root = undefined;
     }
     failMatchWrite = false;
+    failLegacyWrite = false;
     memory.clear();
     setLang(lang);
     document.documentElement.lang = lang;
@@ -85,13 +93,15 @@ async function setup() {
       opponentName: 'Synthetic archive opponent',
       lineups: { 1: { ...base.lineups[1], firstServe: null } },
       resume: { version: 1, matchId: 'synthetic-archive', set: 1, location: { page: 'live' } },
+      ...(archive === 'completed' ? {
+        sets: { own: 3, opponent: 0 },
+        setHistory: Array.from({ length: 3 }, () => ({ own: 25, opponent: 14 })),
+      } : {}),
     };
-    memory.set(matchKey, JSON.stringify({
-      ...state,
-      archivedMatches: [{
-        id: archived.matchId, teamId: null, teamName: 'Synthetic team', savedAt: 1000, state: archived,
-      }],
-    }));
+    const saved = [{ id: archived.matchId, teamId: null, teamName: 'Synthetic team', savedAt: 1000, state: archived }];
+    memory.set(matchKey, JSON.stringify({ ...state, archivedMatches: archive === 'legacy' ? [] : saved }));
+    if (archive === 'legacy') memory.set(legacyKey, JSON.stringify(saved));
+    legacyAttempts.length = 0;
     attempts.length = 0;
     successfulWrites.length = 0;
     reload(strict);
@@ -112,15 +122,27 @@ async function setup() {
     },
     writes: () => ({ attempts: [...attempts], successful: [...successfulWrites] }),
     externalDelete: () => openLocalData().deleteActiveMatch(state().matchId!),
-    rotateTwice: () => {
-      const rotate = document.querySelector<HTMLButtonElement>('button[aria-label="Rotate forward"]');
-      if (!rotate) throw new Error('Missing rotation button');
-      flushSync(() => {
-        rotate.click();
-        rotate.click();
-      });
+    externalUpdate: () => {
+      const other = openLocalData();
+      return !!other.active && other.saveActive({ ...other.active, subLimit: 19 });
     },
+    noActiveMatch: () => openLocalData().active === null,
+    matchBytes: () => memory.get(matchKey),
+    legacy: () => ({ bytes: memory.get(legacyKey), attempts: [...legacyAttempts] }),
+    failLegacy: (fail: boolean) => { failLegacyWrite = fail; },
+    rotateTwice: () => clickTwice('button[aria-label="Rotate forward"]'),
+    increaseLimitTwice: () => clickTwice('[aria-labelledby="live-roster-title"] button[aria-label="+"]'),
+    confirmSetupTwice: () => clickTwice('[data-setup] [data-setup-actions] button:has(.lucide-chevron-right)'),
   };
+
+  function clickTwice(selector: string) {
+    const button = document.querySelector<HTMLButtonElement>(selector);
+    if (!button) throw new Error('Missing button for ' + selector);
+    flushSync(() => {
+      button.click();
+      button.click();
+    });
+  }
 }
 
 Object.assign(window, { rallyCheck: setup() });
