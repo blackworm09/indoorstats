@@ -23,7 +23,7 @@ import { useBackdropCancel } from './useBackdropCancel';
 import { activePlayers } from './roster';
 import { hasMatch } from './matchRoster';
 import { TeamManagement } from './TeamManagement';
-import { emptyOpponentDraft } from './OpponentRosterEditor';
+import { emptyOpponentDraft } from './opponentDraft';
 import { buttonClass } from './RosterEditor';
 import { canBack } from './domain/match/matchEngine';
 import { useLiveMatchActions } from './useLiveMatchActions';
