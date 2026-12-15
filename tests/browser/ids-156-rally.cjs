@@ -72,8 +72,8 @@ async function check() {
     if (response.exceptionDetails) throw new Error(response.exceptionDetails.exception?.description ?? expression);
     return response.result.value;
   };
-  const until = async expression => {
-    for (let attempt = 0; attempt < 150; attempt++) {
+  const until = async (expression, attempts = 150) => {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       if (await evaluate(expression)) return;
       if (pageErrors.length) throw new Error(pageErrors.join('\n'));
       await delay(80);
@@ -125,7 +125,7 @@ async function check() {
   await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   const navigation = await page('Page.navigate', { url: fixture });
   assert.equal(navigation.errorText, undefined);
-  await until('!!window.rallyCheck');
+  await until('!!window.rallyCheck', 750);
 
   for (const lang of ['en', 'de']) {
     for (const scout of [false, true]) {
@@ -383,6 +383,8 @@ async function check() {
   console.log('PASS: StrictMode mount, two batched actions, two failures with new actions, and byte-identical retry');
 
   assert.equal(await evaluate('rallyCheck.then(check => check.externalDelete())'), true);
+  assert.equal(await evaluate('rallyCheck.then(check => check.noActiveMatch())'), true);
+  const deletedBytes = await evaluate('rallyCheck.then(check => check.matchBytes())');
   const deleted = await state();
   const afterDelete = await writes();
   await tap(rotate);
@@ -392,6 +394,8 @@ async function check() {
   await tap('[role="alert"] button');
   assert.deepEqual(await state(), deleted);
   assert.deepEqual(await writes(), afterDelete);
+  assert.equal(await evaluate('rallyCheck.then(check => check.noActiveMatch())'), true);
+  assert.equal(await evaluate('rallyCheck.then(check => check.matchBytes())'), deletedBytes);
   console.log('PASS: another storage session deleted the active match, and neither autosave nor retry restored it');
 
   await evaluate("rallyCheck.then(check => check.start('en', false))");
@@ -414,9 +418,195 @@ async function check() {
   await heading('Our attack');
   await tap(rating('kill'));
   await saved('s => s.lastRally?.pending?.step === "our_attack"');
-  assert.deepEqual((await state()).lastRally.pending, paused.pending);
+  const afterReload = await state();
+  assert.deepEqual(afterReload.lastRally.pending, paused.pending);
+  const attack = afterReload.events.filter(event => event.kind === 'stat' && event.skill === 'attack');
+  assert.equal(attack.length, 1);
+  assert.equal(attack[0].playerId, 'B');
   await score(1, 0);
   console.log('PASS: document reload with a synthetic Resume V1 snapshot, pending rally and player selection');
+
+  const confirmButton = '[aria-labelledby="app-confirm-message"] button:last-child';
+  const dismissOk = async () => {
+    await tap(confirmButton, 'OK');
+    await until(`!document.querySelector(${JSON.stringify(confirmButton)})`);
+  };
+  const archivedResume = '[data-recent]:not([data-current]) [data-recent-resume]';
+  const activeDelete = '[data-recent][data-current] [data-recent-delete]';
+  const bytes = () => evaluate('rallyCheck.then(check => check.matchBytes())');
+  const switchMatch = async id => {
+    await tap(archivedResume);
+    await tap(confirmButton, 'Resume');
+    await saved(`s => s.matchId === ${JSON.stringify(id)}`);
+  };
+
+  await evaluate("rallyCheck.then(check => check.start('en', false))");
+  const original = await state();
+  await switchMatch('synthetic-archive');
+  assert.deepEqual((await state()).archivedMatches.map(match => match.id), ['synthetic-r3a']);
+  await tap('[data-nav="home"]');
+  await switchMatch('synthetic-r3a');
+  const returned = await state();
+  assert.deepEqual(returned.archivedMatches.map(match => match.id), ['synthetic-archive']);
+  assert.deepEqual(returned.events, original.events);
+  assert.deepEqual(returned.lineups, original.lineups);
+  assert.equal(returned.opponentName, original.opponentName);
+  console.log('PASS: modern archive A–B–A retains one owner per ID and the original canonical match data');
+
+  await evaluate("rallyCheck.then(check => check.start('en', false, false, 'legacy'))");
+  const legacy = () => evaluate('rallyCheck.then(check => check.legacy())');
+  const beforeAdoption = await bytes();
+  const legacySource = (await legacy()).bytes;
+  await evaluate('rallyCheck.then(check => check.failWrites(true))');
+  await tap(archivedResume);
+  await tap(confirmButton, 'Resume');
+  await until(`!!(${element(confirmButton, 'OK')})`);
+  assert.equal(await bytes(), beforeAdoption);
+  assert.deepEqual(await legacy(), { bytes: legacySource, attempts: [] });
+  assert.equal((await writes()).attempts.length, 1);
+  assert.equal((await writes()).successful.length, 0);
+  await dismissOk();
+  await evaluate('rallyCheck.then(check => { check.failWrites(false); check.failLegacy(true); })');
+  await switchMatch('synthetic-archive');
+  assert.equal((await writes()).successful.length, 1);
+  assert.deepEqual(await legacy(), { bytes: legacySource, attempts: ['[]'] });
+  assert.deepEqual((await state()).archivedMatches.map(match => match.id), ['synthetic-r3a']);
+  await tap('[data-nav="home"]');
+  await tap('button', 'Retry cleanup');
+  assert.deepEqual(await legacy(), { bytes: legacySource, attempts: ['[]', '[]'] });
+  await evaluate('rallyCheck.then(check => check.failLegacy(false))');
+  await tap('button', 'Retry cleanup');
+  await until('rallyCheck.then(check => check.legacy().bytes === "[]")');
+  assert.deepEqual((await legacy()).attempts, ['[]', '[]', '[]']);
+  const beforeDelete = await bytes();
+  const beforeDeleteWrites = await writes();
+  await evaluate('rallyCheck.then(check => check.failWrites(true))');
+  await tap(activeDelete);
+  await tap(confirmButton, 'Delete');
+  await until(`!!(${element(confirmButton, 'OK')})`);
+  assert.equal(await bytes(), beforeDelete);
+  assert.equal((await writes()).successful.length, beforeDeleteWrites.successful.length);
+  await dismissOk();
+  await evaluate('rallyCheck.then(check => check.failWrites(false))');
+  await tap(activeDelete);
+  await tap(confirmButton, 'Delete');
+  await until('rallyCheck.then(check => check.noActiveMatch())');
+  const deleteWrites = await writes();
+  assert.equal(deleteWrites.attempts.length - beforeDeleteWrites.attempts.length, 2);
+  assert.equal(deleteWrites.successful.length - beforeDeleteWrites.successful.length, 1);
+  assert.deepEqual((await state()).archivedMatches.map(match => match.id), ['synthetic-r3a']);
+  console.log('PASS: legacy adoption failure, canonical adoption before cleanup, failed/successful cleanup retry and failed/successful deletion');
+
+  await evaluate("rallyCheck.then(check => check.start('en', false, false, 'completed'))");
+  assert.equal(await evaluate(`!!(${element(archivedResume)})`), false);
+  await tap('[data-recent]:not([data-current]) [data-recent-open]');
+  await until('!!document.querySelector(\'[data-nav="detail"][aria-current="page"]\')');
+  assert.equal((await state()).matchId, 'synthetic-r3a');
+  assert.deepEqual(await writes(), { attempts: [], successful: [] });
+  console.log('PASS: completed archive opens analysis without activation or writes');
+
+  await evaluate("rallyCheck.then(check => check.start('en', false))");
+  const existing = await state();
+  await tap('[data-new-match]');
+  await evaluate(`(() => {
+    const ownTeam = document.querySelector('[data-team-select="own"]');
+    ownTeam.value = ownTeam.options[1].value;
+    ownTeam.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  assert.equal(await evaluate('document.querySelector("[data-setup-go]").disabled'), true);
+  assert.deepEqual(await writes(), { attempts: [], successful: [] });
+  await evaluate(`(() => {
+    const field = document.querySelector('[data-setup-opp]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, 'Synthetic next match');
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await tap('[data-pause-home]');
+  await until('!!document.querySelector("[data-creation-draft]")');
+  const withDraft = await state();
+  const draft = withDraft.creationDraft;
+  assert.equal(draft.manualOpponent, 'Synthetic next match');
+  assert.notEqual(draft.id, existing.matchId);
+  assert.deepEqual(withDraft, { ...existing, creationDraft: draft });
+  const draftBytes = await bytes();
+  await tap('[data-creation-draft] button', 'Resume setup');
+  await tap('[data-setup-go]');
+  await evaluate('rallyCheck.then(check => check.failWrites(true))');
+  await tap('[data-setup-actions] button', 'Own starting lineup');
+  await until(`!!(${element(confirmButton, 'OK')})`);
+  assert.equal(await bytes(), draftBytes);
+  const failedCreation = await writes();
+  assert.equal(failedCreation.attempts.length, 2);
+  assert.equal(failedCreation.successful.length, 1);
+  await dismissOk();
+  await evaluate('rallyCheck.then(check => { check.failWrites(false); check.confirmSetupTwice(); })');
+  await until('!!document.querySelector("[data-own-lineup]")');
+  const prepared = await state();
+  assert.equal(prepared.matchId, draft.id);
+  assert.equal(prepared.opponentName, draft.manualOpponent);
+  assert.equal(prepared.creationDraft, undefined);
+  assert.deepEqual(prepared.events, []);
+  assert.deepEqual(prepared.archivedMatches.map(match => match.id), [existing.matchId, 'synthetic-archive']);
+  const creationWrites = await writes();
+  assert.equal(creationWrites.attempts.length, 3);
+  assert.equal(creationWrites.successful.length, 2);
+  console.log('PASS: separate unfinished setup, rejected invalid details, failed confirmation and one successful write on repeated confirmation');
+
+  const roster = '[aria-labelledby="live-roster-title"]';
+  const rosterStatus = roster + ' [role="status"]';
+  const rosterSaved = () => until(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent === "Roster saved"`);
+  const plus = roster + ' button[aria-label="+"]';
+  await evaluate("rallyCheck.then(check => check.start('en', false))");
+  await tap('[data-resume-btn]');
+  await tap('[data-nav="team"]');
+  await rosterSaved();
+  await tap(roster + ' button', 'Done');
+  await until(`!document.querySelector(${JSON.stringify(roster)})`);
+  assert.deepEqual(await writes(), { attempts: [], successful: [] });
+  await tap('[data-nav="team"]');
+  await rosterSaved();
+  await evaluate('rallyCheck.then(check => check.increaseLimitTwice())');
+  await saved('s => s.subLimit === 8');
+  await rosterSaved();
+  const savedRoster = await writes();
+  assert.equal(savedRoster.attempts.length, 2);
+  assert.deepEqual(savedRoster.successful, savedRoster.attempts);
+  const expectedSeven = JSON.parse(savedRoster.attempts[0]);
+  assert.equal(expectedSeven.subLimit, 7);
+  const eightBytes = await bytes();
+  assert.equal(eightBytes, savedRoster.successful[1]);
+  assert.deepEqual(JSON.parse(eightBytes), { ...expectedSeven, subLimit: 8 });
+
+  await evaluate('rallyCheck.then(check => check.failWrites(true))');
+  await tap(plus);
+  await until(`!!(${element(roster + ' button', 'Retry')})`);
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent`), 'Roster not saved');
+  assert.equal(await bytes(), eightBytes);
+  const failedRoster = await writes();
+  assert.equal(failedRoster.attempts.length, 3);
+  assert.equal(failedRoster.successful.length, 2);
+  assert.deepEqual(JSON.parse(failedRoster.attempts[2]), { ...expectedSeven, subLimit: 9 });
+  await evaluate('rallyCheck.then(check => check.failWrites(false))');
+  await tap(roster + ' button', 'Retry');
+  await rosterSaved();
+  const retriedRoster = await writes();
+  assert.equal(retriedRoster.attempts.length, 4);
+  assert.equal(retriedRoster.successful.length, 3);
+  assert.equal(retriedRoster.successful[2], failedRoster.attempts[2]);
+  assert.equal(await bytes(), failedRoster.attempts[2]);
+
+  assert.equal(await evaluate('rallyCheck.then(check => check.externalUpdate())'), true);
+  const externalBytes = await bytes();
+  assert.deepEqual(JSON.parse(externalBytes), { ...expectedSeven, subLimit: 19 });
+  const externalWrites = await writes();
+  await tap(plus);
+  await until(`!!(${element(roster + ' button', 'Retry')})`);
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent`), 'Roster not saved');
+  await tap(roster + ' button', 'Retry');
+  await until(`!!(${element(roster + ' button', 'Retry')})`);
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent`), 'Roster not saved');
+  assert.equal(await bytes(), externalBytes);
+  assert.deepEqual(await writes(), externalWrites);
+  console.log('PASS: App roster expected snapshots, no-op, two saves in one batch, quota/retry and external stale write protection');
 
   const confirmation = await page('Page.navigate', { url: origin + '/tests/browser/ids-146-set-end.html' });
   assert.equal(confirmation.errorText, undefined);
@@ -425,6 +615,25 @@ async function check() {
   console.log(confirmations);
   assert.match(confirmations, /BROWSER GREEN PASS: 10 pass, 0 fail/);
   assert.deepEqual(pageErrors, []);
+
+  for (const [fixtureName, verdict] of [
+    ['resume', /PATCH GREEN PASS: 12 pass, 0 expected red, 0 unexpected/],
+    ['resume-live', /20 PASS \/ 0 EXPECTED RED \/ 0 UNEXPECTED/],
+    ['team-resume', /14 PASS \/ 0 EXPECTED RED \/ 0 UNEXPECTED/],
+    ['draft-protection', /24 PASS \/ 0 EXPECTED RED \/ 0 UNEXPECTED/],
+    ['final-fix', /28 PASS \/ 0 EXPECTED RED \/ 0 UNEXPECTED/],
+    ['opponent-next-set', /12 PASS \/ 0 EXPECTED RED \/ 0 UNEXPECTED/],
+    ['opponent-swap', /BROWSER GREEN PASS: 8 pass, 0 fail/],
+  ]) {
+    const route = origin + '/tests/browser/ids-146-' + fixtureName + '.html';
+    const result = await page('Page.navigate', { url: route });
+    assert.equal(result.errorText, undefined);
+    await until(`/GREEN PASS|STOP/.test(document.querySelector("#result")?.textContent ?? "")`, 1500);
+    const results = await evaluate('document.querySelector("#result").textContent');
+    console.log(fixtureName, results);
+    assert.match(results, verdict, fixtureName);
+    assert.deepEqual(pageErrors, [], fixtureName);
+  }
 }
 
 browser.once('error', error => console.error(error.message));
