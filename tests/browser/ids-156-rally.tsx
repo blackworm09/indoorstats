@@ -6,9 +6,13 @@ import '../../src/index.css';
 
 const matchKey = 'indoorstats_match';
 const memory = new Map<string, string>();
+let failMatchWrite = false;
 const syntheticStorage: Storage = {
   getItem: key => memory.get(key) ?? null,
-  setItem: (key, value) => { memory.set(key, value); },
+  setItem: (key, value) => {
+    if (key === matchKey && failMatchWrite) throw new DOMException('Synthetic quota failure', 'QuotaExceededError');
+    memory.set(key, value);
+  },
   removeItem: key => { memory.delete(key); },
   clear: () => { memory.clear(); },
   key: index => [...memory.keys()][index] ?? null,
@@ -40,6 +44,7 @@ async function setup() {
       flushSync(() => root!.unmount());
       root = undefined;
     }
+    failMatchWrite = false;
     memory.clear();
     setLang(lang);
     document.documentElement.lang = lang;
@@ -59,7 +64,19 @@ async function setup() {
       } : {}),
       resume: { version: 1, matchId: 'synthetic-r3a', set: 1, location: { page: 'live' } },
     };
-    memory.set(matchKey, JSON.stringify(state));
+    const archived: GameState = {
+      ...base,
+      matchId: 'synthetic-archive',
+      opponentName: 'Synthetic archive opponent',
+      lineups: { 1: { ...base.lineups[1], firstServe: null } },
+      resume: { version: 1, matchId: 'synthetic-archive', set: 1, location: { page: 'live' } },
+    };
+    memory.set(matchKey, JSON.stringify({
+      ...state,
+      archivedMatches: [{
+        id: archived.matchId, teamId: null, teamName: 'Synthetic team', savedAt: 1000, state: archived,
+      }],
+    }));
     reload();
   }
 
@@ -69,7 +86,7 @@ async function setup() {
     return JSON.parse(raw);
   }
 
-  return { start, reload, state };
+  return { start, reload, state, failWrites: (fail: boolean) => { failMatchWrite = fail; } };
 }
 
 Object.assign(window, { rallyCheck: setup() });
