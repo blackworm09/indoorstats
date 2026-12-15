@@ -2,7 +2,7 @@
 // Pass --setup-only to run just the Setup characterization.
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
-const { mkdtempSync, realpathSync, rmSync } = require('node:fs');
+const { existsSync, mkdtempSync, realpathSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { basename, dirname, join } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -15,30 +15,65 @@ const executable = args.find(arg => arg !== '--setup-only') ?? 'C:/Program Files
 const tempRoot = realpathSync(tmpdir());
 const profilePrefix = 'ids-156-r3a-chromium-';
 const profile = mkdtempSync(join(tempRoot, profilePrefix));
-const browser = spawn(executable, [
+process.exitCode = 1;
+const flags = [
   '--headless', '--remote-debugging-pipe', '--disable-background-networking',
   '--no-first-run', '--no-default-browser-check', '--disable-component-update',
   '--proxy-server=http://127.0.0.1:1', '--proxy-bypass-list=<-loopback>;127.0.0.1:41731',
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
   '--user-data-dir=' + profile, 'about:blank',
-], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+];
+console.log('Chromium launch:', JSON.stringify({ executable, flags, at: new Date().toISOString() }));
+const browser = spawn(executable, flags, { windowsHide: true, stdio: ['ignore', 'inherit', 'inherit', 'pipe', 'pipe'] });
 
 let command = 0;
 const awaiting = new Map();
 const pageErrors = [];
+let closed = false;
+let processFailed = false;
+function browserFailure(error) {
+  processFailed = true;
+  console.error(error);
+  for (const pending of awaiting.values()) pending.fail(error);
+}
+browser.on('error', browserFailure);
+browser.stdio[3].on('error', browserFailure);
+browser.stdio[4].on('error', browserFailure);
+const browserClosed = new Promise(resolve => {
+  browser.once('close', (code, signal) => {
+    closed = true;
+    console.log('Chromium exit: ' + code + (signal ? ' (' + signal + ')' : ''));
+    if (code !== 0 || signal !== null || awaiting.size > 0) {
+      browserFailure(new Error('Unexpected Chromium close: ' + JSON.stringify({ code, signal, pending: awaiting.size })));
+    }
+    resolve({ code, signal });
+  });
+});
+
 function send(method, params = {}, sessionId) {
+  if (closed || !browser.stdio[3].writable) return Promise.reject(new Error('Chromium pipe closed: ' + method));
   const id = ++command;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      awaiting.delete(id);
-      reject(new Error('Chromium command timed out: ' + method));
-    }, 12000);
-    awaiting.set(id, response => {
+    const finish = () => {
       clearTimeout(timer);
-      if (response.error) reject(new Error(method + ': ' + response.error.message));
-      else resolve(response.result);
+      awaiting.delete(id);
+    };
+    const fail = error => {
+      finish();
+      reject(error);
+    };
+    const timer = setTimeout(() => fail(new Error('Chromium command timed out: ' + method)), 12000);
+    awaiting.set(id, {
+      fail,
+      complete(response) {
+        finish();
+        if (response.error) reject(new Error(method + ': ' + response.error.message));
+        else resolve(response.result);
+      },
     });
-    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0', error => {
+      if (error) browserFailure(error);
+    });
   });
 }
 
@@ -49,7 +84,13 @@ browser.stdio[4].on('data', chunk => {
   const messages = incoming.split('\0');
   incoming = messages.pop();
   for (const raw of messages) {
-    const response = JSON.parse(raw);
+    let response;
+    try {
+      response = JSON.parse(raw);
+    } catch (error) {
+      browserFailure(error);
+      return;
+    }
     if (response.method === 'Log.entryAdded' && response.params.entry.level === 'error') {
       const entry = response.params.entry;
       if (entry.source === 'javascript') pageErrors.push(entry.text);
@@ -62,8 +103,7 @@ browser.stdio[4].on('data', chunk => {
       const { status, url } = response.params.response;
       if (url.startsWith(origin)) pageErrors.push(`${status} ${url}`);
     }
-    awaiting.get(response.id)?.(response);
-    awaiting.delete(response.id);
+    awaiting.get(response.id)?.complete(response);
   }
 });
 
@@ -851,29 +891,58 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   console.log('PASS: Setup Back and Home/Retry/Resume retain the incomplete lineup and the confirmed roster without starting play');
 }
 
-browser.once('error', error => console.error(error.message));
-browser.once('close', (code, signal) => {
-  console.log(`Chromium exit: ${code}${signal ? ' (' + signal + ')' : ''}`);
+function cleanProfile() {
   const resolvedProfile = realpathSync(profile);
   if (dirname(resolvedProfile) !== tempRoot || !basename(resolvedProfile).startsWith(profilePrefix)) {
-    console.error('Temporary profile failed the path check');
-    process.exitCode = 1;
-    return;
+    throw new Error('Temporary profile failed the path check');
   }
+  rmSync(resolvedProfile, { recursive: true, maxRetries: 5, retryDelay: 100 });
+  assert.equal(existsSync(resolvedProfile), false, 'Temporary Chromium profile still exists');
+  console.log('Cleanup: PASS');
+}
+
+const waitForClose = () => Promise.race([browserClosed, delay(12000, null, { ref: false })]);
+
+async function run() {
+  let assertionsPassed = false;
   try {
-    rmSync(resolvedProfile, { recursive: true, maxRetries: 5, retryDelay: 100 });
+    await check();
+    assertionsPassed = true;
+    console.log('Assertions: PASS');
   } catch (error) {
-    console.error('Could not remove the temporary Chromium profile: ' + error.code);
-    process.exitCode = 1;
+    console.error(error);
   }
-});
-check().catch(error => {
-  console.error(error);
-  process.exitCode = 1;
-}).finally(async () => {
+
+  let shutdownPassed = false;
   try {
     await send('Browser.close');
-  } catch {
-    browser.kill();
+    shutdownPassed = true;
+    console.log('Shutdown: PASS');
+  } catch (error) {
+    console.error('Chromium shutdown failed:', error);
+    if (!closed) browser.kill();
   }
-});
+
+  let result = await waitForClose();
+  if (!result) {
+    shutdownPassed = false;
+    console.error('Chromium close event timed out');
+    browser.kill();
+    result = await waitForClose();
+    if (!result) {
+      throw new Error('Chromium close evidence missing after termination request');
+    }
+  }
+
+  try {
+    cleanProfile();
+  } catch (error) {
+    console.error('Could not remove the temporary Chromium profile:', error);
+    return;
+  }
+  if (assertionsPassed && shutdownPassed && !processFailed && result.code === 0 && result.signal === null) {
+    process.exitCode = 0;
+  }
+}
+
+run().catch(error => console.error(error));
