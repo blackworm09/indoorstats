@@ -1,0 +1,234 @@
+// Start Vite on 127.0.0.1:41731, then run with Node and an installed Chromium browser.
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { mkdtempSync, realpathSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { basename, dirname, join } = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
+
+const origin = 'http://127.0.0.1:41731';
+const fixture = origin + '/tests/browser/ids-156-rally.html';
+const executable = process.argv[2] ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const tempRoot = realpathSync(tmpdir());
+const profilePrefix = 'ids-156-r3a-chromium-';
+const profile = mkdtempSync(join(tempRoot, profilePrefix));
+const browser = spawn(executable, [
+  '--headless', '--remote-debugging-pipe', '--disable-background-networking',
+  '--no-first-run', '--no-default-browser-check', '--disable-component-update',
+  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+  '--user-data-dir=' + profile, 'about:blank',
+], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+
+let command = 0;
+const awaiting = new Map();
+const pageErrors = [];
+function send(method, params = {}, sessionId) {
+  const id = ++command;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      awaiting.delete(id);
+      reject(new Error('Chromium command timed out: ' + method));
+    }, 12000);
+    awaiting.set(id, response => {
+      clearTimeout(timer);
+      if (response.error) reject(new Error(method + ': ' + response.error.message));
+      else resolve(response.result);
+    });
+    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+  });
+}
+
+let incoming = '';
+browser.stdio[4].setEncoding('utf8');
+browser.stdio[4].on('data', chunk => {
+  incoming += chunk;
+  const messages = incoming.split('\0');
+  incoming = messages.pop();
+  for (const raw of messages) {
+    const response = JSON.parse(raw);
+    if (response.method === 'Runtime.exceptionThrown') {
+      const details = response.params.exceptionDetails;
+      pageErrors.push(details.exception?.description ?? details.text);
+    }
+    if (response.method === 'Network.responseReceived' && response.params.response.status >= 400) {
+      const { status, url } = response.params.response;
+      if (url.startsWith(origin)) pageErrors.push(`${status} ${url}`);
+    }
+    awaiting.get(response.id)?.(response);
+    awaiting.delete(response.id);
+  }
+});
+
+async function check() {
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+  const page = (method, params) => send(method, params, sessionId);
+  const evaluate = async expression => {
+    const response = await page('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (response.exceptionDetails) throw new Error(response.exceptionDetails.exception?.description ?? expression);
+    return response.result.value;
+  };
+  const until = async expression => {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      if (await evaluate(expression)) return;
+      if (pageErrors.length) throw new Error(pageErrors.join('\n'));
+      await delay(80);
+    }
+    throw new Error('Condition did not become true: ' + expression);
+  };
+  const element = selector => `[...document.querySelectorAll(${JSON.stringify(selector)})].find(el => el.getClientRects().length && !el.disabled)`;
+  const tap = async selector => {
+    const target = element(selector);
+    await until(`!!(${target})`);
+    const touch = await evaluate(`(() => {
+      const el = ${target};
+      el.scrollIntoView({block: 'center', inline: 'center'});
+      const box = el.getBoundingClientRect();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      if (!el.contains(document.elementFromPoint(x, y))) throw new Error('Touch target covered: ' + el.outerHTML);
+      return { x, y };
+    })()`);
+    await page('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touch] });
+    await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const state = () => evaluate('rallyCheck.then(check => check.state())');
+  const saved = condition => until('rallyCheck.then(check => (' + condition + ')(check.state()))');
+  const heading = async title => until(`[...document.querySelectorAll('h2')].some(el => el.getClientRects().length && el.textContent === ${JSON.stringify(title)})`);
+  const rating = code => `button[data-code="${code}"]`;
+  const expectEvents = (actual, expected) => {
+    assert.equal(actual.length, expected.length);
+    for (const [i, fields] of expected.entries()) {
+      assert.deepEqual(Object.fromEntries(Object.keys(fields).map(key => [key, actual[i][key]])), fields);
+      assert.match(actual[i].id, /^e-[0-9a-z]+-[0-9a-z]*$/);
+      assert.ok(Number.isInteger(actual[i].timestamp));
+      assert.equal(actual[i].set, 1);
+    }
+    assert.equal(new Set(actual.map(event => event.id)).size, actual.length);
+  };
+
+  await page('Runtime.enable');
+  await page('Network.enable');
+  await page('Network.setBlockedURLs', { urls: ['https://*', 'http://localhost/*'] });
+  await page('Emulation.setDeviceMetricsOverride', { width: 820, height: 900, deviceScaleFactor: 1, mobile: true });
+  await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  const navigation = await page('Page.navigate', { url: fixture });
+  assert.equal(navigation.errorText, undefined);
+  await until('!!window.rallyCheck');
+
+  for (const lang of ['en', 'de']) {
+    for (const scout of [false, true]) {
+      const de = lang === 'de';
+      console.log(`Checking ${lang}, opponent scouting ${scout ? 'on' : 'off'}`);
+      await evaluate(`rallyCheck.then(check => check.start('${lang}', ${scout}))`);
+      await tap('[data-resume-btn]');
+      await heading(de ? 'Gegnerische Annahme' : 'Their pass');
+      assert.equal(await evaluate('!!document.querySelector("[data-opp-court]")'), scout);
+      if (scout) await tap('[data-opp-num="12"]');
+      await tap(rating('!'));
+      await saved('s => s.pending?.step === "opp_attack"');
+      const afterServe = (await state()).pending;
+      assert.equal(afterServe.id, 'r-1-0');
+      assert.deepEqual(afterServe.trail, [de ? 'Annahme Gegner !' : 'Their pass !']);
+      assert.deepEqual(afterServe.history, [{ step: 'our_serve', actionCount: 0, trailCount: 0 }]);
+      expectEvents(afterServe.actions, [{
+        kind: 'stat', skill: 'serve', code: '!', playerId: 'A', pos: 1, rot: 1, rallyId: 'r-1-0',
+        point: null, oppPass: '!', oppPassNum: scout ? '12' : undefined,
+      }]);
+
+      await tap(rating('rec'));
+      await saved('s => s.pending?.history.length === 2');
+      const recycle = (await state()).pending;
+      assert.equal(recycle.step, 'opp_attack');
+      if (scout) expectEvents(recycle.actions.slice(1), [{ kind: 'oppAttack', code: 'rec', slot: null, pass: '!' }]);
+      else assert.deepEqual(recycle.actions, afterServe.actions);
+      await tap('[data-back]');
+      await saved('s => s.pending?.history.length === 1');
+      assert.deepEqual((await state()).pending.actions, afterServe.actions);
+      assert.deepEqual((await state()).pending.trail, afterServe.trail);
+
+      if (scout) await tap('[data-opp-num="12"]');
+      await tap(rating('play'));
+      await heading(de ? 'Unser Angriff' : 'Our attack');
+      await saved('s => s.pending?.step === "our_attack"');
+      const beforeKill = (await state()).pending;
+      if (scout) expectEvents(beforeKill.actions.slice(1), [{ kind: 'oppAttack', code: 'play', slot: 1, num: '12', pass: '!' }]);
+      else assert.deepEqual(beforeKill.actions, afterServe.actions);
+
+      await tap('[data-slot="B"]');
+      await tap('[data-nav="home"]');
+      await saved('s => s.resume?.location?.selection?.own?.id === "B"');
+      assert.equal((await state()).resume.version, 1);
+      await evaluate('rallyCheck.then(check => check.reload())');
+      await tap('[data-resume-btn]');
+      await heading(de ? 'Unser Angriff' : 'Our attack');
+      assert.deepEqual((await state()).pending, beforeKill);
+
+      // Kill is enabled immediately after resume only if the selected attacker was restored.
+      await tap(rating('kill'));
+      await saved(`s => s.events.length === ${beforeKill.actions.length + 2}`);
+      const won = await state();
+      assert.equal(won.pending, null);
+      assert.deepEqual(won.lastRally.pending, beforeKill);
+      assert.deepEqual(won.events.slice(0, -2), beforeKill.actions);
+      expectEvents(won.events.slice(-2), [
+        { kind: 'stat', skill: 'set', code: 'kill', playerId: 'A', pos: 1, rot: 1, rallyId: 'r-1-0', point: null },
+        { kind: 'stat', skill: 'attack', code: 'kill', playerId: 'B', pos: 2, rot: 1, rallyId: 'r-1-0', point: 'own' },
+      ]);
+      assert.ok(won.events.at(-2).timestamp <= won.events.at(-1).timestamp);
+
+      await tap('[data-back]');
+      await saved('s => s.events.length === 0 && s.pending?.step === "our_attack"');
+      assert.deepEqual((await state()).pending, beforeKill);
+      await tap('[data-slot="B"]');
+      await tap(rating('err'));
+      await heading(de ? 'Unsere Annahme' : 'Our pass');
+      await saved('s => s.events.at(-1)?.point === "opponent"');
+      const lost = await state();
+      assert.deepEqual(lost.events.slice(0, -2), beforeKill.actions);
+      expectEvents(lost.events.slice(-2), [
+        { kind: 'stat', skill: 'set', code: 'err', playerId: 'A', point: null, rallyId: 'r-1-0' },
+        { kind: 'stat', skill: 'attack', code: 'err', playerId: 'B', point: 'opponent', rallyId: 'r-1-0' },
+      ]);
+      await tap('[data-slot="B"]');
+      await tap(rating('='));
+      await saved('s => s.events.at(-1)?.reason === "opp_ace"');
+      const end = await state();
+      expectEvents(end.events.slice(-2), [
+        { kind: 'stat', skill: 'pass', code: '=', playerId: 'B', point: null, rallyId: `r-1-${lost.events.length}` },
+        { kind: 'point', team: 'opponent', reason: 'opp_ace', rallyId: `r-1-${lost.events.length}` },
+      ]);
+      assert.deepEqual(end.events.flatMap(event => event.team ?? event.point ?? []), ['opponent', 'opponent']);
+      console.log(JSON.stringify({
+        serve: afterServe, recycle, resumed: beforeKill,
+        won: won.events, afterReplayAndAce: end.events, finalPoints: [0, 2],
+      }));
+      console.log('PASS: reception, recycle, in-rally Back, Resume V1, setter/kill, post-point Back, attack error, ace');
+    }
+  }
+}
+
+browser.once('error', error => console.error(error.message));
+browser.once('close', () => {
+  const resolvedProfile = realpathSync(profile);
+  if (dirname(resolvedProfile) !== tempRoot || !basename(resolvedProfile).startsWith(profilePrefix)) {
+    console.error('Temporary profile failed the path check');
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    rmSync(resolvedProfile, { recursive: true, maxRetries: 5, retryDelay: 100 });
+  } catch (error) {
+    console.error('Could not remove the temporary Chromium profile: ' + error.code);
+    process.exitCode = 1;
+  }
+});
+check().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+}).finally(async () => {
+  try {
+    await send('Browser.close');
+  } catch {
+    browser.kill();
+  }
+});

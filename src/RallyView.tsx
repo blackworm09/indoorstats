@@ -5,11 +5,10 @@ import { RotateCcw, RotateCw, X } from 'lucide-react';
 import { currentSetNumber } from './scoring';
 import { legalSubsIn, subsUsed } from './substitutions';
 import { playerLabel } from './utils';
-import { setterFor } from './setterLineup';
 import { computeAlerts, N_MIN } from './alerts';
 import { attackBreakdown, passRows, serveRows, winLoss } from './analysis';
 import { CourtState, positionOf } from './court';
-import { catAt, oppActive, oppCourt, OppCourt, OppPick, reconcileOppPick, validOppSelection, oppPassAttribution, oppReceptionStepKey } from './opp';
+import { oppActive, oppCourt, OppCourt, OppPick, reconcileOppPick, validOppSelection, oppReceptionStepKey } from './opp';
 import { OppCourtTiles, OppLiberoSheet, OppPanel, OppSubSheet } from './OppViews';
 import {
   AttackCode,
@@ -17,7 +16,6 @@ import {
   MatchEvent,
   PendingRally,
   Player,
-  PointReason,
   RallyStep,
   RatingCode,
   ScaleCode,
@@ -27,7 +25,6 @@ import {
   ROLE_LABEL,
   ROLE_SHORT,
   COURT_LAYOUT,
-  OppAttackEvent,
   OppLibero,
   OpponentRosterPlayer,
   OppRole,
@@ -40,7 +37,7 @@ import { OpponentChangeSheet } from './OpponentRosterEditor';
 import { opponentCourtRole, opponentLiberoSwap } from './opponentRoster';
 import { isExpectedReceiver } from './receptionGuidance';
 import { MatchHomeButton } from './SetupActionBar';
-import { gradeFor, THEIR_PASS_TO_SERVE } from './domain/ratings/ratings';
+import { freshRally as createRally, isEligible, transitionRally, type RallyAction, type RallyMessage } from './domain/rally/rallyEngine';
 import { InfoDot } from './shared/ui/InfoDot';
 import { ATTACK_SCALE, OPP_ATTACK_SCALE, PASS_SCALE, SERVE_SCALE, THEIR_PASS_SCALE, TONE_BORDER, TONE_CLASS } from './shared/ui/ratingScales';
 import type { ScaleItem, Tone } from './shared/ui/ratingScales';
@@ -70,6 +67,46 @@ const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.ran
 const CODE_TEXT: Record<string, string> = { err: 'error', blk: 'blocked', play: 'in play', rec: 'recycle', kill: 'kill', '-': '−' };
 const codeText = (c: RatingCode) => (CODE_TEXT[c] ? t(CODE_TEXT[c]) : c);
 
+
+export function rallyMessage(message: RallyMessage, nameOf: (id: string) => string): string {
+  switch (message.kind) {
+    case 'serve': {
+      const who = nameOf(message.playerId);
+      if (message.code === '#') return `${who} ace \u00B7 +1 us`;
+      if (message.code === '=') return `${who} serve error \u00B7 +1 them`;
+      return t('{who} serve {c}', { who, c: codeText(message.code) });
+    }
+    case 'theirPass':
+      return t('Their pass {c}', { c: codeText(message.code) });
+    case 'pass': {
+      const who = nameOf(message.playerId);
+      return message.code === '=' ? `${who} aced \u00B7 +1 them` : t('{who} pass {c}', { who, c: codeText(message.code) });
+    }
+    case 'attack': {
+      const who = nameOf(message.playerId);
+      if (message.code === 'kill') {
+        const assist = message.setterId ? ` \u00B7 assist ${nameOf(message.setterId)}` : '';
+        return `${who} kill${assist} \u00B7 +1 us`;
+      }
+      const c = codeText(message.code);
+      if (message.code === 'err' || message.code === 'blk') return `${who} ${c} \u00B7 +1 them`;
+      return t('{who} attack {c}', { who, c });
+    }
+    case 'oppAttack': {
+      const who = message.number ? ` #${message.number}` : '';
+      if (message.code === 'err') return `Their attack error${who} \u00B7 +1 us`;
+      if (message.code === 'blk') return 'Our block \u00B7 +1 us';
+      if (message.code === 'kill') return `Their kill${who} \u00B7 +1 them`;
+      return message.code === 'rec' ? t('Their recycle') : `${t('We dig')}${who}`;
+    }
+    case 'ourFreeball': return t('Our freeball');
+    case 'theirFreeball': return t('Their freeball');
+    case 'theirFault': return 'Their fault \u00B7 +1 us';
+    case 'theirServiceError': return 'Their service error \u00B7 +1 us';
+    case 'ourFault': return 'Our fault \u00B7 +1 them';
+    case 'unforcedError': return `${nameOf(message.playerId)} unforced error \u00B7 +1 them`;
+  }
+}
 
 /** IDS-125 RV-B01: resolve own-player breadcrumbs by action identity, not jersey text.
  * Keep the stored strings for opponent/team actions and ambiguous legacy history. */
@@ -113,6 +150,7 @@ const STEP_TITLE: Record<RallyStep, string> = {
 export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup, onAddOpponentPlayer, initialSelection, onSelection, onPause, onDismissRestoredEditor }: RallyViewProps) {
   const setNum = currentSetNumber(gameState);
   const stored = gameState.pending && gameState.pending.set === setNum ? gameState.pending : null;
+  // Preserve the fresh ID draw even though standby uses a stable rally ID.
   const rally: PendingRally | null = stored ?? (court.serving ? { ...freshRally(court.serving, setNum), id: `r-${setNum}-${gameState.events.length}` } : null);
 
   // Selection belongs to one step: a new step starts clean in the same render (no leftover highlight)
@@ -165,113 +203,32 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     return i >= 0 ? playerLabel(gameState.players[i], i) : '';
   };
 
-  // Commit and remember the state before the final tap, so Back can reopen the rally
-  const commitFrom = (events: MatchEvent[], msg: string) => commitRally(events, msg, rally ?? undefined);
-  const trailOf = (r: PendingRally) => r.trail ?? [];
-  const advance = (r: PendingRally, step: RallyStep, actions: PendingRally["actions"], crumb: string) => {
-    setPending({
-      ...r, step, actions, trail: [...trailOf(r), crumb], lastAt: Date.now(),
-      history: [...r.history, { step: r.step, actionCount: r.actions.length, trailCount: trailOf(r).length }],
-    });
-  };
+  const applyRallyAction = (action: RallyAction) => {
+    const result = transitionRally(rally, action, {
+      gameState, set: setNum, court, selected, opponent: oppOn ? { court: oc, selected: oppSel } : null,
+    }, { eventId: () => uid('e'), now: Date.now });
+    if (!result) return;
 
-  const stat = (r: PendingRally, playerId: string, skill: Skill, code: RatingCode, point: TeamSide | null): StatEvent => ({
-    kind: 'stat', id: uid('e'), rallyId: r.id, set: setNum, playerId, skill, code, grade: gradeFor(skill, code), point, timestamp: Date.now(),
-    pos: positionOf(court, playerId) ?? undefined, rot: court.rotation ?? undefined,
-    ...(code === 'rec' ? { recycle: true } : {}),
-  });
-
-  const endWithPoint = (r: PendingRally, team: TeamSide, reason: PointReason, extra: PendingRally['actions'] = [], msg = '', playerId?: string) => {
-    const pointEvent: MatchEvent = { kind: 'point', id: uid('e'), rallyId: r.id, set: setNum, team, reason, timestamp: Date.now(), ...(playerId ? { playerId } : {}) };
-    commitRally([...r.actions, ...extra, pointEvent], msg || (team === 'own' ? '+1 us' : '+1 them'), r);
-  };
-
-  const rateServe = (code: ScaleCode) => {
-    if (!rally || !selected) return;
-    const who = nameOf(selected);
-    if (code === '#') return commitFrom([...rally.actions, stat(rally, selected, 'serve', code, 'own')], `${who} ace · +1 us`);
-    if (code === '=') return commitFrom([...rally.actions, stat(rally, selected, 'serve', code, 'opponent')], `${who} serve error · +1 them`);
-    // Overpass = free ball: our attack next. Everything else: they attack.
-    advance(rally, code === '/' ? 'our_attack' : 'opp_attack', [...rally.actions, stat(rally, selected, 'serve', code, null)], t('{who} serve {c}', { who, c: codeText(code) }));
-  };
-
-  const rateTheirPass = (pass: ScaleCode) => {
-    if (!rally || !selected) return;
-    const who = nameOf(selected);
-    const code = THEIR_PASS_TO_SERVE[pass];
-    const passer = oppOn ? oppPassAttribution(oc, oppSel) : {};
-    const ev: StatEvent = { ...stat(rally, selected, 'serve', code, code === '#' ? 'own' : null), oppPass: pass, ...passer };
-    if (code === '#') return commitFrom([...rally.actions, ev], `${who} ace · +1 us`);
-    advance(rally, code === '/' ? 'our_attack' : 'opp_attack', [...rally.actions, ev], t('Their pass {c}', { c: codeText(pass) }));
-  };
-
-  const ratePass = (code: ScaleCode) => {
-    if (!rally || !selected) return;
-    const who = nameOf(selected);
-    if (code === '=') return endWithPoint(rally, 'opponent', 'opp_ace', [stat(rally, selected, 'pass', code, null)], `${who} aced · +1 them`);
-    // Overpass = free ball for them
-    advance(rally, code === '/' ? 'opp_attack' : 'our_attack', [...rally.actions, stat(rally, selected, 'pass', code, null)], t('{who} pass {c}', { who, c: codeText(code) }));
-  };
-
-  const rateAttack = (code: AttackCode) => {
-    if (!rally || !selected) return;
-    const who = nameOf(selected);
-    // Setter gets an attempt on every teammate attack, an assist on a kill
-    const setterId = setterFor(gameState, selected);
-    const setEv = setterId ? [stat(rally, setterId, 'set', code, null)] : [];
-    if (code === 'kill') {
-      const assist = setterId ? ` · assist ${nameOf(setterId)}` : '';
-      return commitFrom([...rally.actions, ...setEv, stat(rally, selected, 'attack', code, 'own')], `${who} kill${assist} · +1 us`);
+    const message = rallyMessage(result.message, nameOf);
+    if (result.kind === 'pending') {
+      const { pending } = result;
+      setPending({ ...pending, trail: [...(pending.trail ?? []), message] });
+    } else {
+      commitRally(result.events, message, result.snapshot);
     }
-    if (code === 'err' || code === 'blk') return commitFrom([...rally.actions, ...setEv, stat(rally, selected, 'attack', code, 'opponent')], `${who} ${codeText(code)} · +1 them`);
-    advance(rally, code === 'rec' ? 'our_attack' : 'opp_attack', [...rally.actions, ...setEv, stat(rally, selected, 'attack', code, null)], t('{who} attack {c}', { who, c: codeText(code) }));
+    if (action.kind === 'unforcedError') setQuickFor(null);
   };
 
-  // Freeball: a neutral team ball, no player stats. Ours → their attack next; theirs → our attack next.
-  // If it drops, the scout uses Their fault / Our fault.
-  const freeball = () => {
-    if (!rally) return;
-    if (rally.step === 'our_attack') advance(rally, 'opp_attack', rally.actions, t('Our freeball'));
-    else if (rally.step === 'opp_attack') advance(rally, 'our_attack', rally.actions, t('Their freeball'));
-  };
-
-  // With opponent scouting: who attacked (optional tap) and, for the first attack after their reception, how they passed
-  const oppAttackEv = (r: PendingRally, code: AttackCode): OppAttackEvent[] => {
-    if (!oppOn) return [];
-    const last = r.history[r.history.length - 1];
-    const afterReception = r.servingTeam === 'own' && last?.step === 'our_serve';
-    const serve = afterReception ? r.actions.find((a): a is StatEvent => a.kind === 'stat' && a.skill === 'serve' && !!a.oppPass) : undefined;
-    const slot = typeof oppSel === 'number' ? oppSel : null;
-    const posIdx = slot === null ? -1 : oc.posSlot.indexOf(slot);
-    return [{ kind: 'oppAttack', id: uid('e'), rallyId: r.id, set: setNum, slot, num: slot === null ? '' : oc.nums[slot],
-      cat: slot === null ? null : catAt(oc.roles[slot], posIdx), rot: oc.rotation, code, pass: serve?.oppPass ?? null, timestamp: Date.now() }];
-  };
-
-  const rateOpp = (code: AttackCode) => {
-    if (!rally) return;
-    const oa = oppAttackEv(rally, code);
-    const who = oa[0]?.num ? ` #${oa[0].num}` : '';
-    if (code === 'err') return endWithPoint(rally, 'own', 'opp_attack_error', oa, `Their attack error${who} · +1 us`);
-    if (code === 'blk') return endWithPoint(rally, 'own', 'opp_blocked', oa, 'Our block · +1 us');
-    if (code === 'kill') return endWithPoint(rally, 'opponent', 'opp_attack_point', oa, `Their kill${who} · +1 them`);
-    advance(rally, code === 'rec' ? 'opp_attack' : 'our_attack', [...rally.actions, ...oa], code === 'rec' ? t('Their recycle') : (who ? `${t('We dig')}${who}` : t('We dig')));
-  };
-
-  const theirFault = () => rally && endWithPoint(rally, 'own', 'other', [], 'Their fault · +1 us');
-  // Their service error, from the our-pass screen
-  const theirServiceError = () => rally && endWithPoint(rally, 'own', 'opp_serve_error', [], 'Their service error · +1 us');
-  const ourFault = () => rally && endWithPoint(rally, 'opponent', 'other', [], 'Our fault · +1 them');
-
-  const unforcedError = (playerId: string) => {
-    if (!rally) return;
-    endWithPoint(rally, 'opponent', 'own_error', [], `${nameOf(playerId)} unforced error · +1 them`, playerId);
-    setQuickFor(null);
-  };
-
-  const isEligible = (step: RallyStep, p: Player) =>
-    step === 'our_serve' ? p.role !== 'libero' :
-    step === 'opp_serve' ? true :
-    step === 'our_attack' ? p.role !== 'libero' && !(p.role === 'setter' && [5, 6, 1].includes(court.display.indexOf(p.id) + 1)) : false;
+  const rateServe = (code: ScaleCode) => applyRallyAction({ kind: 'serve', code });
+  const rateTheirPass = (code: ScaleCode) => applyRallyAction({ kind: 'theirPass', code });
+  const ratePass = (code: ScaleCode) => applyRallyAction({ kind: 'pass', code });
+  const rateAttack = (code: AttackCode) => applyRallyAction({ kind: 'attack', code });
+  const rateOpp = (code: AttackCode) => applyRallyAction({ kind: 'oppAttack', code });
+  const freeball = () => applyRallyAction({ kind: 'freeball' });
+  const theirFault = () => applyRallyAction({ kind: 'theirFault' });
+  const theirServiceError = () => applyRallyAction({ kind: 'theirServiceError' });
+  const ourFault = () => applyRallyAction({ kind: 'ourFault' });
+  const unforcedError = (playerId: string) => applyRallyAction({ kind: 'unforcedError', playerId });
 
   const used = subsUsed(gameState.events, setNum);
   // Subs only between rallies
@@ -340,7 +297,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
                 const id = court.display[pos - 1];
                 const i = gameState.players.findIndex(p => p.id === id);
                 const p = i >= 0 ? gameState.players[i] : null;
-                const ok = !!(p && rally && isEligible(rally.step, p));
+                const ok = !!(p && rally && isEligible(rally.step, p, court));
                 return (
                   <CourtSlot key={pos} pos={pos} player={p} label={p ? (p.name.trim() || playerLabel(p, i)) : '–'} selected={!!p && selected === p.id}
                     dimmed={needsPick && !ok} receiving={rally?.step === 'opp_serve'}
@@ -674,7 +631,7 @@ function StatsTable({ gameState, display, setNum, opp }: { gameState: GameState;
 }
 
 export function freshRally(servingTeam: TeamSide, set: number): PendingRally {
-  return { id: uid('r'), set, servingTeam, step: servingTeam === 'own' ? 'our_serve' : 'opp_serve', actions: [], trail: [], history: [] };
+  return createRally(servingTeam, set, uid('r'));
 }
 
 // ---------- Pieces ----------
