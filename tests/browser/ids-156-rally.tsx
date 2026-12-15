@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import type { GameState } from '../../src/types';
@@ -5,13 +6,20 @@ import { makeGame } from '../fixtures/game';
 import '../../src/index.css';
 
 const matchKey = 'indoorstats_match';
+const reloadKey = 'ids-156-r4a-synthetic-reload';
 const memory = new Map<string, string>();
 let failMatchWrite = false;
+const attempts: string[] = [];
+const successfulWrites: string[] = [];
 const syntheticStorage: Storage = {
   getItem: key => memory.get(key) ?? null,
   setItem: (key, value) => {
-    if (key === matchKey && failMatchWrite) throw new DOMException('Synthetic quota failure', 'QuotaExceededError');
+    if (key === matchKey) {
+      attempts.push(value);
+      if (failMatchWrite) throw new DOMException('Synthetic quota failure', 'QuotaExceededError');
+    }
     memory.set(key, value);
+    if (key === matchKey) successfulWrites.push(value);
   },
   removeItem: key => { memory.delete(key); },
   clear: () => { memory.clear(); },
@@ -30,16 +38,23 @@ async function setup() {
     import('../../src/App'), import('../../src/storage'), import('../../src/i18n'),
   ]);
   let root: Root | undefined;
+  const reloadSnapshot = sessionStorage.getItem(reloadKey);
+  if (reloadSnapshot !== null) {
+    sessionStorage.removeItem(reloadKey);
+    memory.set(matchKey, reloadSnapshot);
+    reload();
+  }
 
-  function reload() {
+  function reload(strict = false) {
     if (root) flushSync(() => root!.unmount());
     const local = openLocalData();
     if (local.invalid || !local.isLifecycleCurrent()) throw new Error('Synthetic fixture rejected');
     root = createRoot(document.getElementById('mount')!);
-    flushSync(() => root!.render(<App local={local} testTeamInitialization="ready" />));
+    const app = <App local={local} testTeamInitialization="ready" />;
+    flushSync(() => root!.render(strict ? <StrictMode>{app}</StrictMode> : app));
   }
 
-  function start(lang: 'en' | 'de', scout: boolean) {
+  function start(lang: 'en' | 'de', scout: boolean, strict = false) {
     if (root) {
       flushSync(() => root!.unmount());
       root = undefined;
@@ -77,7 +92,9 @@ async function setup() {
         id: archived.matchId, teamId: null, teamName: 'Synthetic team', savedAt: 1000, state: archived,
       }],
     }));
-    reload();
+    attempts.length = 0;
+    successfulWrites.length = 0;
+    reload(strict);
   }
 
   function state(): GameState {
@@ -86,7 +103,24 @@ async function setup() {
     return JSON.parse(raw);
   }
 
-  return { start, reload, state, failWrites: (fail: boolean) => { failMatchWrite = fail; } };
+  return {
+    start, reload, state, failWrites: (fail: boolean) => { failMatchWrite = fail; },
+    preserveForPageReload: () => {
+      const raw = memory.get(matchKey);
+      if (raw === undefined) throw new Error('No synthetic snapshot for page reload');
+      sessionStorage.setItem(reloadKey, raw);
+    },
+    writes: () => ({ attempts: [...attempts], successful: [...successfulWrites] }),
+    externalDelete: () => openLocalData().deleteActiveMatch(state().matchId!),
+    rotateTwice: () => {
+      const rotate = document.querySelector<HTMLButtonElement>('button[aria-label="Rotate forward"]');
+      if (!rotate) throw new Error('Missing rotation button');
+      flushSync(() => {
+        rotate.click();
+        rotate.click();
+      });
+    },
+  };
 }
 
 Object.assign(window, { rallyCheck: setup() });

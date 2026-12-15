@@ -46,6 +46,10 @@ browser.stdio[4].on('data', chunk => {
   incoming = messages.pop();
   for (const raw of messages) {
     const response = JSON.parse(raw);
+    if (response.method === 'Log.entryAdded' && response.params.entry.level === 'error') {
+      const entry = response.params.entry;
+      if (entry.source === 'javascript') pageErrors.push(entry.text);
+    }
     if (response.method === 'Runtime.exceptionThrown') {
       const details = response.params.exceptionDetails;
       pageErrors.push(details.exception?.description ?? details.text);
@@ -74,7 +78,8 @@ async function check() {
       if (pageErrors.length) throw new Error(pageErrors.join('\n'));
       await delay(80);
     }
-    throw new Error('Condition did not become true: ' + expression);
+    const pageUrl = await evaluate('location.href');
+    throw new Error(`Condition did not become true at ${pageUrl}: ${expression}`);
   };
   const element = (selector, label) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find(
     el => el.getClientRects().length && !el.disabled${label === undefined ? '' : ` && el.textContent.trim() === ${JSON.stringify(label)}`}
@@ -94,6 +99,7 @@ async function check() {
     await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   const state = () => evaluate('rallyCheck.then(check => check.state())');
+  const writes = () => evaluate('rallyCheck.then(check => check.writes())');
   const saved = condition => until('rallyCheck.then(check => (' + condition + ')(check.state()))');
   const heading = async title => until(`[...document.querySelectorAll('h2')].some(el => el.getClientRects().length && el.textContent === ${JSON.stringify(title)})`);
   const rating = code => `button[data-code="${code}"]`;
@@ -113,6 +119,7 @@ async function check() {
 
   await page('Runtime.enable');
   await page('Network.enable');
+  await page('Log.enable');
   await page('Network.setBlockedURLs', { urls: ['https://*', 'http://localhost/*', origin + '/favicon.ico'] });
   await page('Emulation.setDeviceMetricsOverride', { width: 820, height: 900, deviceScaleFactor: 1, mobile: true });
   await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
@@ -302,6 +309,7 @@ async function check() {
       assert.deepEqual((await state()).events, afterTimeout.events);
       await score(0, 0);
 
+      const beforeFailure = await writes();
       // Live commits are state-first: a failed autosave leaves the new display and
       // the previous stored history until the App's retry persists that same rally.
       await evaluate('rallyCheck.then(check => check.failWrites(true))');
@@ -314,6 +322,12 @@ async function check() {
       await tap('[role="alert"] button');
       await saved('s => s.events.length === 4 && s.events.at(-1)?.reason === "opp_ace"');
       const afterRetry = await state();
+      const retryWrites = await writes();
+      const attempts = retryWrites.attempts.slice(beforeFailure.attempts.length);
+      const successful = retryWrites.successful.slice(beforeFailure.successful.length);
+      assert.equal(attempts.length, 2);
+      assert.deepEqual(successful, [attempts[0]]);
+      assert.equal(attempts[1], attempts[0]);
       assert.deepEqual(afterRetry.events.slice(0, 2), afterTimeout.events);
       expectEvents(afterRetry.events, [
         { kind: 'rotate', delta: 1 },
@@ -332,6 +346,77 @@ async function check() {
       console.log('PASS: live autosave failure leaves 0:1 visible and 0:0 stored, then retry writes one rally with all IDs intact');
     }
   }
+
+  await evaluate("rallyCheck.then(check => check.start('en', false, true))");
+  assert.deepEqual(await writes(), { attempts: [], successful: [] });
+  await tap('[data-resume-btn]');
+  await evaluate('rallyCheck.then(check => check.rotateTwice())');
+  await saved('s => s.events.length === 2');
+  const batched = await writes();
+  assert.equal(batched.attempts.length, 1);
+  assert.deepEqual(batched.successful, batched.attempts);
+  const twoRotations = await state();
+  expectEvents(twoRotations.events, [{ kind: 'rotate', delta: 1 }, { kind: 'rotate', delta: 1 }]);
+
+  const rotate = 'button[aria-label="Rotate forward"]';
+  await evaluate('rallyCheck.then(check => check.failWrites(true))');
+  await tap(rotate);
+  await until(`!!(${element('[role="alert"] button')})`);
+  assert.deepEqual(await state(), twoRotations);
+  await tap(rotate);
+  await until('rallyCheck.then(check => check.writes().attempts.length === 3)');
+  assert.deepEqual(await state(), twoRotations);
+  await evaluate('rallyCheck.then(check => check.failWrites(false))');
+  await tap('[role="alert"] button');
+  await saved('s => s.events.length === 4');
+  const recovered = await writes();
+  assert.equal(recovered.attempts.length - batched.attempts.length, 3);
+  assert.equal(recovered.successful.length - batched.successful.length, 1);
+  const firstFailure = JSON.parse(recovered.attempts[1]);
+  const secondFailure = JSON.parse(recovered.attempts[2]);
+  assert.deepEqual(firstFailure.events.slice(0, 2), twoRotations.events);
+  assert.equal(firstFailure.events.length, 3);
+  assert.deepEqual(secondFailure.events.slice(0, 3), firstFailure.events);
+  expectEvents(secondFailure.events, Array.from({ length: 4 }, () => ({ kind: 'rotate', delta: 1 })));
+  assert.equal(recovered.attempts[3], recovered.attempts[2]);
+  assert.equal(recovered.successful[1], recovered.attempts[2]);
+  console.log('PASS: StrictMode mount, two batched actions, two failures with new actions, and byte-identical retry');
+
+  assert.equal(await evaluate('rallyCheck.then(check => check.externalDelete())'), true);
+  const deleted = await state();
+  const afterDelete = await writes();
+  await tap(rotate);
+  await until(`!!(${element('[role="alert"] button')})`);
+  assert.deepEqual(await state(), deleted);
+  assert.deepEqual(await writes(), afterDelete);
+  await tap('[role="alert"] button');
+  assert.deepEqual(await state(), deleted);
+  assert.deepEqual(await writes(), afterDelete);
+  console.log('PASS: another storage session deleted the active match, and neither autosave nor retry restored it');
+
+  await evaluate("rallyCheck.then(check => check.start('en', false))");
+  await tap('[data-resume-btn]');
+  await tap(rating('!'));
+  await tap(rating('play'));
+  await heading('Our attack');
+  await tap('[data-slot="B"]');
+  await tap('[data-nav="home"]');
+  await saved('s => s.resume?.location?.selection?.own?.id === "B"');
+  const paused = await state();
+  assert.equal(paused.resume.version, 1);
+  await evaluate('rallyCheck.then(check => { check.preserveForPageReload(); window.beforePageReload = true; })');
+  await page('Page.reload', {});
+  await until('!window.beforePageReload && !!window.rallyCheck');
+  assert.equal(await evaluate('performance.getEntriesByType("navigation")[0].type'), 'reload');
+  assert.deepEqual(await state(), paused);
+  assert.deepEqual(await writes(), { attempts: [], successful: [] });
+  await tap('[data-resume-btn]');
+  await heading('Our attack');
+  await tap(rating('kill'));
+  await saved('s => s.lastRally?.pending?.step === "our_attack"');
+  assert.deepEqual((await state()).lastRally.pending, paused.pending);
+  await score(1, 0);
+  console.log('PASS: document reload with a synthetic Resume V1 snapshot, pending rally and player selection');
 
   const confirmation = await page('Page.navigate', { url: origin + '/tests/browser/ids-146-set-end.html' });
   assert.equal(confirmation.errorText, undefined);
