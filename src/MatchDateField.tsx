@@ -2,7 +2,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { getLang, t } from './i18n';
 import { buttonClass, inputClass } from './RosterEditor';
-import { localDate, parseMatchDate, validMatchDate } from './utils';
+import { localDate, parseMatchDate, validMatchDate } from './matchDate';
 
 function calendarDate(year: number, month: number, day: number): Date {
   const date = new Date(2000, 0, 1, 12);

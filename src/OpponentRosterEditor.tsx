@@ -9,10 +9,8 @@ import { compareJerseys } from './roster';
 import { buttonClass, newRosterPlayer, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { newId } from './storage';
-import { OppLineup, OpponentRosterPlayer } from './types';
-import type { OppLineupDraft, OpponentSetupResume } from './resumeContext';
+import { OppLineup, OpponentRosterPlayer, type OpponentDraft, type OppLineupDraft, type OpponentSetupResume } from './types';
 
-export type OpponentDraft = { roster: OpponentRosterPlayer[]; lineup: OppLineup | null; selected?: string[] };
 export const emptyOpponentDraft = (): OpponentDraft => ({ roster: [], lineup: null });
 
 // IDS-134 R4: start setup with every copied player selected, using match-local identities.

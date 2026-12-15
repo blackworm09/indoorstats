@@ -1,6 +1,6 @@
 import { pointCause } from './recentSetHistory';
 import type { GameState, MatchEvent, TeamSide } from './types';
-import { scoreForSet } from './utils';
+import { scoreForSet } from './scoring';
 
 type TerminalEvent = Extract<MatchEvent, { kind: 'point' | 'stat' }>;
 type Cause = NonNullable<ReturnType<typeof pointCause>>;

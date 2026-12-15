@@ -1,9 +1,7 @@
-import type { Player, SetLineup } from './types';
+import type { PendingLiberoReplacement, Player, SetLineup } from './types';
 
 type SelectionLineup = Pick<SetLineup, 'positions' | 'liberoId' | 'liberoReplaces'>;
 
-// Only used while editing the lineup; never persisted or passed to courtState.
-export type PendingLiberoReplacement = { id: string; slot: number };
 type Selection = { replaces: string[]; pending: PendingLiberoReplacement[] };
 
 const isMiddle = (players: Player[], id: string) =>

@@ -17,7 +17,7 @@ import {
   openLocalData,
 } from '../../src/storage';
 
-import type { Team, SavedMatch } from '../../src/storage';
+import type { Team, SavedMatch } from '../../src/types';
 import { makeGame } from '../fixtures/game';
 import { newMatchOpponentDraft, selectedOpponentRoster } from '../../src/OpponentRosterEditor';
 import { createTestTeams } from '../../src/testTeams';

@@ -1,12 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Trophy, Undo2, Redo2, Home as HomeIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { GameState, MatchEvent, PendingRally, Player, TeamSide, SetLineup, TIMEOUTS_PER_SET } from './types';
-import {
-  currentSetNumber, formatMatchDate, getSetLimit,
-  playerLabel, scoreForSet,
-  isMatchOver, willFinishMatch, getSetEndWinner, completeSet, legalSubsIn, validMatchDate, localDate,
-} from './utils';
+import { TIMEOUTS_PER_SET } from './types';
+import type {
+  GameState, LiveEditorDraft, MatchEvent, OppLineup, OpponentRosterPlayer, PendingRally, Player,
+  PreparedDraft, RallyEditor, RallySelection, ResumeLocation, SetLineup, SetupDraft, Team, TeamSide,
+} from './types';
+import { currentSetNumber, getSetLimit, scoreForSet, isMatchOver, willFinishMatch, getSetEndWinner, completeSet } from './scoring';
+import { formatMatchDate, validMatchDate, localDate } from './matchDate';
+import { playerLabel } from './utils';
+import { legalSubsIn } from './substitutions';
 import RallyView from './RallyView';
 import ReportView from './ReportView';
 import QuickAnalysisView from './QuickAnalysisView';
@@ -17,7 +20,8 @@ import { attackByPhase, historyLog, passRows, serveRows } from './analysis';
 import { createMatchCsv } from './features/export/matchCsv';
 import { deliverCsv } from './infrastructure/export/browserCsv';
 import { computeAlerts } from './alerts';
-import { hasStoredMatch, storedMatchStatus, validPreparedMatch, type openLocalData, type Team, type TestTeamInitialization, newId } from './storage';
+import { hasStoredMatch, storedMatchStatus, type openLocalData, type TestTeamInitialization, newId } from './storage';
+import { validPreparedMatch } from './preparedMatch';
 import { canEditPreparation, initialPreparationStep, reconfirmPreparation, confirmOwnPreparation, confirmOpponentPreparation, requiresOpponentPreparation } from './matchPreparation';
 import { getLang, Lang, setLang, t } from './i18n';
 import { Home, matchIdentity, Setup, PreparedLineups } from './Home';
@@ -25,7 +29,6 @@ import { useRosterDialogFocus } from './rosterDialogFocus';
 import { useBackdropCancel } from './useBackdropCancel';
 import { OppLineupSheet } from './OppViews';
 import { oppCourt, captureOpponentLineup, isCurrentOpponentLineup, opponentLineupForCapture, rewindOpponentCapture } from './opp';
-import { OppLineup, OpponentRosterPlayer } from './types';
 import { activePlayers, lineupIds, usableLineup, validLineup, validateRoster } from './roster';
 import { hasMatch, inactiveCourtReference } from './matchRoster';
 import { TeamManagement } from './TeamManagement';
@@ -35,7 +38,14 @@ import { usableOpponentLineup, validOpponentLineup, validOpponentRoster, validOp
 import { buttonClass, primaryClass } from './RosterEditor';
 import { FullscreenButton } from './FullscreenButton';
 import { MatchHomeButton } from './SetupActionBar';
-import { analysisResumeLocation, resumeLocation, bindRestoredLive, readRestoredLive, consumeRestoredEditor, type RestoredLiveSnapshot, type LiveEditorDraft, type PreparedDraft, type RallyEditor, type RallySelection, type ResumeLocation, type SetupDraft } from './resumeContext';
+import {
+  analysisResumeLocation,
+  resumeLocation,
+  bindRestoredLive,
+  readRestoredLive,
+  consumeRestoredEditor,
+  type RestoredLiveSnapshot,
+} from './resumeContext';
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 

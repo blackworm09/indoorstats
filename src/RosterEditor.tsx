@@ -3,8 +3,8 @@ import { useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, ty
 import { t } from './i18n';
 import { Player, ROLES, ROLE_SHORT } from './types';
 import { useRosterSort } from './rosterSort';
-import { MATCH_ROSTER_WARNING_THRESHOLD, validateRoster } from './roster';
-import { countRosterPlayers, playerLabel } from './utils';
+import { MATCH_ROSTER_WARNING_THRESHOLD, validateRoster, countRosterPlayers } from './roster';
+import { playerLabel } from './utils';
 import { newId } from './storage';
 
 export function newRosterPlayer(players: Player[]): Player {

@@ -2,7 +2,8 @@ import { courtState } from './court';
 import { oppCourt, opponentCaptureBoundary } from './opp';
 import { pointWinner, terminalPoints } from './pointDistribution';
 import type { GameState, TeamSide } from './types';
-import { scoreForSet, setterPositions } from './utils';
+import { scoreForSet } from './scoring';
+import { setterPositions } from './setterLineup';
 
 type Tally = { won: number; total: number };
 type Phase = 'so' | 'bp';

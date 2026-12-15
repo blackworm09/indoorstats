@@ -2,6 +2,15 @@ import { GameState, MatchEvent, Player, ROLES, SetLineup } from './types';
 
 export const MATCH_ROSTER_WARNING_THRESHOLD = 14;
 
+// IDS-81: Count entered players, not empty roster slots.
+export function countRosterPlayers(
+  players: readonly Pick<Player, 'name' | 'number'>[],
+): number {
+  return players.filter(
+    p => p.name.trim() !== '' || p.number.trim() !== '',
+  ).length;
+}
+
 export function activePlayers(state: Pick<GameState, 'players' | 'activeRosterIds'>): Player[] {
   const ids = state.activeRosterIds;
   return ids === undefined ? state.players : state.players.filter(p => ids.includes(p.id));

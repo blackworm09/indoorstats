@@ -4,7 +4,7 @@ import { captureOpponentLineup, emptyOppLineup, oppCourt, opponentLineupForCaptu
 import { pointDistribution } from '../../src/pointDistribution';
 import { analysisScore, quickPoints, rotationExtremes, type QuickRotation } from '../../src/quickAnalysis';
 import type { AttackCode, MatchEvent, OppLineup, OppRole, ScaleCode, StatEvent, TeamSide } from '../../src/types';
-import { calculateStats } from '../../src/utils';
+import { calculateStats } from '../../src/matchStats';
 import { attack, makeGame, point } from '../fixtures/game';
 
 const correction = (id: string, set: number, kind: 'rotate' | 'oppRotate', delta: number): MatchEvent =>

@@ -1,7 +1,8 @@
 import { courtState } from './court';
 import { activePlayers, hasPlayerReference, validateRoster, validRosterIdentities } from './roster';
 import { GameState, Player } from './types';
-import { currentSetNumber, requiredReturnIds } from './utils';
+import { currentSetNumber } from './scoring';
+import { requiredReturnIds } from './substitutions';
 
 export function hasMatch(state: GameState): boolean {
   return state.events.length > 0 || state.setHistory.length > 0 || state.sets.own > 0 || state.sets.opponent > 0

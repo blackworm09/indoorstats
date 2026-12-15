@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { t } from './i18n';
 import { buttonClass, inputClass, primaryClass, RosterEditor } from './RosterEditor';
-import { newId, Team } from './storage';
+import { newId } from './storage';
+import type { Team } from './types';
 import { FullscreenButton } from './FullscreenButton';
 import { SetupActionBar, SetupCancelButton } from './SetupActionBar';
 

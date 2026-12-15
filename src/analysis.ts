@@ -1,7 +1,8 @@
 // Stage 4: numbers for the Analysis tab
 import { GameState, ScaleCode, StatEvent } from './types';
 import { attackInfo, effOf, EffLine, N_MIN, Phase } from './alerts';
-import { countedSetIds, playerLabel, receptionAttacks, rotationTable } from './utils';
+import { countedSetIds, receptionAttacks, rotationTable } from './matchStats';
+import { playerLabel } from './utils';
 import { t } from './i18n';
 
 export const inSet = (state: GameState, set: number | null): GameState =>

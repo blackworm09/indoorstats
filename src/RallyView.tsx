@@ -2,23 +2,43 @@ import { t } from './i18n';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { RotateCcw, RotateCw, X } from 'lucide-react';
-import {
-  AttackCode, GameState, MatchEvent, PendingRally, Player, PointReason, RallyStep, RatingCode, ScaleCode, Skill, StatEvent, TeamSide,
-  ROLE_LABEL, ROLE_SHORT, COURT_LAYOUT,
-} from './types';
-import { currentSetNumber, legalSubsIn, playerLabel, setterFor, subsUsed } from './utils';
+import { currentSetNumber } from './scoring';
+import { legalSubsIn, subsUsed } from './substitutions';
+import { playerLabel } from './utils';
+import { setterFor } from './setterLineup';
 import { computeAlerts, N_MIN } from './alerts';
 import { attackBreakdown, passRows, serveRows, winLoss } from './analysis';
 import { CourtState, positionOf } from './court';
 import { catAt, oppActive, oppCourt, OppCourt, OppPick, reconcileOppPick, validOppSelection, oppPassAttribution, oppReceptionStepKey } from './opp';
 import { OppCourtTiles, OppLiberoSheet, OppPanel, OppSubSheet } from './OppViews';
-import { OppAttackEvent, OppLibero, OpponentRosterPlayer, OppRole } from './types';
+import {
+  AttackCode,
+  GameState,
+  MatchEvent,
+  PendingRally,
+  Player,
+  PointReason,
+  RallyStep,
+  RatingCode,
+  ScaleCode,
+  Skill,
+  StatEvent,
+  TeamSide,
+  ROLE_LABEL,
+  ROLE_SHORT,
+  COURT_LAYOUT,
+  OppAttackEvent,
+  OppLibero,
+  OpponentRosterPlayer,
+  OppRole,
+  type RallyEditor,
+  type RallySelection,
+} from './types';
 import PointHistory from './PointHistory';
 import { activePlayers } from './roster';
 import { OpponentChangeSheet } from './OpponentRosterEditor';
 import { opponentCourtRole, opponentLiberoSwap } from './opponentRoster';
 import { isExpectedReceiver } from './receptionGuidance';
-import type { RallyEditor, RallySelection } from './resumeContext';
 import { MatchHomeButton } from './SetupActionBar';
 import { gradeFor, THEIR_PASS_TO_SERVE } from './domain/ratings/ratings';
 import { InfoDot } from './shared/ui/InfoDot';

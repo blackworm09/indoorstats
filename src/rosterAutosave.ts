@@ -1,17 +1,7 @@
 import { correctRoster, removalProblem } from './matchRoster';
 import { activePlayers, hasPlayerReference, lineupIds, validateRoster } from './roster';
-import type { GameState, Player } from './types';
-import { localDate, parseMatchDate, validMatchDate } from './utils';
-
-// IDS-125: a dialog draft never replaces the match until every selected player
-// and changed field has passed the existing live-roster validation.
-export type RosterDraft = {
-  players: Player[];
-  selected: string[];
-  opponent: string;
-  date: string;
-  subLimit: number;
-};
+import type { GameState, Player, RosterDraft } from './types';
+import { localDate, parseMatchDate, validMatchDate } from './matchDate';
 
 function displayDate(state: GameState) {
   const date = validMatchDate(state.matchDate) ? state.matchDate : localDate(parseMatchDate(state.matchDate));

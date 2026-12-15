@@ -1,7 +1,6 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import type { OppLineup, OpponentRosterPlayer } from '../../src/types';
-import type { OppLineupDraft } from '../../src/resumeContext';
+import type { OppLineup, OpponentRosterPlayer, OppLineupDraft } from '../../src/types';
 
 const result = document.getElementById('result')!;
 const mount = document.getElementById('mount')!;

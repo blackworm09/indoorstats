@@ -2,8 +2,7 @@
 // Run only on a dedicated local Vite origin, never on a production deployment.
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import type { GameState } from '../../src/types';
-import type { RallySelection, ResumeLocation } from '../../src/resumeContext';
+import type { GameState, RallySelection, ResumeLocation } from '../../src/types';
 import { makeGame, point } from '../fixtures/game';
 
 const result = document.getElementById('result')!;

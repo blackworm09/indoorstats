@@ -2,17 +2,15 @@ import { t } from './i18n';
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { RotateCcw, RotateCw } from 'lucide-react';
-import { COURT_LAYOUT, Player, ROLE_SHORT, SetLineup } from './types';
+import { COURT_LAYOUT, Player, ROLE_SHORT, SetLineup, type LiberoMode, type StartingLineupEditor, type PendingLiberoReplacement, type LiberoPhase, type OwnLineupDraft } from './types';
 import { playerLabel } from './utils';
 import { InfoDot } from './shared/ui/InfoDot';
 import { hasCustomLiberoReplaces, reconcileLiberoReplaces, toggleLiberoReplaceByRow } from './liberoSelection';
-import type { PendingLiberoReplacement } from './liberoSelection';
 import { LineupPlayerCard } from './LineupPlayerCard';
-import { pickPhaseLibero, nextLiberoPhase, type LiberoPhase } from './liberoPhase';
+import { pickPhaseLibero, nextLiberoPhase } from './liberoPhase';
 import { LineupHeader, SetupActionBar, SetupLink } from './SetupActionBar';
 import { MatchRosterLimitNotice } from './RosterEditor';
 import { suggestStartingRoles } from './lineupSuggestions';
-import type { OwnLineupDraft } from './resumeContext';
 import { opponentCourtRole } from './opponentRoster';
 
 interface LineupSheetProps {
@@ -44,18 +42,6 @@ const nameOf = (players: Player[], id: string | null | undefined) => {
   return players[i].name.trim() || playerLabel(players[i], i);
 };
 
-
-type LiberoMode = 0 | 1 | 2;
-
-// IDS-134 R5: keep unfinished libero choices in the setup draft only.
-export type StartingLineupEditor = {
-  libMode: LiberoMode;
-  pendingLibero: string | null;
-  pendingPhase?: LiberoPhase | null;
-  slot?: number | null;
-  customLiberoReplaces: boolean;
-  pendingLiberoReplaces: PendingLiberoReplacement[];
-};
 
 // Why: IDS-130 / IDS-131: a libero carried over from the previous set must be usable at once.
 // Drop ids that are no longer liberos in this roster and fill the default replacements.

@@ -1,5 +1,4 @@
-import type { Team } from './storage';
-import type { Role } from './types';
+import type { Team, Role } from './types';
 
 type TestPlayer = [number: number, role: Role, name?: string];
 

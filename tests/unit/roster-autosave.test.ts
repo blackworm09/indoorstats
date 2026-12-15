@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveMatchEditor } from '../../src/LiveMatchEditor';
 import { renderRallyTrail } from '../../src/RallyView';
 import { t } from '../../src/i18n';
-import { commitRosterDraft, createRosterDraft, isRosterDraftFullySaved, planRosterSave, type RosterDraft } from '../../src/rosterAutosave';
+import { commitRosterDraft, createRosterDraft, isRosterDraftFullySaved, planRosterSave } from '../../src/rosterAutosave';
 import { activePlayers } from '../../src/roster';
-import { calculateStats } from '../../src/utils';
+import { calculateStats } from '../../src/matchStats';
 import { openLocalData } from '../../src/storage';
-import type { GameState, PendingRally, Player, StatEvent } from '../../src/types';
+import type { RosterDraft, GameState, PendingRally, Player, StatEvent } from '../../src/types';
 import { attack, makeGame } from '../fixtures/game';
 
 const player = (id: string, number: string): Player => ({ id, number, name: id, role: 'outside' });

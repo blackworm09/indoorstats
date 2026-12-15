@@ -4,7 +4,7 @@ import { getLang, setLang, t, type Lang } from '../../src/i18n';
 import { attackByPhase, historyLog, passRows, serveRows } from '../../src/analysis';
 import { createMatchCsv } from '../../src/features/export/matchCsv';
 import { deliverCsv } from '../../src/infrastructure/export/browserCsv';
-import { formatMatchDate } from '../../src/utils';
+import { formatMatchDate } from '../../src/matchDate';
 import type { GameState, MatchEvent } from '../../src/types';
 import { attack, makeGame, point } from '../fixtures/game';
 

@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { t } from './i18n';
 import { analysisSets } from './quickAnalysis';
 import type { GameState } from './types';
-import { currentSetNumber, formatMatchDate, scoreForSet } from './utils';
+import { currentSetNumber, scoreForSet } from './scoring';
+import { formatMatchDate } from './matchDate';
 
 type Props = {
   gameState: GameState;
