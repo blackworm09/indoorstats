@@ -7,7 +7,7 @@ import { newId } from './storage';
 import { localDate, validMatchDate } from './matchDate';
 import { usableLineup, validLineup, validateRoster, validRosterIdentities } from './roster';
 import { hasCustomLiberoReplaces } from './liberoSelection';
-import { newMatchOpponentDraft, selectedOpponentRoster } from './OpponentRosterEditor';
+import { newMatchOpponentDraft, selectedOpponentRoster } from './opponentDraft';
 import { updateOpponentEditor } from './opponentRoster';
 import type { PreparationSaves } from './setupContracts';
 
