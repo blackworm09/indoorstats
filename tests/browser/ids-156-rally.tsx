@@ -1,16 +1,19 @@
 import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import type { GameState } from '../../src/types';
+import type { GameState, Team } from '../../src/types';
 import { makeGame } from '../fixtures/game';
 import '../../src/index.css';
 
 const matchKey = 'indoorstats_match';
 const legacyKey = 'indoorstats_matches';
+const teamsKey = 'indoorstats_teams';
 const reloadKey = 'ids-156-r4a-synthetic-reload';
 const memory = new Map<string, string>();
 let failMatchWrite = false;
 let failLegacyWrite = false;
+let failTeamWrite = false;
+const teamAttempts: Team[][] = [];
 const legacyAttempts: string[] = [];
 const attempts: string[] = [];
 const successfulWrites: string[] = [];
@@ -24,6 +27,10 @@ const syntheticStorage: Storage = {
     if (key === legacyKey) {
       legacyAttempts.push(value);
       if (failLegacyWrite) throw new DOMException('Synthetic legacy quota failure', 'QuotaExceededError');
+    }
+    if (key === teamsKey) {
+      teamAttempts.push(JSON.parse(value));
+      if (failTeamWrite) throw new DOMException('Synthetic team quota failure', 'QuotaExceededError');
     }
     memory.set(key, value);
     if (key === matchKey) successfulWrites.push(value);
@@ -68,6 +75,8 @@ async function setup() {
     }
     failMatchWrite = false;
     failLegacyWrite = false;
+    failTeamWrite = false;
+    teamAttempts.length = 0;
     memory.clear();
     setLang(lang);
     document.documentElement.lang = lang;
@@ -113,8 +122,23 @@ async function setup() {
     return JSON.parse(raw);
   }
 
+  function startSetup() {
+    start('en', false);
+    const teams: Team[] = ['own', 'rival', 'other'].map((id, index) => ({
+      id, name: `Synthetic ${id}`, isDefault: index === 0, subLimit: 6,
+      players: makeGame().players.map((player, slot) => ({
+        ...player, id: `${id}-${slot + 1}`, number: String(index * 10 + slot + 1), name: `${id} ${slot + 1}`,
+      })),
+    }));
+    memory.set(teamsKey, JSON.stringify(teams));
+    reload();
+  }
+
   return {
-    start, reload, state, failWrites: (fail: boolean) => { failMatchWrite = fail; },
+    start, startSetup, reload, state, failWrites: (fail: boolean) => { failMatchWrite = fail; },
+    failTeamWrites: (fail: boolean) => { failTeamWrite = fail; },
+    teamWrites: () => ({ bytes: memory.get(teamsKey), attempts: [...teamAttempts] }),
+    saveSetupTeamTwice: () => clickTwice('[data-opponent-team-roster] [data-setup-actions] button', 'Save team'),
     preserveForPageReload: () => {
       const raw = memory.get(matchKey);
       if (raw === undefined) throw new Error('No synthetic snapshot for page reload');
@@ -135,8 +159,9 @@ async function setup() {
     confirmSetupTwice: () => clickTwice('[data-setup] [data-setup-actions] button:has(.lucide-chevron-right)'),
   };
 
-  function clickTwice(selector: string) {
-    const button = document.querySelector<HTMLButtonElement>(selector);
+  function clickTwice(selector: string, label?: string) {
+    const button = Array.from(document.querySelectorAll<HTMLButtonElement>(selector))
+      .find(button => label === undefined || button.textContent.trim() === label);
     if (!button) throw new Error('Missing button for ' + selector);
     flushSync(() => {
       button.click();

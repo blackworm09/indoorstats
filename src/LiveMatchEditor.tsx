@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { MatchFields } from './Home';
+import { MatchFields } from './MatchFields';
 import { MatchHomeButton } from './SetupActionBar';
 import { t } from './i18n';
 import { removalProblem } from './matchRoster';
