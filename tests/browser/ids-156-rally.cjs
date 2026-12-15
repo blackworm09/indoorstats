@@ -1,4 +1,5 @@
 // Start Vite on 127.0.0.1:41731, then run with Node and an installed Chromium browser.
+// Pass --setup-only to run just the Setup characterization.
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { mkdtempSync, realpathSync, rmSync } = require('node:fs');
@@ -8,13 +9,16 @@ const { setTimeout: delay } = require('node:timers/promises');
 
 const origin = 'http://127.0.0.1:41731';
 const fixture = origin + '/tests/browser/ids-156-rally.html';
-const executable = process.argv[2] ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const args = process.argv.slice(2);
+const setupOnly = args.includes('--setup-only');
+const executable = args.find(arg => arg !== '--setup-only') ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const tempRoot = realpathSync(tmpdir());
 const profilePrefix = 'ids-156-r3a-chromium-';
 const profile = mkdtempSync(join(tempRoot, profilePrefix));
 const browser = spawn(executable, [
   '--headless', '--remote-debugging-pipe', '--disable-background-networking',
   '--no-first-run', '--no-default-browser-check', '--disable-component-update',
+  '--proxy-server=http://127.0.0.1:1', '--proxy-bypass-list=<-loopback>;127.0.0.1:41731',
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
   '--user-data-dir=' + profile, 'about:blank',
 ], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
@@ -126,6 +130,10 @@ async function check() {
   const navigation = await page('Page.navigate', { url: fixture });
   assert.equal(navigation.errorText, undefined);
   await until('!!window.rallyCheck', 750);
+
+  await checkSetup({ page, evaluate, until, tap, state, writes });
+  assert.deepEqual(pageErrors, []);
+  if (setupOnly) return;
 
   for (const lang of ['en', 'de']) {
     for (const scout of [false, true]) {
@@ -636,8 +644,216 @@ async function check() {
   }
 }
 
+// IDS-156 R5a AK3–5/7: drive the real Setup and assert its persistence boundaries.
+async function checkSetup({ page, evaluate, until, tap, state, writes }) {
+  const fixtureCall = expression => evaluate('rallyCheck.then(check => ' + expression + ')');
+  const matchBytes = () => fixtureCall('check.matchBytes()');
+  const teamWrites = () => fixtureCall('check.teamWrites()');
+  const ownSelect = '[data-team-select="own"]';
+  const opponentSelect = '[data-team-select="opponent"]';
+  const nameInput = 'input[aria-label="Team name"]';
+  const confirmation = '[aria-labelledby="setup-confirmation-title"]';
+  const actions = '[data-setup-actions] button';
+  const goToRoster = () => tap('[data-setup-go]');
+  const home = () => tap('[data-pause-home]');
+  const back = step => tap(actions, step);
+  const select = (selector, value) => evaluate(`(() => {
+    const select = document.querySelector(${JSON.stringify(selector)});
+    select.value = ${JSON.stringify(value)};
+    if (!select.value) throw new Error('Missing Setup option');
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  const input = (selector, value) => evaluate(`(() => {
+    const field = document.querySelector(${JSON.stringify(selector)});
+    field.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(value)});
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  const value = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).value`);
+  const scout = () => tap('[data-setup] input[type="checkbox"]');
+  const start = async () => {
+    await fixtureCall('check.startSetup()');
+    await tap('[data-new-match]');
+  };
+  const opponentNames = () => evaluate('[...document.querySelectorAll("[data-opponent-roster] [data-roster-name]")].map(field => field.value)');
+  const ownPlayer = '[data-roster-row="own-1"] [data-roster-name]';
+  const assertUnwritten = async () => assert.deepEqual(await writes(), { attempts: [], successful: [] });
+
+  await start();
+  await scout();
+  await select(opponentSelect, 'team:rival');
+  await goToRoster();
+  await input(ownPlayer, 'Own match edit');
+  await tap(actions, 'Opponent match roster');
+  await input('[data-opponent-roster] [data-roster-name]', 'Opponent match edit');
+  await back('Own match roster');
+  await back('Match details');
+  await select(opponentSelect, 'team:other');
+  await tap(confirmation + ' button', 'Cancel');
+  assert.equal(await value(opponentSelect), 'team:rival');
+  await goToRoster();
+  assert.equal(await value(ownPlayer), 'Own match edit');
+  await tap(actions, 'Opponent match roster');
+  assert.equal((await opponentNames())[0], 'Opponent match edit');
+  await back('Own match roster');
+  await back('Match details');
+  await select(opponentSelect, 'team:other');
+  await tap(confirmation + ' button', 'Change opponent');
+  assert.equal(await value(opponentSelect), 'team:other');
+  await goToRoster();
+  assert.equal(await value(ownPlayer), 'Own match edit');
+  await tap(actions, 'Opponent match roster');
+  assert.deepEqual(await opponentNames(), ['other 1', 'other 2', 'other 3', 'other 4', 'other 5', 'other 6']);
+  await input('[data-opponent-roster] [data-roster-name]', 'Second opponent edit');
+  await back('Own match roster');
+  await back('Match details');
+  await select(ownSelect, 'other');
+  await until(`!!document.querySelector('${confirmation}')`);
+  assert.equal(await evaluate(`document.elementFromPoint(4, 4) === document.querySelector('${confirmation}').parentElement`), true);
+  await page('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, x: 4, y: 4 });
+  await page('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, x: 4, y: 4 });
+  await until(`!document.querySelector('${confirmation}')`);
+  assert.equal(await value(ownSelect), 'own');
+  assert.equal(await value(opponentSelect), 'team:other');
+  await goToRoster();
+  assert.equal(await value(ownPlayer), 'Own match edit');
+  await tap(actions, 'Opponent match roster');
+  assert.equal((await opponentNames())[0], 'Second opponent edit');
+  await back('Own match roster');
+  await back('Match details');
+  await select(ownSelect, 'other');
+  await tap(confirmation + ' button', 'Change team');
+  assert.equal(await value(ownSelect), 'other');
+  assert.equal(await value(opponentSelect), '');
+  assert.equal(await evaluate('document.querySelector("[data-setup-go]").disabled'), true);
+  await select(opponentSelect, 'team:rival');
+  await goToRoster();
+  assert.equal(await value('[data-roster-row="other-1"] [data-roster-name]'), 'other 1');
+  await tap(actions, 'Opponent match roster');
+  assert.deepEqual(await opponentNames(), ['rival 1', 'rival 2', 'rival 3', 'rival 4', 'rival 5', 'rival 6']);
+  await assertUnwritten();
+  assert.deepEqual((await teamWrites()).attempts, []);
+  console.log('PASS: Setup team and opponent changes preserve both drafts on Cancel/backdrop and reset dependent rosters on confirmation');
+
+  await start();
+  const originalTeams = (await teamWrites()).bytes;
+  await scout();
+  await select(opponentSelect, 'new');
+  await input('[data-setup] input[required]', '  Synthetic new opponent  ');
+  await goToRoster();
+  await tap(actions, 'Team roster');
+  const newTeam = '[data-opponent-team-roster]';
+  await tap(newTeam + ' [data-roster-add]');
+  assert.equal(await evaluate(`[...document.querySelectorAll('${newTeam} ${actions}')]
+    .find(button => button.textContent.trim() === 'Save team').disabled`), true);
+  assert.deepEqual((await teamWrites()).attempts, []);
+  await input(newTeam + ' [data-roster-number]', '41');
+  await input(newTeam + ' [data-roster-name]', 'New roster player');
+  await fixtureCall('check.failTeamWrites(true)');
+  await tap(actions, 'Save team');
+  await until(`!!document.querySelector('${newTeam} [role="alert"]')`);
+  assert.equal(await value(newTeam + ' [data-roster-name]'), 'New roster player');
+  const failedTeam = await teamWrites();
+  assert.equal(failedTeam.bytes, originalTeams);
+  assert.equal(failedTeam.attempts.length, 1);
+  await fixtureCall('{ check.failTeamWrites(false); check.saveSetupTeamTwice(); }');
+  await until('!!document.querySelector("[data-opponent-roster]")');
+  const createdTeam = await teamWrites();
+  assert.equal(createdTeam.attempts.length, 2);
+  const teams = JSON.parse(createdTeam.bytes);
+  assert.deepEqual(teams.slice(0, -1), JSON.parse(originalTeams));
+  assert.deepEqual(createdTeam.attempts[1], teams);
+  const added = teams.at(-1);
+  assert.equal(added.name, 'Synthetic new opponent');
+  assert.equal(added.subLimit, 8);
+  assert.equal(added.players.length, 1);
+  assert.deepEqual([added.players[0].number, added.players[0].name, added.players[0].role], ['41', 'New roster player', 'outside']);
+  assert.deepEqual(await opponentNames(), ['New roster player']);
+  await assertUnwritten();
+  console.log('PASS: Setup opponent creation blocks invalid roster, retains failed draft, and appends exactly one team on retry');
+
+  await start();
+  const beforeRename = (await teamWrites()).bytes;
+  await input('[data-setup-opp]', 'Synthetic manual opponent');
+  await goToRoster();
+  await input(nameInput, '   ');
+  await evaluate(`document.querySelector('${nameInput}').blur()`);
+  assert.equal(await evaluate('document.querySelector("#setup-name-error").textContent'), 'Enter a team name.');
+  assert.deepEqual((await teamWrites()).attempts, []);
+  await input(nameInput, '  Synthetic renamed  ');
+  const enter = isComposing => evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent(
+    'keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: ${isComposing} }
+  ))`);
+  await enter(true);
+  assert.equal(await evaluate(`document.activeElement === document.querySelector('${nameInput}')`), true);
+  assert.deepEqual((await teamWrites()).attempts, []);
+  await fixtureCall('check.failTeamWrites(true)');
+  await enter(false);
+  await until('!!document.querySelector("#setup-name-error")');
+  assert.equal(await value(nameInput), '  Synthetic renamed  ');
+  const failedRename = await teamWrites();
+  assert.equal(failedRename.bytes, beforeRename);
+  const expectedTeams = JSON.parse(beforeRename);
+  expectedTeams[0].name = 'Synthetic renamed';
+  assert.deepEqual(failedRename.attempts, [expectedTeams]);
+  await fixtureCall('check.failTeamWrites(false)');
+  await evaluate(`document.querySelector('${nameInput}').focus(); document.querySelector('${nameInput}').blur()`);
+  await until('!document.querySelector("#setup-name-error")');
+  assert.equal(await value(nameInput), 'Synthetic renamed');
+  assert.deepEqual(await teamWrites(), { bytes: JSON.stringify(expectedTeams), attempts: [expectedTeams, expectedTeams] });
+  await assertUnwritten();
+  console.log('PASS: Setup rename rejects blank input, handles composition, and retries the trimmed save after a write failure');
+
+  await start();
+  await input('[data-setup-opp]', 'Synthetic preparation opponent');
+  await goToRoster();
+  await input(ownPlayer, 'Confirmed roster edit');
+  await tap(actions, 'Own starting lineup');
+  await tap('[data-own-lineup] [data-pos="1"]');
+  await tap('[data-lineup-player-card="own"]:has([title="Confirmed roster edit"])');
+  const prepared = await state();
+  const preparedBytes = await matchBytes();
+  assert.equal(prepared.opponentName, 'Synthetic preparation opponent');
+  assert.deepEqual(prepared.players.map(player => player.name),
+    ['Confirmed roster edit', 'own 2', 'own 3', 'own 4', 'own 5', 'own 6']);
+  assert.deepEqual(prepared.events, []);
+  assert.deepEqual(prepared.lineups, {});
+  await back('Own match roster');
+  assert.equal(await value(ownPlayer), 'Confirmed roster edit');
+  assert.equal(await matchBytes(), preparedBytes);
+  await fixtureCall('check.failWrites(true)');
+  await home();
+  const retry = '[aria-labelledby="app-confirm-message"] button:last-child';
+  await until('document.querySelector(' + JSON.stringify(retry) + ')?.textContent === "Retry"');
+  assert.equal(await evaluate('!!document.querySelector("[data-creation-draft], [data-resume-btn]")'), false);
+  assert.equal(await matchBytes(), preparedBytes);
+  const failedPause = await writes();
+  assert.equal(failedPause.attempts.length, 2);
+  assert.equal(failedPause.successful.length, 1);
+  await fixtureCall('check.failWrites(false)');
+  await tap(retry, 'Retry');
+  await until(`!document.querySelector(${JSON.stringify(retry)})`);
+  await tap('[data-resume-btn]');
+  await until(`!!document.querySelector('${ownPlayer}')`);
+  assert.equal(await value(ownPlayer), 'Confirmed roster edit');
+  const resumed = await state();
+  const { resume, ...confirmed } = resumed;
+  const { resume: originalResume, ...originalConfirmed } = prepared;
+  assert.deepEqual(confirmed, originalConfirmed);
+  assert.equal(resume.version, 1);
+  assert.equal(resume.location.page, 'setup');
+  assert.equal(resume.location.draft.step, 2);
+  assert.deepEqual(resume.location.draft.own.lineup.positions, ['own-1', null, null, null, null, null]);
+  const pause = await writes();
+  assert.equal(pause.attempts.length, 3);
+  assert.deepEqual(pause.successful, [preparedBytes, pause.attempts[2]]);
+  assert.equal(pause.attempts[1], pause.attempts[2]);
+  console.log('PASS: Setup Back and Home/Retry/Resume retain the incomplete lineup and the confirmed roster without starting play');
+}
+
 browser.once('error', error => console.error(error.message));
-browser.once('close', () => {
+browser.once('close', (code, signal) => {
+  console.log(`Chromium exit: ${code}${signal ? ' (' + signal + ')' : ''}`);
   const resolvedProfile = realpathSync(profile);
   if (dirname(resolvedProfile) !== tempRoot || !basename(resolvedProfile).startsWith(profilePrefix)) {
     console.error('Temporary profile failed the path check');

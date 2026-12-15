@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { MatchFields, Setup } from '../../src/Home';
+import { MatchFields } from '../../src/MatchFields';
+import { Setup } from '../../src/Setup';
 import { LiveMatchEditor } from '../../src/LiveMatchEditor';
 import { LineupPlayerCard } from '../../src/LineupPlayerCard';
 import { LineupSheet } from '../../src/Lineup';

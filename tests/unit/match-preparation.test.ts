@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { GameState, OppLineup, SetLineup } from '../../src/types';
 import { openLocalData } from '../../src/storage';
 import { initialPreparationStep, reconfirmPreparation, confirmOwnPreparation, confirmOpponentPreparation, requiresOpponentPreparation } from '../../src/matchPreparation';
-import { Home, PreparedLineups } from '../../src/Home';
+import { Home } from '../../src/Home';
+import { PreparedLineups } from '../../src/PreparedLineups';
 import { makeGame, point } from '../fixtures/game';
 
 const ownLineup: SetLineup = { ...makeGame().lineups[1], firstServe: null };
