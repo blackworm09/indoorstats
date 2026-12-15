@@ -1,0 +1,57 @@
+import { matchIdentity } from './Home';
+import QuickAnalysisView from './QuickAnalysisView';
+import ReportView from './ReportView';
+import { t } from './i18n';
+import { storedMatchStatus } from './storage';
+import type { GameState } from './types';
+import type { useMatchLifecycle } from './useMatchLifecycle';
+import type { useMatchResume } from './useMatchResume';
+
+type Resume = ReturnType<typeof useMatchResume>;
+
+export function MatchAnalysis({
+  gameState, viewedState, matches, matchExists, preparationStep,
+  reportMatchId, selectReportMatch, analysisMode, analysisSet, setAnalysisSet, betweenSets,
+  lifecycleBlocked, handleExport, deleteMatch, newMatch,
+}: Pick<Resume,
+  'preparationStep' | 'reportMatchId' | 'selectReportMatch' | 'analysisMode' | 'analysisSet'
+  | 'setAnalysisSet' | 'betweenSets' | 'newMatch'
+> & Pick<ReturnType<typeof useMatchLifecycle>, 'matches' | 'matchExists' | 'lifecycleBlocked'> & {
+  gameState: GameState;
+  viewedState: GameState;
+  handleExport: (state: GameState) => void;
+  deleteMatch: (id: string) => void;
+}) {
+  const reportSelector = matches.length > 0 ? (
+    <select value={reportMatchId ?? ''} onChange={e => selectReportMatch(e.target.value || null)} aria-label={t('Match')}
+      className="h-10 max-w-full bg-card border border-line rounded-lg px-3 font-display font-bold uppercase tracking-[0.06em] text-sm outline-none focus:border-ink">
+      <option value="" disabled={!!preparationStep}>{t('This match')}{matchExists && storedMatchStatus(gameState) !== 'prepared'
+        && ` · ${gameState.sets.own}–${gameState.sets.opponent}`}</option>
+      {matches.map((match, index) => (
+        <option key={`${match.id}-${index}`} value={match.id}>
+          {matchIdentity(match.state, match.teamName).title}
+          {storedMatchStatus(match.state) !== 'prepared' && match.state.sets && ` · ${match.state.sets.own}–${match.state.sets.opponent}`}
+        </option>
+      ))}
+    </select>
+  ) : null;
+  return (
+    <div className="min-h-0 flex-1 flex flex-col bg-background">
+      <div key={analysisMode} className="min-h-0 flex-1 overflow-y-auto">
+      {analysisMode === 'quick' ? (
+        <QuickAnalysisView gameState={viewedState} setFilter={analysisSet} onSetFilter={setAnalysisSet}
+          selector={reportSelector}
+          completedSet={betweenSets && !reportMatchId ? gameState.setHistory.length : null} />
+      ) : <ReportView
+        gameState={viewedState}
+        setFilter={analysisSet}
+        onSetFilter={setAnalysisSet}
+        onExport={() => handleExport(viewedState)}
+        onReset={reportMatchId ? () => deleteMatch(reportMatchId) : newMatch} resetDisabled={lifecycleBlocked}
+        past={!!reportMatchId}
+        selector={reportSelector}
+      />}
+      </div>
+    </div>
+  );
+}

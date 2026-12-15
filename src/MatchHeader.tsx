@@ -1,0 +1,92 @@
+import { Home as HomeIcon, Redo2, Undo2 } from 'lucide-react';
+import { FullscreenButton } from './FullscreenButton';
+import { canUndo } from './domain/match/matchEngine';
+import { t } from './i18n';
+import { TIMEOUTS_PER_SET, type GameState, type TeamSide } from './types';
+import type { MatchView, useMatchResume } from './useMatchResume';
+
+type Resume = ReturnType<typeof useMatchResume>;
+
+export function MatchHeader({
+  view, gameState, setNum, setLimit, headerScore, analysisMode, analysisSet,
+  matchExists, matchOver, matchRosterAvailable, needsOpponentLineup, nextSetAvailable,
+  pauseHome, resumeTracking, showAnalysis, openRoster,
+  handleUndo, redoLast, canRedo, timeoutsUsed, callTimeout, manualEndSet,
+}: Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | 'resumeTracking' | 'showAnalysis'> & {
+  view: MatchView;
+  gameState: GameState;
+  setNum: number;
+  setLimit: number;
+  headerScore: { own: number; opponent: number };
+  matchExists: boolean;
+  matchOver: boolean;
+  matchRosterAvailable: boolean;
+  needsOpponentLineup: boolean;
+  nextSetAvailable: boolean;
+  openRoster: () => void;
+  handleUndo: () => void;
+  redoLast: () => void;
+  canRedo: boolean;
+  timeoutsUsed: (team: TeamSide) => number;
+  callTimeout: (team: TeamSide) => void;
+  manualEndSet: () => void;
+}) {
+  return (
+    <header className="sticky top-0 z-50 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1 lg:px-4">
+      <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)_auto] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2">
+        <button onClick={pauseHome} data-nav="home" aria-label={t('Home')} className="w-11 min-h-11 rounded-lg border border-line flex items-center justify-center text-mute"><HomeIcon className="w-5 h-5" /></button>
+        {([
+          { id: 'track', label: 'Live', active: view === 'track', select: resumeTracking },
+          { id: 'quick', label: 'Quick Analysis', active: view === 'report' && analysisMode === 'quick', select: () => showAnalysis('quick') },
+          { id: 'detail', label: 'Detail Analysis', active: view === 'report' && analysisMode === 'detail', select: () => showAnalysis('detail') },
+        ] as const).map(({ id, label, active, select }) => (
+          <button key={id} onClick={select} data-nav={id} aria-current={active ? 'page' : undefined} disabled={id === 'track' && (!matchExists || matchOver)}
+            className={`min-h-11 min-w-0 rounded-lg border px-1.5 sm:px-3 font-display font-bold uppercase leading-tight tracking-wide text-sm disabled:opacity-40 [overflow-wrap:anywhere] ${active ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
+        ))}
+        <button onClick={openRoster} data-nav="team" aria-label={t('Own match roster')} disabled={!matchRosterAvailable}
+          className="min-h-11 rounded-lg border border-line px-2 sm:px-3 font-display font-bold tracking-wide uppercase text-sm text-mute disabled:opacity-40">{t('Team')}</button>
+      </nav>
+      <div className="flex flex-1 items-center justify-center gap-1 sm:gap-3">
+        <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary hidden xl:inline">{t("US")}</span>
+        <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
+        <span className="font-display text-2xl text-mute leading-none">:</span>
+        <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
+        <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary hidden xl:inline">{t("THEM")}</span>
+        {view === 'report' ? (
+          <span className="ml-2 whitespace-nowrap font-display text-[11px] font-semibold tracking-[0.12em] text-mute">
+            {analysisSet === null ? t('Match points') : t('Set {n}', { n: analysisSet })}
+          </span>
+        ) : (
+          <span className="font-display text-[11px] font-semibold tracking-[0.12em] text-mute ml-2 hidden xl:inline whitespace-nowrap">
+            {`${t('SET')} ${matchOver ? '–' : setNum} · ${gameState.sets.own}–${gameState.sets.opponent}`}{view === 'track' && ` · ${t('TO {n}', { n: setLimit })}`}
+          </span>
+        )}
+      </div>
+      {view === 'track' && !needsOpponentLineup && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!matchOver && <>
+            <button onClick={handleUndo} disabled={!canUndo(gameState)} data-undo-rally aria-label={t('Undo last rally')} title={t('Undo last rally')}
+              className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Undo2 className="w-4 h-4" /></button>
+            <button onClick={redoLast} disabled={!canRedo} data-redo-rally aria-label={t('Redo')} title={t('Redo')}
+              className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"><Redo2 className="w-4 h-4" /></button>
+          </>}
+          {(['own', 'opponent'] as TeamSide[]).map(team => {
+            const n = timeoutsUsed(team);
+            return (
+              <button key={team} onClick={() => callTimeout(team)} disabled={matchOver || n >= TIMEOUTS_PER_SET}
+                aria-label={t(team === 'own' ? 'Our timeout' : 'Their timeout')}
+                className={`h-9 px-2.5 rounded-md border font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-35 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}>
+                {t('TO')} {n}/{TIMEOUTS_PER_SET}
+              </button>
+            );
+          })}
+          <button data-manual-end-set onClick={manualEndSet} disabled={matchOver}
+            className="h-9 px-2.5 rounded-md border border-line font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-30">{t("End set")}</button>
+        </div>
+      )}
+      {nextSetAvailable && <button type="button" onClick={resumeTracking} data-next-set
+        className="ml-auto min-h-11 rounded-md bg-ink px-3 font-display font-bold uppercase tracking-wide text-background">{t('Next set')}</button>}
+      <div className="hidden lg:block"><FullscreenButton /></div>
+    </header>
+  );
+}
