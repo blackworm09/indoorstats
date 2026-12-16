@@ -1,4 +1,4 @@
-import type { GameState, Grade, MatchEvent, Player, Skill, StatEvent } from './types';
+import type { GameState, MatchEvent, Player, Skill, StatEvent } from './types';
 import { courtState, pointLog } from './court';
 import { setterPositions } from './setterLineup';
 
@@ -119,32 +119,6 @@ export function calculateStats(state: GameState, set: number | null) {
       set: finish(team.set, 'set'),
     },
   };
-}
-
-// Quick per-player counts for the tracking buttons (whole match)
-export function countsByPlayer(events: MatchEvent[]) {
-  const map: Record<string, Record<Skill, Record<Grade, number>>> = {};
-  events.forEach(e => {
-    if (e.kind !== 'stat') return;
-    const s = e as StatEvent;
-    if (!map[s.playerId]) {
-      map[s.playerId] = {
-        serve: { minus: 0, zero: 0, plus: 0 },
-        attack: { minus: 0, zero: 0, plus: 0 },
-        pass: { minus: 0, zero: 0, plus: 0 },
-        set: { minus: 0, zero: 0, plus: 0 },
-      };
-    }
-    map[s.playerId][s.skill][s.grade]++;
-  });
-  return map;
-}
-
-// Recycles per player (for the quick-tap button badge)
-export function recyclesByPlayer(events: MatchEvent[]) {
-  const map: Record<string, number> = {};
-  events.forEach(e => { if (e.kind === 'stat' && e.recycle) map[e.playerId] = (map[e.playerId] ?? 0) + 1; });
-  return map;
 }
 
 export interface RotationRow { rotation: number; won: number; lost: number; soWon: number; soTotal: number; bpWon: number; bpTotal: number }
