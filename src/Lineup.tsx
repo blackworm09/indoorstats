@@ -12,6 +12,7 @@ import { LineupHeader, SetupActionBar, SetupLink } from './SetupActionBar';
 import { MatchRosterLimitNotice } from './RosterEditor';
 import { suggestStartingRoles } from './lineupSuggestions';
 import { opponentCourtRole } from './opponentRoster';
+import { rotateSlots } from './rotation';
 
 interface LineupSheetProps {
   players: Player[];
@@ -172,8 +173,7 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
 
   // Same six, different starting rotation (+1 = everyone moves one spot, P2 → P1)
   const rotateLineup = (delta: number) => {
-    const n = ((delta % 6) + 6) % 6;
-    const positions = lineup.positions.map((_, i) => lineup.positions[(i + n) % 6]);
+    const positions = rotateSlots(lineup.positions, delta);
     setLineup({ ...lineup, positions });
     setSlot(null);
   };
