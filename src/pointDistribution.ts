@@ -1,14 +1,12 @@
 import { pointCause } from './recentSetHistory';
 import type { GameState, MatchEvent, TeamSide } from './types';
-import { scoreForSet } from './scoring';
+import { pointWinner, scoreForSet } from './scoring';
 
 type TerminalEvent = Extract<MatchEvent, { kind: 'point' | 'stat' }>;
 type Cause = NonNullable<ReturnType<typeof pointCause>>;
 type Point = { index: number; winner: TeamSide; cause?: Cause };
 
-export function pointWinner(event: MatchEvent): TeamSide | null {
-  return event.kind === 'point' ? event.team : event.kind === 'stat' ? event.point : null;
-}
+export { pointWinner } from './scoring';
 
 function terminalCause(event: TerminalEvent, winner: TeamSide): Cause | undefined {
   const cause = pointCause(event);

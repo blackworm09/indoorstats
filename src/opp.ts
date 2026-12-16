@@ -1,6 +1,7 @@
 // Opponent scouting: their lineup, rotation replay and set distribution
 import { GameState, MatchEvent, OppAttackEvent, ScaleCode, StatEvent, OppCat, OppLibero, OppLineup, OppRole, OPP_DEFAULT_ROLES, TeamSide } from './types';
 import { terminalPoints } from './pointDistribution';
+import { pointWinner } from './scoring';
 
 export const emptyOppLibero = (): OppLibero => ({ mode: 'none', rec: '', def: '', replaces: [] });
 export const emptyOppLineup = (): OppLineup => ({ nums: ['', '', '', '', '', ''], roles: [...OPP_DEFAULT_ROLES], libero: { ...emptyOppLibero(), replaces: [2, 5] } });
@@ -147,7 +148,6 @@ export function oppPassAttribution(
     { oppPassSlot: selection, oppPassNum: num };
 }
 
-const scorer = (e: MatchEvent): TeamSide | null => (e.kind === 'point' ? e.team : e.kind === 'stat' ? e.point : null);
 const rot1 = (a: number[], d: number) => { const n = ((d % 6) + 6) % 6; return a.map((_, i) => a[(i + n) % 6]); };
 
 export function opponentCaptureBoundary(events: readonly MatchEvent[], set: number, capture: OppLineup['capture']): number | null {
@@ -254,7 +254,7 @@ export function captureOpponentLineup(state: GameState, set: number, lineup: Opp
   const { points, conflicts } = terminalPoints(events, set);
   if (previous?.capture && opponentCaptureBoundary(state.events, set, previous.capture) !== null
     && state.lineups?.[set]?.firstServe && !conflicts
-    && points.size === events.filter(scorer).length) {
+    && points.size === events.filter(pointWinner).length) {
     const court = oppCourt(state, set);
     // Invert the replayed slot permutation to compare in the old anchor's coordinates.
     // Substitutions can only be verified here because the prior recorded roles are available.
@@ -286,13 +286,13 @@ export function oppCourt(state: GameState, set: number, uptoExclusive?: number, 
     const e = state.events[i];
     if (e.set !== set) continue;
     if (i < boundary) {
-      serving = scorer(e) ?? serving;
+      serving = pointWinner(e) ?? serving;
       continue;
     }
     if (e.kind === 'oppSub') { nums[e.slot] = e.num; roles[e.slot] = e.role; continue; }
     if (e.kind === 'oppRotate') { posSlot = rot1(posSlot, e.delta); continue; }
     if (e.kind === 'oppLibero') { libero = { ...e.libero, replaces: [...e.libero.replaces] }; continue; }
-    const w = scorer(e);
+    const w = pointWinner(e);
     if (w) {
       if (serving === 'own' && w === 'opponent') posSlot = rot1(posSlot, 1); // their side-out
       serving = w;

@@ -69,6 +69,10 @@ export function currentSetNumber(state: GameState): number {
   return state.setHistory.length + 1;
 }
 
+export function pointWinner(event: MatchEvent): TeamSide | null {
+  return event.kind === 'point' ? event.team : event.kind === 'stat' ? event.point : null;
+}
+
 export function scoreForSet(events: MatchEvent[], set: number) {
   const score = { own: 0, opponent: 0 };
   for (const e of events) {
@@ -111,6 +115,6 @@ export function suggestedServer(events: MatchEvent[], set: number): string | nul
   const rally = events.filter(e => e.rallyId === lastRallyId);
   const serve = rally.find((e): e is StatEvent => e.kind === 'stat' && e.skill === 'serve');
   const end = rally[rally.length - 1];
-  const winner = end.kind === 'point' ? end.team : end.kind === 'stat' ? end.point : null;
+  const winner = pointWinner(end);
   return serve && winner === 'own' ? serve.playerId : null;
 }
