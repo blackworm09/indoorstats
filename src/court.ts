@@ -1,5 +1,6 @@
-import { GameState, MatchEvent, SetLineup, TeamSide } from './types';
+import { GameState, SetLineup, TeamSide } from './types';
 import { activePlayers, usableLineup } from './roster';
+import { pointWinner } from './scoring';
 
 // Rotate one step clockwise (side-out): P2 -> P1, P3 -> P2, ..., P1 -> P6
 function rotate(positions: (string | null)[], delta: number): (string | null)[] {
@@ -19,9 +20,6 @@ export interface CourtState {
   serving: TeamSide | null;       // who serves the next rally
   rotation: number | null;        // setter's position (1-6)
 }
-
-const isScoring = (e: MatchEvent): TeamSide | null =>
-  e.kind === 'point' ? e.team : e.kind === 'stat' ? e.point : null;
 
 function applyLibero(base: (string | null)[], liberoId: string | null, replaces: string[], serving: TeamSide | null) {
   const display = [...base];
@@ -71,7 +69,7 @@ export function courtState(state: GameState, set: number, uptoExclusive?: number
       continue;
     }
     if (e.kind === 'rotate') { positions = rotate(positions, e.delta); continue; }
-    const winner = isScoring(e);
+    const winner = pointWinner(e);
     if (winner) {
       if (serving === 'opponent' && winner === 'own') positions = rotate(positions, 1); // side-out
       serving = winner;
@@ -111,7 +109,7 @@ export function pointLog(state: GameState): PointLog[] {
         continue;
       }
       if (e.kind === 'rotate') { positions = rotate(positions, e.delta); continue; }
-      const winner = isScoring(e);
+      const winner = pointWinner(e);
       if (!winner) continue;
       out.push({ set, rotation: rotationOf(state, positions), serving, winner });
       if (serving === 'opponent' && winner === 'own') positions = rotate(positions, 1);
