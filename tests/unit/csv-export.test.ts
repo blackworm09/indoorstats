@@ -44,16 +44,18 @@ const archived: GameState = {
   events: [...events, { ...point('second-set', 'own', 2), timestamp: start + 12000 }],
 };
 
-// SHA-256 of the full File bytes from IDS-156 base 7eea47b28522afbc231be71b373ef5758143f97e.
+// SHA-256 of the full File bytes. IDS-156 base 7eea47b28522afbc231be71b373ef5758143f97e,
+// updated in IDS-124: free-text cells are now quoted, metadata lines are single cells and
+// event texts keep their commas. All statistic cells are unchanged when parsed (see IDS-124 PR).
 const goldenCases = [
   { name: 'empty EN with UTC fallback', state: empty, lang: 'en', locale: 'en-US',
-    fileName: 'IndoorStats_2026-03-08_Opponent.csv', hash: 'd44f1649a65cf1d5ea47aab7b302fb4c3e5e9b7f35bc2ca6926228a855b660bd' },
+    fileName: 'IndoorStats_2026-03-08_Opponent.csv', hash: '10532f80265cb856c0ef3e1825524d57fe71783813cbc554d4c5eb2b4ea3f567' },
   { name: 'played EN with Unicode and opponent scouting', state: played, lang: 'en', locale: 'en-US',
-    fileName: 'IndoorStats_2026-03-07_Ünicode_東京_42.csv', hash: '26f75c46c00ca6ef4587237834ad1bfcda0c78026f0e7aa8339a21ac71f5b98e' },
+    fileName: 'IndoorStats_2026-03-07_Ünicode_東京_42.csv', hash: 'd2da7521c1d94676971fdf2a1c05dcb296d9278b21ead6f203e3b321ad07e236' },
   { name: 'played DE with the same match and a different time format', state: played, lang: 'de', locale: 'de-DE',
-    fileName: 'IndoorStats_2026-03-07_Ünicode_東京_42.csv', hash: '79ed9a37ad5a40954fb241fb6e0022fb1ba337652d9c3e215ef8c78a686eeb64' },
+    fileName: 'IndoorStats_2026-03-07_Ünicode_東京_42.csv', hash: '7226727973fdac3aeebe63e0dcbba7fef2711554a500872e4a0f3adac3f870f0' },
   { name: 'archived DE with scores from two sets', state: archived, lang: 'de', locale: 'de-DE',
-    fileName: 'IndoorStats_2026-03-07_Archiv_Øst.csv', hash: 'effc450b008d4c6f145a4765c691fa1228fcbb49d43d243e0dc0accd0d3913ff' },
+    fileName: 'IndoorStats_2026-03-07_Archiv_Øst.csv', hash: '1873e82c04de695b1187e05b60d5901b0210afd14020aad326c6677f46923cf5' },
 ] satisfies { name: string; state: GameState; lang: Lang; locale: string; fileName: string; hash: string }[];
 
 const originalLanguage = getLang();
