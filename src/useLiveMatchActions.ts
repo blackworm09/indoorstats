@@ -7,6 +7,7 @@ import {
   commitRally as commitMatchRally, countTimeouts, finishSet, reopenSet, substitution, updatePending,
 } from './domain/match/matchEngine';
 import { t } from './i18n';
+import { uid } from './eventId';
 import { captureOpponentLineup } from './opp';
 import { validOpponentLineup, validOpponentRoster } from './opponentRoster';
 import { lineupIds, validLineup } from './roster';
@@ -16,8 +17,6 @@ import type { useMatchController } from './useMatchController';
 import type { MatchConfirmation, useMatchLifecycle } from './useMatchLifecycle';
 import type { MatchView, useMatchResume } from './useMatchResume';
 import { playerLabel } from './utils';
-
-const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 // Events between rallies: Undo takes them off alone
 const historyError = {
