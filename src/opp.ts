@@ -2,6 +2,7 @@
 import { GameState, MatchEvent, OppAttackEvent, ScaleCode, StatEvent, OppCat, OppLibero, OppLineup, OppRole, OPP_DEFAULT_ROLES, TeamSide } from './types';
 import { terminalPoints } from './pointDistribution';
 import { pointWinner } from './scoring';
+import { rotateSlots } from './rotation';
 
 export const emptyOppLibero = (): OppLibero => ({ mode: 'none', rec: '', def: '', replaces: [] });
 export const emptyOppLineup = (): OppLineup => ({ nums: ['', '', '', '', '', ''], roles: [...OPP_DEFAULT_ROLES], libero: { ...emptyOppLibero(), replaces: [2, 5] } });
@@ -148,8 +149,6 @@ export function oppPassAttribution(
     { oppPassSlot: selection, oppPassNum: num };
 }
 
-const rot1 = (a: number[], d: number) => { const n = ((d % 6) + 6) % 6; return a.map((_, i) => a[(i + n) % 6]); };
-
 export function opponentCaptureBoundary(events: readonly MatchEvent[], set: number, capture: OppLineup['capture']): number | null {
   if (capture?.kind !== 'current' || capture.afterEventId === null) return 0;
   const index = events.findIndex(event => event.set === set && event.id === capture.afterEventId);
@@ -276,7 +275,7 @@ export function oppCourt(state: GameState, set: number, uptoExclusive?: number, 
   const boundary = replayBoundary === undefined ? opponentCaptureBoundary(state.events, set, lu?.capture) : replayBoundary;
   const offset = lu?.capture?.kind === 'current' ? lu.capture.positionOffset ?? 0 : 0;
   if (!lu || boundary === null || !Number.isInteger(offset) || offset < 0 || offset > 5) return { has: false, posSlot: [0, 1, 2, 3, 4, 5], nums: ['', '', '', '', '', ''], roles: [...OPP_DEFAULT_ROLES], libero: emptyOppLibero(), liberoNum: '', liberoPos: null, serving: firstServe, rotation: null };
-  let posSlot = rot1([0, 1, 2, 3, 4, 5], offset);
+  let posSlot = rotateSlots([0, 1, 2, 3, 4, 5], offset);
   const nums = [...lu.nums];
   const roles = [...lu.roles];
   let libero = { ...lu.libero, replaces: [...lu.libero.replaces] };
@@ -290,11 +289,11 @@ export function oppCourt(state: GameState, set: number, uptoExclusive?: number, 
       continue;
     }
     if (e.kind === 'oppSub') { nums[e.slot] = e.num; roles[e.slot] = e.role; continue; }
-    if (e.kind === 'oppRotate') { posSlot = rot1(posSlot, e.delta); continue; }
+    if (e.kind === 'oppRotate') { posSlot = rotateSlots(posSlot, e.delta); continue; }
     if (e.kind === 'oppLibero') { libero = { ...e.libero, replaces: [...e.libero.replaces] }; continue; }
     const w = pointWinner(e);
     if (w) {
-      if (serving === 'own' && w === 'opponent') posSlot = rot1(posSlot, 1); // their side-out
+      if (serving === 'own' && w === 'opponent') posSlot = rotateSlots(posSlot, 1); // their side-out
       serving = w;
     }
   }
@@ -325,7 +324,7 @@ export function oppAtRotation(c: OppCourt, r: number): number[] {
   const sStart = base.indexOf(sSlot);
   // shift so the setter's slot lands at index r-1
   const shift = sStart - (r - 1);
-  return rot1(base, shift);
+  return rotateSlots(base, shift);
 }
 
 export const OPP_CATS: OppCat[] = ['OH', 'OPP', 'MB', 'PIPE'];

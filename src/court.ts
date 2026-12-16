@@ -1,13 +1,7 @@
 import { GameState, SetLineup, TeamSide } from './types';
 import { activePlayers, usableLineup } from './roster';
 import { pointWinner } from './scoring';
-
-// Rotate one step clockwise (side-out): P2 -> P1, P3 -> P2, ..., P1 -> P6
-function rotate(positions: (string | null)[], delta: number): (string | null)[] {
-  const n = 6;
-  const d = ((delta % n) + n) % n;
-  return positions.map((_, i) => positions[(i + d) % n]);
-}
+import { rotateSlots } from './rotation';
 
 export interface CourtState {
   hasLineup: boolean;
@@ -68,10 +62,10 @@ export function courtState(state: GameState, set: number, uptoExclusive?: number
       replaces = replaces.map(id => (id === e.outId ? e.inId : id)); // sub inherits the libero swap
       continue;
     }
-    if (e.kind === 'rotate') { positions = rotate(positions, e.delta); continue; }
+    if (e.kind === 'rotate') { positions = rotateSlots(positions, e.delta); continue; }
     const winner = pointWinner(e);
     if (winner) {
-      if (serving === 'opponent' && winner === 'own') positions = rotate(positions, 1); // side-out
+      if (serving === 'opponent' && winner === 'own') positions = rotateSlots(positions, 1); // side-out
       serving = winner;
     }
   }
@@ -108,11 +102,11 @@ export function pointLog(state: GameState): PointLog[] {
         positions = positions.map(id => (id === e.outId ? e.inId : id));
         continue;
       }
-      if (e.kind === 'rotate') { positions = rotate(positions, e.delta); continue; }
+      if (e.kind === 'rotate') { positions = rotateSlots(positions, e.delta); continue; }
       const winner = pointWinner(e);
       if (!winner) continue;
       out.push({ set, rotation: rotationOf(state, positions), serving, winner });
-      if (serving === 'opponent' && winner === 'own') positions = rotate(positions, 1);
+      if (serving === 'opponent' && winner === 'own') positions = rotateSlots(positions, 1);
       serving = winner;
     }
   }
