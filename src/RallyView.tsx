@@ -5,6 +5,7 @@ import { RotateCcw, RotateCw } from 'lucide-react';
 import { currentSetNumber } from './scoring';
 import { legalSubsIn, subsUsed } from './substitutions';
 import { playerLabel } from './utils';
+import { uid } from './eventId';
 import { CourtState, positionOf } from './court';
 import { oppActive, oppCourt, OppCourt, OppPick, reconcileOppPick, validOppSelection, oppReceptionStepKey } from './opp';
 import { OppCourtTiles } from './OpponentLiveViews';
@@ -59,8 +60,6 @@ interface RallyViewProps {
   onOpenOppLineup: () => void;
   onAddOpponentPlayer: (player: OpponentRosterPlayer) => boolean;
 }
-
-const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 const CODE_TEXT: Record<string, string> = { err: 'error', blk: 'blocked', play: 'in play', rec: 'recycle', kill: 'kill', '-': '−' };
 const codeText = (c: RatingCode) => (CODE_TEXT[c] ? t(CODE_TEXT[c]) : c);
