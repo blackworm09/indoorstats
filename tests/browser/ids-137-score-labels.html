@@ -17,25 +17,31 @@ import '../../src/index.css';
 const root = createRoot(document.getElementById('mount'));
 const result = document.getElementById('result');
 const noop = () => {};
+const openedTeams = [];
 const assert = (condition, message) => { if (!condition) throw Error(message); };
-const render = (oppScout, needsOpponentLineup, lang, events) => {
+const render = (oppScout, needsOpponentLineup, lang, events, teamButtons = false, view = 'track') => {
   setLang(lang);
   const gameState = { ...makeGame(events), oppScout };
   flushSync(() => root.render(createElement(MatchHeader, {
-    view: 'track', gameState, setNum: 1, setLimit: 25,
+    view, gameState, setNum: 1, setLimit: 25,
     headerScore: scoreForSet(gameState.events, 1),
     analysisMode: 'quick', analysisSet: null, matchExists: true, matchOver: false,
     matchRosterAvailable: true, needsOpponentLineup, nextSetAvailable: false,
     pauseHome: noop, resumeTracking: noop, showAnalysis: noop, openRoster: noop,
     handleUndo: noop, redoLast: noop, canRedo: false, timeoutsUsed: () => 0,
     callTimeout: noop, manualEndSet: noop,
+    openTeam: teamButtons ? team => openedTeams.push(team) : undefined,
   })));
 };
-function verify(lang, own, opponent) {
+function verify(lang, own, opponent, teamButtons = false) {
   const header = document.querySelector('header');
   const label = (text) => [...header.querySelectorAll('span')].find(el => el.textContent === text);
-  const ownLabel = label(lang === 'de' ? 'WIR' : 'US');
-  const oppLabel = label(lang === 'de' ? 'GEGNER' : 'THEM');
+  const ownLabel = teamButtons ? header.querySelector('[data-open-team="own"]') : label(lang === 'de' ? 'WIR' : 'US');
+  const oppLabel = teamButtons ? header.querySelector('[data-open-team="opponent"]') : label(lang === 'de' ? 'GEGNER' : 'THEM');
+  if (teamButtons) {
+    assert(ownLabel?.textContent === (lang === 'de' ? 'Wir' : 'Our team'), 'own button label changed');
+    assert(oppLabel?.textContent === (lang === 'de' ? 'Gegner' : 'Their team'), 'opponent button label changed');
+  }
   for (const [el, color] of [[ownLabel, 'text-primary'], [oppLabel, 'text-secondary']]) {
     assert(el, 'team label missing');
     const rect = el.getBoundingClientRect();
@@ -46,6 +52,12 @@ function verify(lang, own, opponent) {
   assert(ownLabel.nextElementSibling?.textContent === String(own), 'own score misattributed');
   assert(oppLabel.previousElementSibling?.textContent === String(opponent), 'opponent score misattributed');
   assert(ownLabel.getBoundingClientRect().right <= oppLabel.getBoundingClientRect().left, 'team labels out of order');
+  if (teamButtons) {
+    openedTeams.length = 0;
+    ownLabel.click();
+    oppLabel.click();
+    assert(openedTeams.join(',') === 'own,opponent', 'team buttons invoke incorrect team');
+  }
 }
 try {
   const ownPoint = point('p1', 'own');
@@ -56,8 +68,12 @@ try {
       verify(lang, 1, 0);
       render(oppScout, false, lang, [ownPoint, oppPoint, point('p3', 'opponent')]);
       verify(lang, 1, 2);
+      render(oppScout, false, lang, [ownPoint, oppPoint, point('p3', 'opponent')], true);
+      verify(lang, 1, 2, true);
     }
     render(true, true, lang, [ownPoint, oppPoint]);
+    verify(lang, 1, 1);
+    render(true, false, lang, [ownPoint, oppPoint], false, 'report');
     verify(lang, 1, 1);
   }
   result.textContent = 'IDS-137 PASS width=' + innerWidth;

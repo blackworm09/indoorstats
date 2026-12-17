@@ -11,7 +11,7 @@ export function MatchHeader({
   view, gameState, setNum, setLimit, headerScore, analysisMode, analysisSet,
   matchExists, matchOver, matchRosterAvailable, needsOpponentLineup, nextSetAvailable,
   pauseHome, resumeTracking, showAnalysis, openRoster,
-  handleUndo, redoLast, canRedo, timeoutsUsed, callTimeout, manualEndSet,
+  handleUndo, redoLast, canRedo, timeoutsUsed, callTimeout, manualEndSet, openTeam,
 }: Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | 'resumeTracking' | 'showAnalysis'> & {
   view: MatchView;
   gameState: GameState;
@@ -30,6 +30,7 @@ export function MatchHeader({
   timeoutsUsed: (team: TeamSide) => number;
   callTimeout: (team: TeamSide) => void;
   manualEndSet: () => void;
+  openTeam?: (team: TeamSide) => void; // IDS-87: only during live scouting
 }) {
   return (
     <header className="sticky top-0 z-50 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1 lg:px-4">
@@ -47,11 +48,26 @@ export function MatchHeader({
           className="min-h-11 rounded-lg border border-line px-2 sm:px-3 font-display font-bold tracking-wide uppercase text-sm text-mute disabled:opacity-40">{t('Team')}</button>
       </nav>
       <div className="flex flex-1 items-center justify-center gap-1 sm:gap-3">
-        <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary">{t("US")}</span>
-        <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
-        <span className="font-display text-2xl text-mute leading-none">:</span>
-        <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
-        <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary">{t("THEM")}</span>
+        {openTeam ? (
+          /* IDS-87: team buttons beside the score open each team's lineup and subs */
+          <>
+            <button type="button" onClick={() => openTeam('own')} data-open-team="own"
+              className="min-h-11 rounded-lg border border-primary/50 px-2 font-display font-bold tracking-[0.08em] uppercase text-xs text-primary">{t('Our team')}</button>
+            <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
+            <span className="font-display text-2xl text-mute leading-none">:</span>
+            <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
+            <button type="button" onClick={() => openTeam('opponent')} data-open-team="opponent"
+              className="min-h-11 rounded-lg border border-secondary/50 px-2 font-display font-bold tracking-[0.08em] uppercase text-xs text-secondary">{t('Their team')}</button>
+          </>
+        ) : (
+          <>
+            <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary">{t("US")}</span>
+            <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
+            <span className="font-display text-2xl text-mute leading-none">:</span>
+            <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
+            <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary">{t("THEM")}</span>
+          </>
+        )}
         {view === 'report' ? (
           <span className="ml-2 whitespace-nowrap font-display text-[11px] font-semibold tracking-[0.12em] text-mute">
             {analysisSet === null ? t('Match points') : t('Set {n}', { n: analysisSet })}

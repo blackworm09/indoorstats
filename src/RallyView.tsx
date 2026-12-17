@@ -34,6 +34,7 @@ import { OpponentChangeSheet } from './OpponentChangeSheet';
 import { opponentCourtRole, opponentLiberoSwap } from './opponentRoster';
 import { isExpectedReceiver } from './receptionGuidance';
 import { QuickSheet } from './OwnQuickSheet';
+import { LiveTeamSheet } from './LiveTeamSheet';
 import { freshRally as createRally, isEligible, transitionRally, type RallyAction, type RallyMessage } from './domain/rally/rallyEngine';
 import { InfoDot } from './shared/ui/InfoDot';
 import { ATTACK_SCALE, OPP_ATTACK_SCALE, PASS_SCALE, THEIR_PASS_SCALE, TONE_BORDER, TONE_CLASS } from './shared/ui/ratingScales';
@@ -59,6 +60,8 @@ interface RallyViewProps {
   onOppEvent: (e: MatchEvent) => void;      // their sub / rotation fix / libero change
   onOpenOppLineup: () => void;
   onAddOpponentPlayer: (player: OpponentRosterPlayer) => boolean;
+  teamView?: TeamSide | null;                            // IDS-87: opened from the score in the header
+  onTeamView?: (team: TeamSide | null) => void;
 }
 
 const CODE_TEXT: Record<string, string> = { err: 'error', blk: 'blocked', play: 'in play', rec: 'recycle', kill: 'kill', '-': '−' };
@@ -144,7 +147,7 @@ const STEP_TITLE: Record<RallyStep, string> = {
   our_serve: 'Their pass', opp_serve: 'Our pass', our_attack: 'Our attack', opp_attack: 'Their attack',
 };
 
-export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup, onAddOpponentPlayer, initialSelection, onSelection, onPause, onDismissRestoredEditor }: RallyViewProps) {
+export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup, onAddOpponentPlayer, initialSelection, onSelection, onPause, onDismissRestoredEditor, teamView, onTeamView }: RallyViewProps) {
   const setNum = currentSetNumber(gameState);
   const stored = gameState.pending && gameState.pending.set === setNum ? gameState.pending : null;
   // Preserve the fresh ID draw even though standby uses a stable rally ID.
@@ -360,6 +363,13 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
         )}
       </section>
 
+      {teamView && onTeamView && (
+        <LiveTeamSheet team={teamView} onTeam={onTeamView} onClose={() => onTeamView(null)}
+          court={court} players={gameState.players} roster={roster} used={used} limit={gameState.subLimit}
+          rallyRunning={rallyRunning} onOwnPlayer={setQuickFor}
+          oppOn={oppOn} oc={oc} oppRoster={opponentRoster}
+          onOppTarget={target => { if (target === 'libero' && !opponentRoster) setOppLibOpen(true); else setOppSubFor(target); }} />
+      )}
       {oppSubFor !== null && opponentRoster && (
         <OpponentChangeSheet key={oppSubFor} court={oc} roster={opponentRoster} target={oppSubFor} opponentName={gameState.opponentName}
           onAdd={onAddOpponentPlayer} onClose={() => {
