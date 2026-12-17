@@ -61,11 +61,11 @@ export function MatchHeader({
           </>
         ) : (
           <>
-            <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary hidden xl:inline">{t("US")}</span>
+            <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary">{t("US")}</span>
             <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
             <span className="font-display text-2xl text-mute leading-none">:</span>
             <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
-            <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary hidden xl:inline">{t("THEM")}</span>
+            <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary">{t("THEM")}</span>
           </>
         )}
         {view === 'report' ? (
