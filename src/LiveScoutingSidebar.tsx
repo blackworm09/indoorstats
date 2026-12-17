@@ -1,3 +1,4 @@
+import { formatPercent as pct } from './shared/ui/formatPercent';
 import { useMemo, useState } from 'react';
 import { computeAlerts, N_MIN } from './alerts';
 import { attackBreakdown, passRows, serveRows, winLoss } from './analysis';
@@ -88,7 +89,7 @@ function AlertsPanel({ gameState, rotation, display }: { gameState: GameState; r
   );
 }
 
-const pctTxt = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '–');
+const pctTxt = (n: number, d: number) => pct(d ? n / d : null);
 
 // Dot colours = the rating button colours (neutral a bit lighter so it shows on the dark panel)
 const DOT_BG: Record<Tone, string> = { poor: '#9F1239', rose: '#F43F5E', low: '#FDA4AF', neu: '#4A515C', good: '#6EE7B7', mid: '#10B981', top: '#047857' };
@@ -150,7 +151,7 @@ function StatsTable({ gameState, display, setNum, opp }: { gameState: GameState;
     return (
       <tr key={p.id} data-stat={p.name.trim() || p.number} className={`border-t border-line ${dim ? 'opacity-45' : ''}`}>
         <td className="px-1.5 py-[5px] font-display text-base font-bold whitespace-nowrap w-14">{label(p)}<WL v={wl[p.id] ?? 0} /></td>
-        <td className={`${td} border-l border-line ${effTone}`}>{eff === null ? '–' : `${eff < 0 ? '−' : ''}${Math.abs(Math.round(eff * 100))}%`}</td>
+        <td className={`${td} border-l border-line ${effTone}`}>{pct(eff)}</td>
         <td className={`${td} ${c?.kill ? 'text-good' : 'text-mute'}`}>{c ? c.kill : 0}</td>
         <td className={`${td} ${c && c.play + c.rec ? '' : 'text-mute'}`}>{c ? c.play + c.rec : 0}</td>
         <td className={`${td} ${err ? 'text-bad' : 'text-mute'}`}>{err}</td>

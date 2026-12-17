@@ -1,3 +1,4 @@
+import { formatPercent as pct } from './shared/ui/formatPercent';
 import { useMemo, useRef, useState } from 'react';
 import { t } from './i18n';
 import { catAt, effOf, numsOf, OPP_CATS, oppAtRotation, oppDistribution, oppPassRows, oppSlotShares } from './opp';
@@ -6,7 +7,6 @@ import { isExpectedReceiver } from './receptionGuidance';
 import { PASS_SCALE, TONE_CLASS } from './shared/ui/ratingScales';
 import { COURT_LAYOUT, type GameState, type OppCat as OppCatT } from './types';
 
-const pct = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`);
 const effTone = (v: number | null) => (v === null ? 'text-mute' : v >= 0.3 ? 'text-good' : v < 0 ? 'text-bad' : 'text-ink');
 export const heat = (p: number) => `rgba(178,123,255,${(0.05 + 0.85 * Math.min(p, 1)).toFixed(2)})`;
 
@@ -45,7 +45,7 @@ export function OppCourtTiles({ state, setNum, c, selected, onSelect, onLong, re
                 <span className="font-display text-[11px] font-bold tracking-[0.1em] text-[#C9CBCF]">{isLib ? 'L' : t(cat === 'PIPE' ? 'PIPE' : role)}</span>
                 {expected && <span className="sr-only">{t("Expected receiver")}</span>}{showStats && (
                   <span className="font-display text-[11px] font-bold tracking-[0.04em] flex gap-2">
-                    <span>{Math.round(share * 100)}%</span>
+                    <span>{pct(share)}</span>
                     {l && l.n > 0 && <span className={effTone(effOf(l))}>{t('EFF')} {pct(effOf(l))}</span>}
                   </span>
                 )}
@@ -105,7 +105,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
   );
   const cur = dist[rot];
   const passes = useMemo(() => oppPassRows(state, scope === 'set' ? setNum : null, c), [state, setNum, scope, c]);
-  const share = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '–');
+  const share = (n: number, d: number) => (d ? pct(n / d) : '–');
   return (
     <div className="flex-1 min-h-0 overflow-y-auto" data-opp-panel>
       <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -121,7 +121,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
           <div key={cat} data-opp-bar={cat} className="grid grid-cols-[96px_minmax(0,1fr)_52px_64px] items-center gap-2.5 py-1.5 border-t border-line">
             <span className="font-display text-base font-bold truncate">{t(cat)} {numLabel(cat, rot)}</span>
             <div className="h-4 bg-card rounded-sm"><div className="h-full rounded-sm bg-secondary" style={{ width: `${share * 100}%`, opacity: 0.35 + share }} /></div>
-            <span className="font-display text-lg font-bold text-right tabular-nums">{cur.total ? `${Math.round(share * 100)}%` : '–'}</span>
+            <span className="font-display text-lg font-bold text-right tabular-nums">{cur.total ? pct(share) : '–'}</span>
             <span className="font-display text-xs font-bold text-right text-mute tabular-nums">{l.n} · <span className={effTone(e)}>{pct(e)}</span></span>
           </div>
         );
@@ -139,7 +139,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
             <span className={`font-display text-sm font-bold ${r === rot ? 'text-secondary' : ''}`}>R{r}</span>
             {OPP_CATS.map((cat, i) => (
               <div key={cat} className="flex flex-col gap-0.5">
-                <div className="flex justify-between gap-1 font-display text-[11px] font-bold"><span className="truncate">{numLabel(cat, r)}</span><span className={shares[i] === mx && b.total ? '' : 'text-mute'}>{b.total ? `${Math.round(shares[i] * 100)}%` : ''}</span></div>
+                <div className="flex justify-between gap-1 font-display text-[11px] font-bold"><span className="truncate">{numLabel(cat, r)}</span><span className={shares[i] === mx && b.total ? '' : 'text-mute'}>{b.total ? pct(shares[i]) : ''}</span></div>
                 <div className="h-1.5 bg-card rounded-sm"><div className="h-full rounded-sm bg-secondary" style={{ width: `${shares[i] * 100}%`, opacity: shares[i] === mx && b.total ? 1 : 0.45 }} /></div>
               </div>
             ))}
