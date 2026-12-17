@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Serve via local Vite; open this fixture at mobile, tablet and desktop widths and verify IDS-137 PASS. -->
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IDS-137 score labels regression</title></head>
+<body>
+<div id="mount"></div><pre id="result">RUNNING</pre>
+<script type="module">
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import { MatchHeader } from '../../src/MatchHeader.tsx';
+import { setLang } from '../../src/i18n.ts';
+import { scoreForSet } from '../../src/scoring.ts';
+import { makeGame, point } from '../fixtures/game.ts';
+import '../../src/index.css';
+
+const root = createRoot(document.getElementById('mount'));
+const result = document.getElementById('result');
+const noop = () => {};
+const assert = (condition, message) => { if (!condition) throw Error(message); };
+const render = (oppScout, needsOpponentLineup, lang, events) => {
+  setLang(lang);
+  const gameState = { ...makeGame(events), oppScout };
+  flushSync(() => root.render(createElement(MatchHeader, {
+    view: 'track', gameState, setNum: 1, setLimit: 25,
+    headerScore: scoreForSet(gameState.events, 1),
+    analysisMode: 'quick', analysisSet: null, matchExists: true, matchOver: false,
+    matchRosterAvailable: true, needsOpponentLineup, nextSetAvailable: false,
+    pauseHome: noop, resumeTracking: noop, showAnalysis: noop, openRoster: noop,
+    handleUndo: noop, redoLast: noop, canRedo: false, timeoutsUsed: () => 0,
+    callTimeout: noop, manualEndSet: noop,
+  })));
+};
+function verify(lang, own, opponent) {
+  const header = document.querySelector('header');
+  const label = (text) => [...header.querySelectorAll('span')].find(el => el.textContent === text);
+  const ownLabel = label(lang === 'de' ? 'WIR' : 'US');
+  const oppLabel = label(lang === 'de' ? 'GEGNER' : 'THEM');
+  for (const [el, color] of [[ownLabel, 'text-primary'], [oppLabel, 'text-secondary']]) {
+    assert(el, 'team label missing');
+    const rect = el.getBoundingClientRect();
+    assert(rect.width > 0 && rect.height > 0, 'team label hidden at width ' + innerWidth);
+    assert(rect.left >= 0 && rect.right <= document.documentElement.clientWidth, 'team label clipped at width ' + innerWidth);
+    assert(el.classList.contains(color), 'team color changed');
+  }
+  assert(ownLabel.nextElementSibling?.textContent === String(own), 'own score misattributed');
+  assert(oppLabel.previousElementSibling?.textContent === String(opponent), 'opponent score misattributed');
+  assert(ownLabel.getBoundingClientRect().right <= oppLabel.getBoundingClientRect().left, 'team labels out of order');
+}
+try {
+  const ownPoint = point('p1', 'own');
+  const oppPoint = point('p2', 'opponent');
+  for (const lang of ['en', 'de']) {
+    for (const oppScout of [false, true]) {
+      render(oppScout, false, lang, [ownPoint]);
+      verify(lang, 1, 0);
+      render(oppScout, false, lang, [ownPoint, oppPoint, point('p3', 'opponent')]);
+      verify(lang, 1, 2);
+    }
+    render(true, true, lang, [ownPoint, oppPoint]);
+    verify(lang, 1, 1);
+  }
+  result.textContent = 'IDS-137 PASS width=' + innerWidth;
+} catch (error) {
+  result.textContent = 'IDS-137 FAIL: ' + error.message;
+}
+</script>
+</body>
+</html>

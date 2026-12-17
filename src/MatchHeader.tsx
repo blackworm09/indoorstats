@@ -47,11 +47,11 @@ export function MatchHeader({
           className="min-h-11 rounded-lg border border-line px-2 sm:px-3 font-display font-bold tracking-wide uppercase text-sm text-mute disabled:opacity-40">{t('Team')}</button>
       </nav>
       <div className="flex flex-1 items-center justify-center gap-1 sm:gap-3">
-        <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary hidden xl:inline">{t("US")}</span>
+        <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary">{t("US")}</span>
         <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
         <span className="font-display text-2xl text-mute leading-none">:</span>
         <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
-        <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary hidden xl:inline">{t("THEM")}</span>
+        <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary">{t("THEM")}</span>
         {view === 'report' ? (
           <span className="ml-2 whitespace-nowrap font-display text-[11px] font-semibold tracking-[0.12em] text-mute">
             {analysisSet === null ? t('Match points') : t('Set {n}', { n: analysisSet })}
