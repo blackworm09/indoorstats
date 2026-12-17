@@ -1,11 +1,13 @@
-import { getLang, t } from './i18n';
+import { t } from './i18n';
 import { ChevronRight, Play, Settings, Trash2 } from 'lucide-react';
 import type { GameState, SavedMatch, SetupDraft } from './types';
 import { hasStoredMatch, storedMatchStatus } from './storage';
 import { currentSetNumber, scoreForSet } from './scoring';
-import { parseMatchDate, validMatchDate } from './matchDate';
+import { matchIdentity } from './matchIdentity';
 import { buttonClass, primaryClass } from './RosterEditor';
 import { TopBar } from './SetupTopBar';
+
+export { matchIdentity } from './matchIdentity';
 
 const statusLabel = { prepared: 'Prepared match', 'in-progress': 'Match in progress', completed: 'Completed match' };
 
@@ -19,15 +21,6 @@ function liveSetScore(state: GameState) {
   const set = currentSetNumber({ ...state, setHistory: state.setHistory ?? [] });
   const score = scoreForSet(state.events, set);
   return `${t('Set {n}', { n: set })} · ${score.own}:${score.opponent}`;
-}
-
-export function matchIdentity(state: GameState, savedTeamName?: string) {
-  const date = validMatchDate(state.matchDate)
-    ? new Intl.DateTimeFormat(getLang() === 'de' ? 'de-DE' : 'en-GB', { dateStyle: 'medium' }).format(parseMatchDate(state.matchDate))
-    : t('Date unavailable');
-  const team = state.teamName?.trim() || savedTeamName?.trim() || t('Team');
-  const opponent = state.opponentName?.trim() || t('Opponent');
-  return { date, team, opponent, title: `${team} · ${opponent} · ${date}` };
 }
 
 export function Home({ state, matches, onResume, onResumeSaved, onDelete, lifecycleBlocked, onNew, onOpen, onTeam, onSettings, onHistory,
