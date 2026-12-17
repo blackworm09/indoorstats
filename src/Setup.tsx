@@ -94,13 +94,13 @@ export function Setup(props: SetupProps) {
       <OpponentMatchRoster draft={opponentDraft} opponentName={opponentName} onClose={requestClose}
         onHome={onPause && requestClose}
         onChange={changeOpponentRoster}
-        setup={{ onBack: backToOwnRoster }} onNext={confirmRosters} />
+        setup={{ onBack: backToOwnRoster, ownTeamName: teamName }} onNext={confirmRosters} />
     </div>;
   } else if (step === 5 && team && draftLineup) {
     const title = `${t('Opponent starting lineup')} · ${opponentName}`;
     screen = <div ref={opponentDialog} role="dialog" aria-modal="true" tabIndex={-1} aria-label={title}>
       <OppLineupSheet setNum={1} initial={opponentDraft.lineup ?? { ...emptyOppLineup(), libero: emptyOppLibero() }} roster={opponentPlayers}
-        setupTitle={`5/5 · ${title}`} backLabel="Own starting lineup" initialPendingLibero={pendingOpponentLibero}
+        setupTitle={`5/5 · ${title}`} backLabel="Own starting lineup" backTeamName={teamName} initialPendingLibero={pendingOpponentLibero}
         onClose={requestLineupClose} editor={opponentEditor}
         onPause={pauseOpponentLineup}
         onBackToRoster={backFromOpponentLineup}
@@ -166,11 +166,11 @@ export function Setup(props: SetupProps) {
       </div>
       {step === 1 ? <SetupActionBar navigation={{}}>
         <SetupLink target="Own match roster" direction="forward" onClick={goToRoster} disabled={!canGoToRoster}
-          data-setup-go className={primaryClass} />
+          teamName={teamName} data-setup-go className={primaryClass} />
       </SetupActionBar> : <SetupActionBar notice={<MatchRosterLimitNotice count={roster.length} own />}
         navigation={{ back: <SetupLink target="Match details" direction="back" onClick={backToDetails} className={buttonClass} /> }}>
         <SetupLink target={creatingOpponent ? 'Team roster' : scouting ? 'Opponent match roster' : 'Own starting lineup'}
-          direction="forward" onClick={advanceOwnRoster}
+          direction="forward" teamName={creatingOpponent || scouting ? opponentName : teamName} onClick={advanceOwnRoster}
           disabled={!canAdvanceOwnRoster} className={primaryClass} />
       </SetupActionBar>}
     </div>

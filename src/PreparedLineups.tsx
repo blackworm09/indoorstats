@@ -46,6 +46,7 @@ export function PreparedLineups({ state, onSaveOwn, onSaveOpponent, onClose, ini
         <OppLineupSheet key="prepared-opponent" setNum={1} roster={state.oppRoster ?? []}
           initial={opponentEditor?.lineup ?? state.oppLineups?.[1] ?? { ...emptyOppLineup(), libero: emptyOppLibero() }}
           setupTitle={`5/5 · ${t('Opponent starting lineup')} · ${state.opponentName}`} backLabel="Own starting lineup"
+          backTeamName={state.teamName}
           onClose={requestClose} editor={opponentEditor}
           onPause={onPause && (draft => onPause({ side, own: ownEditor, opponent: draft }))}
           onBackToRoster={editor => { setOpponentEditor(editor); setSide('own'); }}

@@ -218,6 +218,8 @@ export function useSetupController({
     if (deselect) reconcileOwnDraft(roster.filter(p => p.id !== id));
   };
   const canLineup = roster.filter(p => p.role !== 'libero').length >= 6;
+  const canAdvanceOwnRoster = !!team?.name.trim() && nameDraft === null && nameError === null
+    && validateRoster(roster).valid && validRosterIdentities(roster) && canLineup;
 
   function cancelConfirmation() {
     setConfirmation(null);
@@ -287,6 +289,7 @@ export function useSetupController({
   }
 
   function advanceOwnRoster() {
+    if (!canAdvanceOwnRoster) return;
     if (scouting) setStep(3);
     else confirmRosters();
   }
@@ -298,7 +301,7 @@ export function useSetupController({
     nameDraft, nameError, confirmation,
     canSaveTeam, canLineup,
     canGoToRoster: !!team && !!opponentName && validMatchDate(date),
-    canAdvanceOwnRoster: validateRoster(roster).valid && validRosterIdentities(roster) && canLineup,
+    canAdvanceOwnRoster,
     chooseTeam, chooseOpponent, setScouting, setNewOpponentName, setManualOpponent, setDate,
     goToRoster, advanceOwnRoster, confirmRosters, saveOpponentTeam, updatePlayer, addPlayer, toggle,
     addOpponentTeamPlayer, changeOpponentTeamPlayer, removeOpponentTeamPlayer, changeOpponentRoster,

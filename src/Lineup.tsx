@@ -381,10 +381,12 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
         <SetupActionBar notice={setup && <MatchRosterLimitNotice count={players.length} own />}
           navigation={setup && { back: onBackToRoster && (
           <SetupLink target={setup.total === 5 ? 'Opponent match roster' : 'Own match roster'} direction="back"
+            teamName={setup.total === 5 ? setup.nextOpponent : setup.teamName}
             onClick={() => onBackToRoster(lineup, editorSnapshot)}
             className="px-3 min-h-14 rounded-lg border border-line font-display font-bold uppercase" />
         ) }}>
             {setup?.nextOpponent && <SetupLink data-scout-opp target="Opponent starting lineup" direction="forward"
+              teamName={setup.nextOpponent}
               onClick={() => canGo && onSave(lineup, true)} disabled={!canGo}
               className="min-h-14 min-w-0 px-3 rounded-lg border-[1.5px] border-secondary text-secondary font-display font-bold uppercase disabled:opacity-35" />}
             {!setup && !requiredOpponent && <button onClick={() => canGo && onSave(lineup, true)} disabled={!canGo} data-scout-opp

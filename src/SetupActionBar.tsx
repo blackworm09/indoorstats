@@ -24,18 +24,24 @@ export function SetupActionBar({ children, notice, navigation }: {
   </footer>;
 }
 
-export function SetupLink({ target, direction, ...button }: {
+export function SetupLink({ target, direction, teamName, ...button }: {
   target: string;
   direction: 'back' | 'forward';
+  teamName?: string;
   onClick: () => void;
   disabled?: boolean;
   className: string;
 }) {
+  const label = teamName
+    ? t(direction === 'forward' ? 'Next · {target} · {team}' : 'Back · {target} · {team}', {
+      target: t(target), team: teamName,
+    })
+    : t(target);
   const icon = 'size-5 shrink-0';
   return <button {...button} type="button"
     className={`inline-flex items-center gap-2 text-start ${button.className}`}>
     {direction === 'back' && <ChevronLeft aria-hidden="true" className={icon} />}
-    <span className="min-w-0 wrap-anywhere">{t(target)}</span>
+    <span className="min-w-0 wrap-anywhere">{label}</span>
     {direction === 'forward' && <ChevronRight aria-hidden="true" className={icon} />}
   </button>;
 }
