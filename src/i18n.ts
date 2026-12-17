@@ -550,4 +550,12 @@ export const DE: Record<string, string> = {
   "Hold a player for a sub": "Spielerin halten für Wechsel",
   "Tap the passer · hold for a sub": "Annahmespielerin antippen · halten für Wechsel",
   "Their passing": "Annahme Gegner",
+  // IDS-87 live team view
+  "Our team": "Wir",
+  "Their team": "Gegner",
+  "Subs only between rallies": "Wechsel nur zwischen Ballwechseln",
+  "Tap a player for a sub or an error": "Spielerin antippen: Wechsel oder Fehler",
+  "Tap a player for a sub": "Spielerin antippen für Wechsel",
+  "No lineup for this set yet.": "Für diesen Satz gibt es noch keine Aufstellung.",
+  "Opponent scouting is not active in this set.": "Gegnerscouting ist in diesem Satz nicht aktiv.",
 };

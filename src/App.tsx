@@ -44,6 +44,7 @@ export default function App({ local, testTeamInitialization }: {
     gameState, getSavedState, storageFailed, saveRoster, canRedo, redoLast,
   } = match;
   const [view, setView] = useState<MatchView>('home');
+  const [teamView, setTeamView] = useState<TeamSide | null>(null); // IDS-87: live team view from the score
   // IDS-146 RV-B03: confirmations belong to one committed UI snapshot.
   const setCompletionScope = useMemo(() => ({}), [view, gameState]);
   const latestSetCompletionScope = useRef<object | null>(setCompletionScope);
@@ -243,7 +244,8 @@ export default function App({ local, testTeamInitialization }: {
         pauseHome={pauseHome} resumeTracking={resumeTracking} showAnalysis={showAnalysis}
         openRoster={openRoster}
         handleUndo={handleUndo} redoLast={redoLast} canRedo={canRedo} timeoutsUsed={timeoutsUsed}
-        callTimeout={callTimeout} manualEndSet={manualEndSet} />
+        callTimeout={callTimeout} manualEndSet={manualEndSet}
+        openTeam={view === 'track' && matchExists && !preparationStep && !needsOpponentLineup && !matchOver ? setTeamView : undefined} />
       {storageNotice}
       {lifecycleNotice}
 
@@ -281,6 +283,7 @@ export default function App({ local, testTeamInitialization }: {
               onOppEvent={handleOppEvent}
               onOpenOppLineup={openOpponentLineup}
               onAddOpponentPlayer={addOpponentPlayer}
+              teamView={view === 'track' ? teamView : null} onTeamView={setTeamView}
             />
             )}
           </div>}
