@@ -305,6 +305,8 @@ export const DE: Record<string, string> = {
   "In system": "Im System",
   "In system = first attack after a # or + pass. Out of system = after ! or −. Transition = every other attack (after our serve, a dig or a recycle). Small number = attempts.": "Im System = erster Angriff nach # oder + Annahme. Außer System = nach ! oder −. Transition = alle anderen Angriffe (nach eigenem Aufschlag, Abwehr oder Recycle). Kleine Zahl = Versuche.",
   "Jersey number": "Trikotnummer",
+  "Sort by": "Sortieren nach",
+  "Group by role": "Nach Position gruppieren",
   "Kill": "Punkt",
   "L": "L",
   "Libero": "Libero",
