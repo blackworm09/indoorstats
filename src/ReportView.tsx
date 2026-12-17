@@ -1,10 +1,11 @@
 import { formatPercent as pct } from './shared/ui/formatPercent';
-import { t } from './i18n';
-import { useMemo } from 'react';
+import { getLang, t } from './i18n';
+import { Fragment, useMemo, useState } from 'react';
 import { AlertTriangle, Download, RotateCcw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
-import { GameState, ROLE_SHORT, Role, ScaleCode } from './types';
+import { GameState, ROLE_LABEL, ROLE_SHORT, Role, ScaleCode } from './types';
 import { EffLine, N_MIN } from './alerts';
 import { attackBreakdown, attackByPhase, attackByRotation, bestFirst, historyLog, impactReport, passRows, Rating, ScaleRow, serveRows, setterRows } from './analysis';
+import { sortAttackRows, type AttackSort } from './attackReportSort';
 import { pointDistribution } from './pointDistribution';
 import { InfoDot } from './shared/ui/InfoDot';
 import { ATTACK_SCALE, PASS_SCALE, SERVE_SCALE, TONE_CLASS } from './shared/ui/ratingScales';
@@ -98,7 +99,14 @@ export default function ReportView({ gameState, onExport, onReset, resetDisabled
   const pass = useMemo(() => { const r = passRows(gameState, setFilter); return r.length ? [r[0], ...bestFirst(r.slice(1), x => asLine(x.n, x.counts['#'] + x.counts['+']))] : r; }, [gameState, setFilter]);
   const serve = useMemo(() => { const r = serveRows(gameState, setFilter); return r.length ? [r[0], ...bestFirst(r.slice(1), x => asLine(x.n, x.counts['#'] + x.counts['+'] + x.counts['/']))] : r; }, [gameState, setFilter]);
   const history = useMemo(() => historyLog(gameState, setFilter), [gameState, setFilter]);
+  const [attackSort, setAttackSort] = useState<AttackSort>('number');
+  const [groupAttackByRole, setGroupAttackByRole] = useState(false);
   const attackRows = useMemo(() => attackBreakdown(gameState, setFilter), [gameState, setFilter]);
+  const lang = getLang();
+  const displayedAttackRows = useMemo(
+    () => sortAttackRows(attackRows, gameState.players, attackSort, groupAttackByRole, lang),
+    [attackRows, gameState.players, attackSort, groupAttackByRole, lang],
+  );
   const impact = useMemo(() => impactReport(gameState, setFilter), [gameState, setFilter]);
   const setters = useMemo(() => setterRows(gameState, setFilter), [gameState, setFilter]);
   const points = useMemo(() => pointDistribution(gameState, setFilter), [gameState, setFilter]);
@@ -111,27 +119,52 @@ export default function ReportView({ gameState, onExport, onReset, resetDisabled
     players: (
         <Card title={t("Attack · Players")}
           info={t("Every attack and how it ended, in the colours of the rating buttons. Eff = (kills − errors − blocked) / attempts. In match view: attempts and Eff per set.")}>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <label className="flex items-center gap-2">
+              {t('Sort by')}
+              <select value={attackSort} onChange={event => setAttackSort(event.target.value as AttackSort)}
+                className="rounded-md border border-line bg-card px-3 py-2 text-sm">
+                <option value="number">{t('Jersey number')}</option>
+                <option value="name">{t('Player name')}</option>
+                <option value="efficiency">{t('Attack efficiency')}</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 py-2">
+              <input type="checkbox" checked={groupAttackByRole} onChange={event => setGroupAttackByRole(event.target.checked)} />
+              {t('Group by role')}
+            </label>
+          </div>
           {attackRows.length === 0 ? <Empty /> : (
             <div className="overflow-x-auto">
-              <div className="grid gap-x-2 gap-y-2.5 items-center min-w-[640px]"
-                style={{ gridTemplateColumns: `110px 64px 44px repeat(5, minmax(40px, 1fr))${setFilter === null ? ` repeat(${attackRows[0].bySet.length}, minmax(70px, 1fr))` : ''}` }}>
+              <div className="grid gap-x-2 gap-y-2.5 items-center min-w-[680px]"
+                style={{ gridTemplateColumns: `40px 110px 64px 44px repeat(5, minmax(40px, 1fr))${setFilter === null ? ` repeat(${attackRows[0].bySet.length}, minmax(70px, 1fr))` : ''}` }}>
+                <span className={th}>#</span>
                 <span />
                 <span className={`${th} text-right`}>{t('Eff')}</span>
                 <span className={`${th} text-right`}>{t('Att')}</span>
                 {ATTACK_SCALE.map(sc => <span key={sc.code} className={`h-6 rounded-sm flex items-center justify-center gap-1 font-display text-xs font-bold ${TONE_CLASS[sc.tone]}`} title={t(sc.label)}>{sc.sym} <span className="hidden xl:inline uppercase tracking-[0.04em]">{t(sc.label)}</span></span>)}
                 {setFilter === null && attackRows[0].bySet.map(b => <span key={b.set} className={`${th} text-center`}>{t('Set {n}', { n: b.set })}</span>)}
-                {attackRows.map(r => (
-                  <div key={r.id} className="contents" data-attack-row={r.name}>
-                    <span className={`${name} ${r.id === 'team' ? 'text-primary' : ''}`}>{r.name}</span>
-                    <span className={`text-right font-display text-lg font-bold tabular-nums ${r.line.att < N_MIN ? 'opacity-55' : ''} ${r.line.eff !== null && r.line.eff >= 0.25 ? 'text-good' : r.line.eff !== null && r.line.eff < 0 ? 'text-bad' : ''}`}>{pct(r.line.eff)}</span>
-                    <span className="text-right font-display text-lg font-bold tabular-nums">{r.line.att}</span>
-                    {ATTACK_SCALE.map(sc => <span key={sc.code} className={`text-center font-display text-lg tabular-nums ${r.counts[sc.code] ? '' : 'text-mute/40'}`}>{r.counts[sc.code]}</span>)}
-                    {setFilter === null && r.bySet.map(b => (
-                      <span key={b.set} className="text-center font-display tabular-nums">
-                        {b.line.att ? <><span className={`text-base font-bold ${b.line.eff! >= 0.25 ? 'text-good' : b.line.eff! < 0 ? 'text-bad' : ''}`}>{pct(b.line.eff)}</span> <span className="text-sm text-mute">{b.line.att}</span></> : <span className="text-mute">–</span>}
-                      </span>
-                    ))}
-                  </div>
+                {displayedAttackRows.map((r, index) => (
+                  <Fragment key={r.id}>
+                    {groupAttackByRole && r.id !== 'team' &&
+                      (displayedAttackRows[index - 1]?.id === 'team' || displayedAttackRows[index - 1]?.role !== r.role) && (
+                        <span className={`col-span-full ${th} border-t border-line pt-2`}>
+                          {t(r.role ? ROLE_LABEL[r.role] : 'Unknown')}
+                        </span>
+                      )}
+                    <div className="contents" data-attack-row={r.name}>
+                      <span className="font-display text-base text-mute tabular-nums">{r.id === 'team' ? '' : r.number || '–'}</span>
+                      <span className={`${name} ${r.id === 'team' ? 'text-primary' : ''}`}>{r.displayName}</span>
+                      <span className={`text-right font-display text-lg font-bold tabular-nums ${r.line.att < N_MIN ? 'opacity-55' : ''} ${r.line.eff !== null && r.line.eff >= 0.25 ? 'text-good' : r.line.eff !== null && r.line.eff < 0 ? 'text-bad' : ''}`}>{pct(r.line.eff)}</span>
+                      <span className="text-right font-display text-lg font-bold tabular-nums">{r.line.att}</span>
+                      {ATTACK_SCALE.map(sc => <span key={sc.code} className={`text-center font-display text-lg tabular-nums ${r.counts[sc.code] ? '' : 'text-mute/40'}`}>{r.counts[sc.code]}</span>)}
+                      {setFilter === null && r.bySet.map(b => (
+                        <span key={b.set} className="text-center font-display tabular-nums">
+                          {b.line.att ? <><span className={`text-base font-bold ${b.line.eff! >= 0.25 ? 'text-good' : b.line.eff! < 0 ? 'text-bad' : ''}`}>{pct(b.line.eff)}</span> <span className="text-sm text-mute">{b.line.att}</span></> : <span className="text-mute">–</span>}
+                        </span>
+                      ))}
+                    </div>
+                  </Fragment>
                 ))}
               </div>
             </div>
