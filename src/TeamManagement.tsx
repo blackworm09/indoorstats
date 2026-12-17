@@ -51,8 +51,11 @@ export function TeamManagement({ teams, onSave, onClose, confirmDefault }: {
         </div>
         {team && (
           <>
+            <div data-team-context className="sticky top-0 z-20 -mx-5 bg-background px-5 py-2 sm:-mx-8 sm:px-8">
+              <input aria-label={t('Team name')} value={team.name} onChange={e => updateTeam({ name: e.target.value })}
+                className={`${inputClass} w-full max-w-lg`} />
+            </div>
             <div className="flex flex-wrap gap-3 py-2">
-              <input aria-label={t('Team name')} value={team.name} onChange={e => updateTeam({ name: e.target.value })} className={inputClass} />
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={!!team.isDefault} onChange={toggleDefault} className="size-5 accent-primary" />
                 {t('Default team')}

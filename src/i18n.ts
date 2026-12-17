@@ -21,6 +21,8 @@ export const DE: Record<string, string> = {
   "Team roster": "Stammkader",
   "Save team": "Mannschaft speichern",
   "Save the full team roster before selecting players for this match.": "Speichere zuerst den vollständigen Stammkader. Danach wählst du die Spielerinnen für dieses Spiel aus.",
+  "Next · {target} · {team}": "Weiter · {target} · {team}",
+  "Back · {target} · {team}": "Zurück · {target} · {team}",
   "{n} opponent players selected. This roster exceeds {max} players.": "{n} Gegnerinnen ausgewählt. Dieser Spieltagskader enthält mehr als {max} Spielerinnen.",
   "Enter opponent manually": "Gegner manuell eingeben",
   "Opponent lineup": "Gegneraufstellung",

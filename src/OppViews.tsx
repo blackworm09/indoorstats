@@ -22,7 +22,7 @@ const defaultOppReplaces = (roles: OppRole[]) => {
   return middles.length ? middles : [2, 5];
 };
 
-export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current, setupTitle, backLabel, initialPendingLibero, editor, onPause }: {
+export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current, setupTitle, backLabel, backTeamName, initialPendingLibero, editor, onPause }: {
   current?: boolean;
   setNum: number; initial: OppLineup; onSave: (l: OppLineup) => void; onClose: (dirty?: boolean) => void;
   roster?: OpponentRosterPlayer[]; onBackToRoster?: (draft: OppLineupDraft) => void;
@@ -30,6 +30,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
   onPause?: (draft: OppLineupDraft) => void;
   setupTitle?: string;
   backLabel?: string;
+  backTeamName?: string;
   initialPendingLibero?: string;
 }) {
   const reapplyLiberoDefaults = useRef(editor?.reapplyReplacements ?? (!!setupTitle && initial.libero.mode !== 'none'
@@ -320,6 +321,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
         </div>
         <SetupActionBar notice={roster && <MatchRosterLimitNotice count={roster.length} />}
           navigation={setupTitle ? { back: onBackToRoster && <SetupLink target={backLabel ?? 'Opponent match roster'} direction="back"
+            teamName={backTeamName}
             className={buttonClass} onClick={() => onBackToRoster(editorSnapshot)} /> } : undefined}>
           {!setupTitle && onBackToRoster && <button className={buttonClass} onClick={() => onBackToRoster(editorSnapshot)}>{t('Opponent match roster')}</button>}
           <button onClick={() => canGo && onSave(lu)} disabled={!canGo} data-opp-go

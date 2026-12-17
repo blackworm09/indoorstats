@@ -125,7 +125,9 @@ describe('IDS-146 A2 prepared-match flow', () => {
     const render = (s:GameState) => renderToStaticMarkup(createElement(PreparedLineups,{state:s,onSaveOwn:()=>true,onSaveOpponent:()=>true,onClose:noop}));
     expect(render(state)).toContain('data-own-lineup');
     const ownConfirmed = confirmOwnPreparation(state,'A',ownLineup,true)!;
-    expect(render(ownConfirmed)).toContain('data-opp-lineup');
+    const opponent = render(ownConfirmed);
+    expect(opponent).toContain('data-opp-lineup');
+    expect(opponent).toContain('Back · Own starting lineup · Own');
   });
 });
 

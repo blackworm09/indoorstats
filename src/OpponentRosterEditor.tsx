@@ -62,7 +62,7 @@ export function OpponentMatchRoster({ draft, opponentName, onChange, onClose, on
   onClose: () => void;
   onHome?: () => void;
   onNext: () => void;
-  setup?: { onBack: () => void };
+  setup?: { onBack: () => void; ownTeamName: string };
 }) {
   const roster = selectedOpponentRoster(draft);
   const { selected } = draft;
@@ -99,8 +99,9 @@ export function OpponentMatchRoster({ draft, opponentName, onChange, onClose, on
         </div>
       </div>
       <SetupActionBar notice={<MatchRosterLimitNotice count={roster.length} />}
-        navigation={setup && { back: <SetupLink target="Own match roster" direction="back" onClick={setup.onBack} className={buttonClass} /> }}>
-        {setup ? <SetupLink target="Own starting lineup" direction="forward" onClick={onNext}
+        navigation={setup && { back: <SetupLink target="Own match roster" direction="back" teamName={setup.ownTeamName}
+          onClick={setup.onBack} className={buttonClass} /> }}>
+        {setup ? <SetupLink target="Own starting lineup" direction="forward" teamName={setup.ownTeamName} onClick={onNext}
           className={primaryClass} disabled={!validOpponentRoster(roster)} /> : <>
           {!onHome && <button onClick={onClose} className={buttonClass}>{t('Cancel')}</button>}
           <button onClick={onNext} className={`${primaryClass} max-w-full break-words`} disabled={!validOpponentRoster(roster)}>
