@@ -1,3 +1,4 @@
+import { formatPercent as pct } from './shared/ui/formatPercent';
 import { t } from './i18n';
 import { useMemo } from 'react';
 import { AlertTriangle, Download, RotateCcw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
@@ -22,7 +23,6 @@ interface ReportViewProps {
   onSetFilter: (set: number | null) => void;
 }
 
-const pct = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`);
 const share = (a: number, b: number) => (b ? a / b : null);
 
 // ---------- Analysis layout: card order and width, saved per device ----------
