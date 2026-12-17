@@ -171,7 +171,7 @@ describe('IDS-146 A3 Recent Matches and lifecycle entry points', () => {
     const resumed = openLocalData();
     expect(resumed.active).toEqual(active);
     expect(resumed.active?.lineups[2]).toBeUndefined();
-    expect(initialPreparationStep(resumed.active!)).toBeNull();
+    expect(initialPreparationStep(resumed.active!)).toBe('own');
     expect(rows(renderHome(resumed.active!, resumed.matches))[0]).toContain('data-recent-resume');
   });
 

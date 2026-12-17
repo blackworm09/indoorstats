@@ -90,8 +90,8 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
       setupTitle: '5/5 · Opponent starting lineup · Synthetic opponent',
       backLabel: 'Own starting lineup', backTeamName: 'Synthetic own team', onBackToRoster: () => {},
     }));
-    expect(own).toContain('Next · Opponent starting lineup · Synthetic opponent');
-    expect(opponent).toContain('Back · Own starting lineup · Synthetic own team');
+    expect(own).toContain('Opponent starting lineup · Synthetic opponent');
+    expect(opponent).toContain('Own starting lineup · Synthetic own team');
   });
 
   it('requires an explicit own-team choice when no team is marked as default', () => {

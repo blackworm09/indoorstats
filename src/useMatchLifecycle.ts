@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t } from './i18n';
 import { localDate } from './matchDate';
-import { confirmOpponentPreparation, confirmOwnPreparation, reconfirmPreparation } from './matchPreparation';
+import { confirmOpponentPreparation, confirmOwnPreparation, reconfirmPreparation, confirmSetOwnPreparation, confirmSetOpponentPreparation } from './matchPreparation';
 import { validPreparedMatch } from './preparedMatch';
 import { hasStoredMatch, storedMatchStatus, type openLocalData } from './storage';
 import type { GameState, OppLineup, Player, SetLineup, Team } from './types';
@@ -189,6 +189,17 @@ export function useMatchLifecycle(local: LocalData, match: Match, {
     return !!next && persistMatch(next);
   };
 
+  const confirmSetOwn = (id: string, lineup: SetLineup): boolean => {
+    if (gameState !== getSavedState() || storageFailed || !local.isLifecycleCurrent()) { notify(storageMessage); return false; }
+    const next = confirmSetOwnPreparation(gameState, id, lineup);
+    return !!next && persistMatch(next);
+  };
+  const confirmSetOpponent = (id: string, lineup: OppLineup): boolean => {
+    if (gameState !== getSavedState() || storageFailed || !local.isLifecycleCurrent()) { notify(storageMessage); return false; }
+    const next = confirmSetOpponentPreparation(gameState, id, lineup);
+    return !!next && persistMatch(next);
+  };
+
   const retryCleanup = () => {
     if (!canChangeMatches()) return;
     const remaining = local.legacyCleanupPending;
@@ -200,6 +211,6 @@ export function useMatchLifecycle(local: LocalData, match: Match, {
   return {
     matches, refreshMatches, matchExists, lifecycleBlocked, storageConflict, syncStorageConflict, cleanupFailed,
     pendingCleanup, retryCleanup, canChangeMatches, persistMatch, prepareMatch, prepareAndSaveMatch,
-    requestDeleteMatch, requestResumeSavedMatch, requestDeleteCreation, confirmPreparedOwn, confirmPreparedOpponent,
+    requestDeleteMatch, requestResumeSavedMatch, requestDeleteCreation, confirmPreparedOwn, confirmPreparedOpponent, confirmSetOwn, confirmSetOpponent,
   };
 }

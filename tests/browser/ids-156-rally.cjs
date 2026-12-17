@@ -126,7 +126,7 @@ async function check() {
     throw new Error(`Condition did not become true at ${pageUrl}: ${expression}`);
   };
   const element = (selector, label) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find(
-    el => el.getClientRects().length && !el.disabled${label === undefined ? '' : ` && el.textContent.trim() === ${JSON.stringify(label)}`}
+    el => el.getClientRects().length && !el.disabled${label === undefined ? '' : ` && (el.textContent.trim() === ${JSON.stringify(label)} || (el.closest("[data-setup-actions]") && ["Next", "Back", ""].some(direction => el.textContent.trim().startsWith((direction ? direction + " \u00b7 " : "") + ${JSON.stringify(label)} + " \u00b7 "))))`}
   )`;
   const tap = async (selector, label) => {
     const target = element(selector, label);
@@ -587,7 +587,7 @@ async function check() {
   assert.equal(failedCreation.successful.length, 1);
   await dismissOk();
   await evaluate('rallyCheck.then(check => { check.failWrites(false); check.confirmSetupTwice(); })');
-  await until('!!document.querySelector("[data-own-lineup]")');
+  await until('!!document.querySelector("[data-set-preparation]")');
   const prepared = await state();
   assert.equal(prepared.matchId, draft.id);
   assert.equal(prepared.opponentName, draft.manualOpponent);
@@ -849,6 +849,7 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   await goToRoster();
   await input(ownPlayer, 'Confirmed roster edit');
   await tap(actions, 'Own starting lineup');
+  await tap('[data-preparation-team="own"]');
   await tap('[data-own-lineup] [data-pos="1"]');
   await tap('[data-lineup-player-card="own"]:has([title="Confirmed roster edit"])');
   const prepared = await state();
@@ -858,7 +859,8 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
     ['Confirmed roster edit', 'own 2', 'own 3', 'own 4', 'own 5', 'own 6']);
   assert.deepEqual(prepared.events, []);
   assert.deepEqual(prepared.lineups, {});
-  await back('Own match roster');
+  await tap('[data-set-overview]');
+  await tap('[data-preparation-roster-back] button', 'Own match roster');
   assert.equal(await value(ownPlayer), 'Confirmed roster edit');
   assert.equal(await matchBytes(), preparedBytes);
   await fixtureCall('check.failWrites(true)');

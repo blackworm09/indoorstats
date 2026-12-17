@@ -22,8 +22,9 @@ const defaultOppReplaces = (roles: OppRole[]) => {
   return middles.length ? middles : [2, 5];
 };
 
-export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current, setupTitle, backLabel, backTeamName, initialPendingLibero, editor, onPause }: {
+export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBackToRoster, current, setupTitle, backLabel, backTeamName, initialPendingLibero, editor, onPause, preparation }: {
   current?: boolean;
+  preparation?: { onOverview: (draft: OppLineupDraft) => void; nextLabel: string; nextTeamName?: string };
   setNum: number; initial: OppLineup; onSave: (l: OppLineup) => void; onClose: (dirty?: boolean) => void;
   roster?: OpponentRosterPlayer[]; onBackToRoster?: (draft: OppLineupDraft) => void;
   editor?: OppLineupDraft;
@@ -56,7 +57,6 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
     phase: selectedPhase, reapplyReplacements: reapplyLiberoDefaults.current };
   const filled = lu.nums.filter(Boolean).length;
   const lib = lu.libero;
-  const ordinals = setupTitle ? opponentStartingOrdinals(lu) : [];
   // IDS-146 RV-B05: occupied starters remain visible, like own players.
   // Keep the existing current-court candidate restrictions.
   const allowStarterSwap = roster !== undefined && !current;
@@ -179,31 +179,10 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
         <div className="min-h-0 flex-1 flex flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-lineup-content>
         <section className="shrink-0 lg:w-[46%] lg:overflow-y-auto p-4 lg:p-7 flex flex-col gap-4 lg:gap-5 border-b lg:border-b-0 lg:border-r border-line">
           {current && <p className="text-sm text-mute">{t('Enter the current court positions.')}</p>}
-          <div className="border-t-[3px] border-secondary pt-4">
-            {COURT_LAYOUT.map((row, r) => (
-              <div key={r} className={`grid grid-cols-3 gap-2 ${r === 1 ? 'mt-4 pt-4 border-t border-dashed border-line' : ''}`}>
-                {row.map(pos => {
-                  const i = pos - 1;
-                  const n = lu.nums[i];
-                  const name = !current ? roster?.find(p => p.number === n)?.name.trim() : undefined;
-                  const active = slot === i;
-                  const isLib = anyLibero && lib.replaces.includes(i);
-                  const onClick = replaceMode
-                    ? () => setLib({ replaces: toggleReplacedSlotByRow(lib.replaces, i) })
-                    : () => { setSlot(i); setDraft(''); };
-                  return (
-                    <button key={pos} onClick={onClick} data-opp-pos={pos} data-libero-replaced={isLib ? '1' : '0'}
-                      className={`h-20 lg:h-24 rounded-lg flex flex-col items-center justify-center gap-0.5 ${active ? 'border-2 border-secondary' : isLib ? 'border-[1.5px] border-secondary bg-secondary/10' : n ? 'border border-line' : 'border border-dashed border-mute'}`}>
-                      <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
-                      {n ? <span title={name ? `#${n} ${name}` : undefined} className={`font-display font-bold leading-none truncate max-w-full px-1 ${name ? 'text-xl uppercase' : 'text-3xl'}`}>{name ? `#${n} ${name}` : n}</span>
-                        : <span className={`font-display text-2xl font-medium ${active ? 'text-secondary' : 'text-mute'}`}>+</span>}
-                      {n && <span data-opp-starting-role className={`font-display text-[11px] font-bold tracking-[0.1em] ${isLib ? 'text-secondary' : 'text-mute'}`}>{t(lu.roles[i])}{ordinals[i] ?? ''}{isLib ? ' · L ✓' : ''}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+          <OpponentStartingSix lineup={lu} roster={roster} current={current} showOrdinals={!!setupTitle}
+            activeSlot={slot} positionAction={i => replaceMode
+              ? () => setLib({ replaces: toggleReplacedSlotByRow(lib.replaces, i) })
+              : () => { setSlot(i); setDraft(''); }} />
         </section>
         <section className="min-w-0 flex-none p-4 lg:p-6 flex flex-col gap-3 lg:flex-1 lg:overflow-y-auto">
           {slot !== null ? (
@@ -320,14 +299,52 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
         </section>
         </div>
         <SetupActionBar notice={roster && <MatchRosterLimitNotice count={roster.length} />}
-          navigation={setupTitle ? { back: onBackToRoster && <SetupLink target={backLabel ?? 'Opponent match roster'} direction="back"
-            teamName={backTeamName}
+          navigation={preparation ? { back: <SetupLink data-set-overview target="Set overview" direction="back"
+            className={buttonClass} onClick={() => preparation.onOverview(editorSnapshot)} /> } : setupTitle ? { back: onBackToRoster && <SetupLink target={backLabel ?? 'Opponent match roster'} direction="back" arrowFirst teamName={backTeamName}
             className={buttonClass} onClick={() => onBackToRoster(editorSnapshot)} /> } : undefined}>
           {!setupTitle && onBackToRoster && <button className={buttonClass} onClick={() => onBackToRoster(editorSnapshot)}>{t('Opponent match roster')}</button>}
-          <button onClick={() => canGo && onSave(lu)} disabled={!canGo} data-opp-go
-            className={`${setupTitle ? 'min-w-24 px-4' : 'flex-1'} h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35`}>{filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}</button>
+          {setupTitle ? <SetupLink data-opp-go target={preparation?.nextLabel ?? 'Start set'} direction="forward" arrowFirst teamName={preparation?.nextTeamName}
+            onClick={() => canGo && onSave(lu)} disabled={!canGo}
+            className="min-h-14 px-3 rounded-lg bg-ink text-background font-display font-bold uppercase disabled:opacity-35" /> : <button onClick={() => canGo && onSave(lu)} disabled={!canGo} data-opp-go
+            className={`${setupTitle ? 'min-w-24 px-4' : 'flex-1'} h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35`}>{filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}</button>}
         </SetupActionBar>
       </motion.div>
     </div>
+  );
+}
+
+// Shared field presentation for the editor and read-only preparation card.
+export function OpponentStartingSix({ lineup: lu, roster, current, showOrdinals = false, activeSlot = null, positionAction }: {
+  lineup: OppLineup; roster?: OpponentRosterPlayer[]; current?: boolean; showOrdinals?: boolean;
+  activeSlot?: number | null; positionAction?: (slot: number) => (() => void) | undefined;
+}) {
+  const Tile = positionAction ? "button" : "div";
+  const lib = lu.libero;
+  const anyLibero = lib.mode !== "none" && !!(lib.rec || lib.def);
+  const ordinals = showOrdinals ? opponentStartingOrdinals(lu) : [];
+  return (
+  <div className="border-t-[3px] border-secondary pt-4">
+    {COURT_LAYOUT.map((row, r) => (
+      <div key={r} className={`grid grid-cols-3 gap-2 ${r === 1 ? 'mt-4 pt-4 border-t border-dashed border-line' : ''}`}>
+        {row.map(pos => {
+          const i = pos - 1;
+          const n = lu.nums[i];
+          const name = !current ? roster?.find(p => p.number === n)?.name.trim() : undefined;
+          const active = activeSlot === i;
+          const isLib = anyLibero && lib.replaces.includes(i);
+          const onClick = positionAction?.(i);
+          return (
+            <Tile key={pos} {...(positionAction ? { onClick } : {})} data-opp-pos={pos} data-libero-replaced={isLib ? '1' : '0'}
+              className={`h-20 lg:h-24 rounded-lg flex flex-col items-center justify-center gap-0.5 ${active ? 'border-2 border-secondary' : isLib ? 'border-[1.5px] border-secondary bg-secondary/10' : n ? 'border border-line' : 'border border-dashed border-mute'}`}>
+              <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
+              {n ? <span title={name ? `#${n} ${name}` : undefined} className={`font-display font-bold leading-none truncate max-w-full px-1 ${name ? 'text-xl uppercase' : 'text-3xl'}`}>{name ? `#${n} ${name}` : n}</span>
+                : <span className={`font-display text-2xl font-medium ${active ? 'text-secondary' : 'text-mute'}`}>+</span>}
+              {n && <span data-opp-starting-role className={`font-display text-[11px] font-bold tracking-[0.1em] ${isLib ? 'text-secondary' : 'text-mute'}`}>{t(lu.roles[i])}{ordinals[i] ?? ''}{isLib ? ' · L ✓' : ''}</span>}
+            </Tile>
+          );
+        })}
+      </div>
+    ))}
+  </div>
   );
 }

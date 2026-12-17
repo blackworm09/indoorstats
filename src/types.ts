@@ -244,9 +244,10 @@ export type SetupDraft = {
   teamRoster: Player[]; pool: Player[]; selected: string[]; nameDraft: string | null;
   opponent: OpponentDraft; opponentDirty: boolean; pendingOpponentLibero?: OpponentRosterPlayer;
   own?: OwnLineupDraft; opponentEditor?: OppLineupDraft;
+  preparationSide?: PreparedDraft['side'];
 };
 
-export type PreparedDraft = { side: 'own' | 'opponent'; own?: OwnLineupDraft; opponent?: OppLineupDraft };
+export type PreparedDraft = { side: 'overview' | 'own' | 'opponent'; own?: OwnLineupDraft; opponent?: OppLineupDraft };
 export type RallyEditor =
   | { kind: 'quick'; playerId: string }
   | { kind: 'opponent-change'; target: number | 'libero'; adding?: OpponentRosterPlayer }

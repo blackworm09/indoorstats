@@ -24,25 +24,25 @@ export function SetupActionBar({ children, notice, navigation }: {
   </footer>;
 }
 
-export function SetupLink({ target, direction, teamName, ...button }: {
+export function SetupLink({ target, direction, teamName, arrowFirst = false, disabled, ...button }: {
   target: string;
   direction: 'back' | 'forward';
+  arrowFirst?: boolean;
   teamName?: string;
   onClick: () => void;
   disabled?: boolean;
   className: string;
 }) {
   const label = teamName
-    ? t(direction === 'forward' ? 'Next · {target} · {team}' : 'Back · {target} · {team}', {
-      target: t(target), team: teamName,
-    })
+    ? arrowFirst ? `${t(target)} \u00b7 ${teamName}` : t(direction === 'forward' ? 'Next \u00b7 {target} \u00b7 {team}' : 'Back \u00b7 {target} \u00b7 {team}', { target: t(target), team: teamName })
     : t(target);
   const icon = 'size-5 shrink-0';
-  return <button {...button} type="button"
+  return <button disabled={disabled} {...button} type="button"
     className={`inline-flex items-center gap-2 text-start ${button.className}`}>
     {direction === 'back' && <ChevronLeft aria-hidden="true" className={icon} />}
+    {direction === 'forward' && arrowFirst && <ChevronRight aria-hidden="true" className={icon} />}
     <span className="min-w-0 wrap-anywhere">{label}</span>
-    {direction === 'forward' && <ChevronRight aria-hidden="true" className={icon} />}
+    {direction === 'forward' && !arrowFirst && <ChevronRight aria-hidden="true" className={icon} />}
   </button>;
 }
 

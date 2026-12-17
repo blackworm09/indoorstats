@@ -9,6 +9,7 @@ import {
 import { t } from './i18n';
 import { uid } from './eventId';
 import { captureOpponentLineup } from './opp';
+import { currentSetHasPlay } from './matchPreparation';
 import { validOpponentLineup, validOpponentRoster } from './opponentRoster';
 import { lineupIds, validLineup } from './roster';
 import { getSetEndWinner, isMatchOver, scoreForSet } from './scoring';
@@ -92,6 +93,7 @@ export function useLiveMatchActions(
   };
 
   const saveLineup = (lineup: SetLineup, scoutOpp: boolean) => {
+    if (currentSetHasPlay(getLatestState()) || getLatestState() !== gameState) return;
     if (needsOpponentLineup && (
       view !== 'track'
       || getLatestState() !== gameState

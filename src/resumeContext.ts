@@ -86,14 +86,15 @@ export function isSetupDraft(v: unknown): v is SetupDraft {
     && nullableText(v.manualOpponent) && text(v.opponentChoice) && text(v.newOpponentName) && text(v.acceptedNewName)
     && list(v.teamRoster, player) && list(v.pool, player) && list(v.selected, text) && nullableText(v.nameDraft)
     && oppRoster(v.opponent) && typeof v.opponentDirty === 'boolean' && optional(v.pendingOpponentLibero, player)
-    && optional(v.own, own) && (v.step !== 5 || own(v.own)) && optional(v.opponentEditor, opponent);
+    && optional(v.own, own) && (v.step !== 5 || own(v.own)) && optional(v.opponentEditor, opponent)
+    && optional(v.preparationSide, side => side === 'overview' || side === 'own' || side === 'opponent');
 }
 
 export function isResumeLocation(v: unknown): v is ResumeLocation {
   if (!object(v)) return false;
   switch (v.page) {
     case 'setup': return isSetupDraft(v.draft);
-    case 'starting': return object(v.draft) && (v.draft.side === 'own' || v.draft.side === 'opponent')
+    case 'starting': return object(v.draft) && (v.draft.side === 'overview' || v.draft.side === 'own' || v.draft.side === 'opponent')
       && optional(v.draft.own, own) && optional(v.draft.opponent, opponent);
     case 'analysis': return analysis(v);
     case 'live':

@@ -3,6 +3,7 @@ import { activePlayers, validLineup } from './roster';
 import { validOpponentLineup, validOpponentRoster } from './opponentRoster';
 import { validPreparedMatch } from './preparedMatch';
 import { currentSetNumber, isMatchOver } from './scoring';
+import { defaultLineup } from './court';
 
 // IDS-146: the new prepared-match flow must never overwrite a played set, pending rally,
 // or the first-serve decision of a match already entered through the live screen.
@@ -14,13 +15,11 @@ export function canEditPreparation(state: GameState): boolean {
 }
 
 const ownReady = (state: GameState) => !!state.lineups[1] && validLineup(state.lineups[1], activePlayers(state));
-const opponentReady = (state: GameState) => !state.oppScout || (!!state.oppLineups?.[1]
-  && validOpponentRoster(state.oppRoster ?? []) && validOpponentLineup(state.oppLineups[1], state.oppRoster ?? []));
 
 export function initialPreparationStep(state: GameState): 'own' | 'opponent' | null {
-  if (!canEditPreparation(state)) return null;
-  if (!ownReady(state)) return 'own';
-  return opponentReady(state) ? null : 'opponent';
+  if (!canEditSetPreparation(state)) return null;
+  if (!setOwnReady(state)) return 'own';
+  return setOpponentReady(state) ? null : 'opponent';
 }
 
 // Back within the original setup can re-confirm rosters of the same unplayed match.
@@ -47,6 +46,54 @@ export function confirmOpponentPreparation(state: GameState, id: string, lineup:
     || !validOpponentRoster(roster) || !validOpponentLineup(lineup, roster)
     || Object.keys(state.oppLineups ?? {}).length) return null;
   return { ...state, oppLineups: { 1: { ...lineup, capture: { kind: 'start' } } } };
+}
+
+// IDS-136: use the existing event/capture boundary. An empty rally contains no recorded action.
+export function currentSetHasPlay(state: GameState): boolean {
+  const set = currentSetNumber(state);
+  return state.events.some(event => event.set === set)
+    || (state.pending?.set === set && (state.pending.actions.length > 0 || state.pending.history.length > 0))
+    || state.lastRally?.set === set;
+}
+
+export function canEditSetPreparation(state: GameState): boolean {
+  const set = currentSetNumber(state);
+  return !!state.matchId && set <= 5 && !isMatchOver(state.sets)
+    && (!state.oppScout || state.oppRoster?.length !== 0) && !currentSetHasPlay(state);
+}
+
+export function setOwnReady(state: GameState): boolean {
+  const lineup = state.lineups[currentSetNumber(state)];
+  return !!lineup && validLineup(lineup, activePlayers(state));
+}
+
+function validSetOpponent(state: GameState, lineup: OppLineup): boolean {
+  const roster = state.oppRoster;
+  if (roster !== undefined) return validOpponentRoster(roster) && validOpponentLineup(lineup, roster);
+  // Older manual-opponent matches use number-based input without a roster.
+  return lineup.nums.length === 6 && lineup.nums.every(Boolean)
+    && lineup.roles.length === 6 && (lineup.libero.mode === 'none' || (!!lineup.libero.rec
+      && (lineup.libero.mode !== 'two' || (!!lineup.libero.def && lineup.libero.rec !== lineup.libero.def))
+      && lineup.libero.replaces.length > 0));
+}
+
+export function setOpponentReady(state: GameState): boolean {
+  const lineup = state.oppLineups?.[currentSetNumber(state)];
+  return !state.oppScout || (!!lineup && validSetOpponent(state, lineup));
+}
+
+export function confirmSetOwnPreparation(state: GameState, id: string, lineup: SetLineup): GameState | null {
+  if (state.matchId !== id || !canEditSetPreparation(state) || !validLineup(lineup, activePlayers(state))) return null;
+  const set = currentSetNumber(state);
+  const firstServe = (state.lineups[set] ?? defaultLineup(state, set)).firstServe;
+  const confirmed = { ...lineup, firstServe };
+  return { ...state, lineups: { ...state.lineups, [set]: confirmed }, templateLineup: confirmed, pending: null };
+}
+
+export function confirmSetOpponentPreparation(state: GameState, id: string, lineup: OppLineup): GameState | null {
+  if (state.matchId !== id || !state.oppScout || !canEditSetPreparation(state) || !validSetOpponent(state, lineup)) return null;
+  const set = currentSetNumber(state);
+  return { ...state, oppLineups: { ...state.oppLineups, [set]: { ...lineup, capture: { kind: 'start' } } } };
 }
 
 // IDS-146 RV-B04: an enabled opponent scout requires a confirmed

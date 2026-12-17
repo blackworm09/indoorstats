@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type {
   GameState, OppLineup, OpponentDraft, OpponentRosterPlayer, Player, SetLineup, Team,
-  StartingLineupEditor, OppLineupDraft, OwnLineupDraft, SetupDraft,
+  StartingLineupEditor, OppLineupDraft, OwnLineupDraft, SetupDraft, PreparedDraft,
 } from './types';
 import { newId } from './storage';
 import { localDate, validMatchDate } from './matchDate';
@@ -16,6 +16,8 @@ export const NEW_OPPONENT = 'new';
 export type SetupProps = PreparationSaves & {
   teams: Team[];
   initial?: SetupDraft;
+  preparedState?: GameState;
+  onCompletePreparation?: () => void;
   onPause?: (draft: SetupDraft) => void;
   prepare: (team: Team, players: Player[], opponent: string, date: string) => GameState;
   renameTeam: (team: Team, name: string) => boolean;
@@ -28,6 +30,7 @@ export function useSetupController({
   teams, prepare, renameTeam, addTeam, onPrepare, onSaveOwn, onSaveOpponent, onClose, initial, onPause,
 }: SetupProps) {
   const [step, setStep] = useState(initial?.step ?? 1);
+  const [preparationSide, setPreparationSide] = useState<PreparedDraft['side']>(initial?.preparationSide ?? (initial?.step === 5 ? 'opponent' : initial?.own ? 'own' : 'overview'));
   const [matchId] = useState(() => initial?.id ?? newId('m'));
   const [committedDraft, setCommittedDraft] = useState<string | null>(null);
   const [confirmedOwn, setConfirmedOwn] = useState<SetLineup | null>(null);
@@ -122,15 +125,16 @@ export function useSetupController({
     });
   }
 
-  function pauseSetup(own?: OwnLineupDraft, opponentSheet?: OppLineupDraft) {
+  function pauseSetup(own?: OwnLineupDraft, opponentSheet?: OppLineupDraft, preparation?: PreparedDraft) {
     onPause?.({ id: matchId, step, pick, scouting, date, manualOpponent, opponentChoice, newOpponentName,
       acceptedNewName, teamRoster, pool, selected, nameDraft, opponent: opponentDraft, opponentDirty,
       pendingOpponentLibero: opponentPendingLibero,
-      own: own ?? (draftLineup ? { lineup: draftLineup, editor: ownLineupEditor ?? {
+      own: preparation ? preparation.own : own ?? (draftLineup ? { lineup: draftLineup, editor: ownLineupEditor ?? {
         libMode: draftLineup.libero2Id ? 2 : draftLineup.liberoId ? 1 : 0,
         pendingLibero: null, customLiberoReplaces: hasCustomLiberoReplaces(draftLineup, roster), pendingLiberoReplaces: [],
       } } : undefined),
-      opponentEditor: opponentSheet ?? opponentEditor,
+      opponentEditor: preparation ? preparation.opponent : opponentSheet ?? opponentEditor,
+      preparationSide: preparation?.side ?? preparationSide,
     });
   }
   function requestClose() {
@@ -148,6 +152,7 @@ export function useSetupController({
     const draft = preparedDraft();
     if (!draft || !onPrepare(draft)) return;
     setCommittedDraft(JSON.stringify(draft));
+    setPreparationSide('overview');
     setStep(scouting ? 4 : 3);
   }
   function requestLineupClose(lineupDirty = false) {
@@ -260,6 +265,16 @@ export function useSetupController({
   const pendingOpponentLibero = opponentPlayers.find(p => p.id === opponentPendingLibero?.id
     && p.role === 'libero' && p.number === opponentPendingLibero.number)?.number;
 
+  function backFromPreparation(draft: PreparedDraft) {
+    setDraftLineup(draft.own?.lineup ?? null);
+    setOwnLineupEditor(draft.own?.editor);
+    setOpponentEditor(draft.opponent);
+    setOpponentDraft(prev => ({ ...prev, lineup: draft.opponent?.lineup ?? null }));
+    setOpponentPendingLibero(selectedOpponentRoster(opponentDraft).find(p => p.role === 'libero' && p.number === draft.opponent?.pending));
+    setPreparationSide('overview');
+    setStep(scouting ? 3 : 2);
+  }
+
   function backFromOpponentLineup(editor: NonNullable<OppLineupDraft>) {
     setOpponentEditor(editor);
     setOpponentDraft(prev => ({ ...prev, lineup: editor.lineup }));
@@ -295,7 +310,7 @@ export function useSetupController({
   }
 
   return {
-    step, total, team, pick, scouting, opponentChoice, opponentChoices, creatingOpponent,
+    step, total, team, pick, scouting, opponentChoice, opponentChoices, creatingOpponent, preparationSide, matchId,
     opponentName, manualName, newOpponentName, date, pool, roster, selected, teamRoster, teamSaveError,
     opponentDraft, opponentEditor, opponentPlayers, pendingOpponentLibero, draftLineup, ownLineupEditor,
     nameDraft, nameError, confirmation,
@@ -309,6 +324,7 @@ export function useSetupController({
     backToDetails: () => setStep(1),
     backToOwnRoster: () => setStep(2),
     backFromOpponentLineup, saveOpponentLineup, backFromOwnLineup, saveOwnLineup,
+    backFromPreparation, pausePreparation: onPause && ((draft: PreparedDraft) => pauseSetup(undefined, undefined, draft)),
     pauseOwnLineup: onPause && ((draft: OwnLineupDraft) => pauseSetup(draft)),
     pauseOpponentLineup: onPause && ((draft: OppLineupDraft) => pauseSetup(undefined, draft)),
   };
