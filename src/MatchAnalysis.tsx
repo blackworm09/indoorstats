@@ -1,4 +1,4 @@
-import { matchIdentity } from './Home';
+import { matchIdentity } from './matchIdentity';
 import QuickAnalysisView from './QuickAnalysisView';
 import ReportView from './ReportView';
 import { t } from './i18n';

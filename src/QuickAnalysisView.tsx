@@ -1,3 +1,4 @@
+import { formatPercent as pct } from './shared/ui/formatPercent';
 import { useMemo, type ReactNode } from 'react';
 import { attackBreakdown, attackByPhase, passRows, serveRows, setterRows, winLoss } from './analysis';
 import { N_MIN, type EffLine } from './alerts';
@@ -18,7 +19,6 @@ type Props = {
   completedSet: number | null;
 };
 
-const pct = (value: number | null) => value === null ? '–' : `${Math.round(value * 100)}%`.replace('-', '−');
 const share = (count: number, total: number) => total ? count / total : null;
 const tone = (value: number | null) => value === null || value === 0 ? '' : value < 0 ? 'text-bad' : 'text-good';
 const attackTone = (line?: EffLine) => {

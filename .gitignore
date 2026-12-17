@@ -1,3 +1,15 @@
 node_modules/
 dist/
 .DS_Store
+
+# Local secrets and exports (IDS-103, SEC-03)
+# Never commit real credentials, tokens or player data.
+# .gitignore does not protect files that are already tracked.
+# Vite exposes every VITE_* variable to the browser: never put secrets in them.
+# A .env.example may be committed, with placeholders only.
+.env
+.env.*
+!.env.example
+.envrc
+.secrets/
+/local-exports/

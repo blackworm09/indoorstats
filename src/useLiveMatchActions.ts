@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { emptyOpponentDraft } from './OpponentRosterEditor';
+import { emptyOpponentDraft } from './opponentDraft';
 import { computeAlerts } from './alerts';
 import type { courtState } from './court';
 import {
