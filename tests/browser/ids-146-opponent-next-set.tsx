@@ -317,6 +317,7 @@ async function main() {
           true, async () => {
             const before = fixture(set, true);
             await start(lang, before);
+            if (visible('[data-set-preparation]')) { click('[data-preparation-team="own"]'); await tick(); }
 
             click('[data-lineup-go]');
             await tick();
@@ -333,12 +334,14 @@ async function main() {
         true, async () => {
           const before = fixture(2, true, true);
           await start(lang, before);
+          if (visible('[data-set-preparation]')) { click('[data-preparation-team="opponent"]'); await tick(); }
           await confirmOpponent(2, before);
         });
 
       await check(`${lang} CONTROL scouting disabled`,
         false, async () => {
           await start(lang, fixture(2, false));
+          if (visible('[data-set-preparation]')) { click('[data-preparation-team="own"]'); await tick(); }
 
           click('[data-lineup-go]');
           await tick();

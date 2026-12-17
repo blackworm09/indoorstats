@@ -306,9 +306,9 @@ async function main() {
         await start(lang, before);
         await resume();
 
-        requireLive();
-        expect(visible('[data-own-lineup]'),
-          'Next-set preparation was skipped');
+        if (red) requireLive();
+        expect(visible('[data-set-preparation]'), 'Next-set overview was skipped');
+        expect(visible('[data-preparation-team="own"]'), 'Missing own preparation option');
         sameCanonical(before);
       });
 
@@ -436,8 +436,8 @@ async function main() {
           await start(lang, before);
           await resume();
 
-          expect(visible('[data-opp-lineup]'),
-            'Required opponent preparation skipped');
+          expect(visible('[data-set-preparation]'), 'Required opponent overview skipped');
+          expect(visible('[data-preparation-team="opponent"]'), 'Missing opponent preparation option');
           sameCanonical(before);
         });
 

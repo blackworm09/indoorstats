@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import type { Team } from './types';
 import { buttonClass, inputClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
 import { LineupSheet } from './Lineup';
+import { PreparedLineups } from './PreparedLineups';
 import { emptyStartingLineup } from './court';
 import { OpponentMatchRoster } from './OpponentRosterEditor';
 import { OppLineupSheet } from './OppViews';
@@ -45,7 +46,7 @@ function TeamSelect({ side, value, onChange, children }: {
 export function Setup(props: SetupProps) {
   const { teams, onPause } = props;
   const {
-    step, total, team, pick, scouting, opponentChoice, opponentChoices, creatingOpponent,
+    step, total, team, pick, scouting, opponentChoice, opponentChoices, creatingOpponent, preparationSide, matchId,
     opponentName, manualName, newOpponentName, date, pool, roster, selected, teamRoster, teamSaveError,
     opponentDraft, opponentEditor, opponentPlayers, pendingOpponentLibero, draftLineup, ownLineupEditor,
     nameDraft, nameError, confirmation,
@@ -55,7 +56,7 @@ export function Setup(props: SetupProps) {
     addOpponentTeamPlayer, changeOpponentTeamPlayer, removeOpponentTeamPlayer, changeOpponentRoster,
     changeName, saveName, requestClose, requestLineupClose, cancelConfirmation, applyConfirmation,
     backToDetails, backToOwnRoster, backFromOpponentLineup, saveOpponentLineup, backFromOwnLineup, saveOwnLineup,
-    pauseOwnLineup, pauseOpponentLineup,
+    pauseOwnLineup, pauseOpponentLineup, backFromPreparation, pausePreparation,
   } = useSetupController(props);
   const confirmDialog = useRosterDialogFocus(confirmation !== null);
   const confirmBackdrop = useBackdropCancel(cancelConfirmation);
@@ -96,6 +97,17 @@ export function Setup(props: SetupProps) {
         onChange={changeOpponentRoster}
         setup={{ onBack: backToOwnRoster, ownTeamName: teamName }} onNext={confirmRosters} />
     </div>;
+  } else if (props.preparedState?.matchId === matchId && props.onCompletePreparation && team
+    && (step === 5 || step === 4 || (step === 3 && !scouting))) {
+    const state = props.preparedState;
+    screen = <PreparedLineups key={state.matchId} state={state}
+      initial={{ side: preparationSide, own: draftLineup && ownLineupEditor ? { lineup: draftLineup, editor: ownLineupEditor } : undefined,
+        opponent: opponentEditor }}
+      onSaveOwn={props.onSaveOwn} onSaveOpponent={props.onSaveOpponent} onComplete={props.onCompletePreparation}
+      onPause={pausePreparation} onClose={props.onClose}
+      backToRoster={!state.oppLineups?.[1] ? {
+        label: scouting ? 'Opponent match roster' : 'Own match roster', onBack: backFromPreparation,
+      } : undefined} />;
   } else if (step === 5 && team && draftLineup) {
     const title = `${t('Opponent starting lineup')} · ${opponentName}`;
     screen = <div ref={opponentDialog} role="dialog" aria-modal="true" tabIndex={-1} aria-label={title}>

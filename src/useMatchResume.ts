@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { t } from './i18n';
-import { canEditPreparation, initialPreparationStep } from './matchPreparation';
+import { canEditPreparation, canEditSetPreparation, initialPreparationStep } from './matchPreparation';
 import { analysisResumeLocation, bindRestoredLive, consumeRestoredEditor, readRestoredLive, resumeLocation, type RestoredLiveSnapshot } from './resumeContext';
 import { currentSetNumber, isMatchOver } from './scoring';
 import type { openLocalData } from './storage';
@@ -52,6 +52,7 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
   };
 
   function resetResume() {
+    setRestoredPreparation(undefined);
     setRestoredLive(undefined);
     rallySelection.current = undefined;
     setAnalysisMode('detail');
@@ -119,6 +120,14 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
       setView('setup');
       return 'setup';
     }
+    if (!finished && canEditSetPreparation(next) && saved?.page === 'live'
+      && (saved.editor?.kind === 'own' || saved.editor?.kind === 'opponent') && preferLive) {
+      setRestoredPreparation(saved.editor.kind === 'own'
+        ? { side: 'own', own: saved.editor.draft }
+        : { side: 'opponent', opponent: saved.editor.draft });
+      setView('starting');
+      return 'starting';
+    }
     if (!finished && saved?.page === 'live' && (!preparation || saved.analysis)) {
       setRestoredLive(bindRestoredLive(next, saved));
       rallySelection.current = saved.selection;
@@ -135,8 +144,13 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
         return 'report';
       }
     }
-    if (!finished && preparation) {
+    if (!finished && (preparation || (saved?.page === 'starting' && canEditSetPreparation(next)))) {
       if (saved?.page === 'starting') setRestoredPreparation(saved.draft);
+      else if (saved?.page === 'live' && saved.editor?.kind === 'own') {
+        setRestoredPreparation({ side: 'own', own: saved.editor.draft });
+      } else if (saved?.page === 'live' && saved.editor?.kind === 'opponent') {
+        setRestoredPreparation({ side: 'opponent', opponent: saved.editor.draft });
+      }
       setView('starting');
       return 'starting';
     }
@@ -324,7 +338,7 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
     showConfig, setShowConfig, showLineup, setShowLineup, showOppLineup, setShowOppLineup,
     opponentDraft, setOpponentDraft, restoredSetup, restoredPreparation, restoredLive,
     rallyResumeVersion, recordRallySelection, reportMatchId, analysisMode, analysisSet, setAnalysisSet, betweenSets,
-    resetResume, clearRestoredSetup, clearRestoredLive, consumeEditor,
+    resetResume, clearRestoredSetup, clearRestoredLive, consumeEditor, setRestoredPreparation,
     openMatch, selectReportMatch, restoreMatchLocation, resumeTracking, resumeCurrentMatch, openLiveAnalysis, showAnalysis,
     resumeCreation, newMatch, pauseHome, pauseSetup, pauseActive, pauseLive, dismissRestoredRallyEditor,
     protectedRosterVisit, pauseRoster, closeRoster,

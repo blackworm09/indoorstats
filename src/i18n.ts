@@ -13,6 +13,12 @@ export function t(s: string, vars?: Record<string, string | number>): string {
 }
 
 export const DE: Record<string, string> = {
+  "Set overview": "Satzübersicht",
+  "Starting lineup": "Startaufstellung",
+  "Start set": "Satz starten",
+  "Confirmed": "Bestätigt",
+  "Not confirmed": "Nicht bestätigt",
+  "Draft": "Entwurf",
   "Press Escape in a player field to reach other controls with Tab.": "Im Spielerinnenfeld Escape drücken, um mit Tab zu den übrigen Bedienelementen zu gelangen.",
   "Enter a team name.": "Gib einen Mannschaftsnamen ein.",
   "Select a team": "Mannschaft auswählen",

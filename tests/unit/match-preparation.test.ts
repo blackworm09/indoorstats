@@ -3,10 +3,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { GameState, OppLineup, SetLineup } from '../../src/types';
 import { openLocalData } from '../../src/storage';
-import { initialPreparationStep, reconfirmPreparation, confirmOwnPreparation, confirmOpponentPreparation, requiresOpponentPreparation } from '../../src/matchPreparation';
+import { initialPreparationStep, reconfirmPreparation, confirmOwnPreparation, confirmOpponentPreparation, requiresOpponentPreparation, canEditSetPreparation, confirmSetOwnPreparation, confirmSetOpponentPreparation } from '../../src/matchPreparation';
 import { Home } from '../../src/Home';
 import { PreparedLineups } from '../../src/PreparedLineups';
-import { makeGame, point } from '../fixtures/game';
+import { makeGame, point, attack } from '../fixtures/game';
 
 const ownLineup: SetLineup = { ...makeGame().lineups[1], firstServe: null };
 const opponentRoster = makeGame().players.map(p => ({ ...p, id: `opp-${p.id}` }));
@@ -98,11 +98,12 @@ describe('IDS-146 A2 prepared-match flow', () => {
       {...confirmed,lineups:{1:{...ownLineup,firstServe:'own' as const}}},
       {...confirmed,setHistory:[{own:25,opponent:20}],sets:{own:1,opponent:0}}];
     for (const state of states) {
-      expect(initialPreparationStep(state)).toBeNull();
+      // The creation-only contract is retained. IDS-136 permits preparation before actual actions in the current set.
       expect(confirmOwnPreparation(state,'A',ownLineup,true)).toBeNull();
       expect(confirmOpponentPreparation(state,'A',opponentLineup)).toBeNull();
       expect(reconfirmPreparation(state,draft('A',true))).toBeNull();
     }
+    expect(initialPreparationStep(states[0])).toBeNull();
     expect(initialPreparationStep(makeGame())).toBeNull();
   });
 
@@ -122,12 +123,14 @@ describe('IDS-146 A2 prepared-match flow', () => {
     const home = renderToStaticMarkup(createElement(Home,{state,matches:[],lifecycleBlocked:false,
       onResume:noop,onResumeSaved:noop,onDelete:noop,onNew:noop,onOpen:noop,onTeam:noop,onSettings:noop,onHistory:noop}));
     expect(home).toContain('Prepared match'); expect(home).toContain('data-resume-btn');
-    const render = (s:GameState) => renderToStaticMarkup(createElement(PreparedLineups,{state:s,onSaveOwn:()=>true,onSaveOpponent:()=>true,onClose:noop}));
-    expect(render(state)).toContain('data-own-lineup');
+    const render = (s:GameState) => renderToStaticMarkup(createElement(PreparedLineups,{state:s,onSaveOwn:()=>true,onSaveOpponent:()=>true,onClose:noop,onComplete:noop}));
+    expect(render(state)).toContain('data-set-preparation');
+    expect(render(state)).toContain('data-preparation-team="own"');
+    expect(render(state)).toContain('data-preparation-team="opponent"');
     const ownConfirmed = confirmOwnPreparation(state,'A',ownLineup,true)!;
-    const opponent = render(ownConfirmed);
-    expect(opponent).toContain('data-opp-lineup');
-    expect(opponent).toContain('Back · Own starting lineup · Own');
+    expect(render(ownConfirmed)).toContain('Confirmed');
+    expect(render(ownConfirmed)).toContain('Not confirmed');
+    expect(render(ownConfirmed)).toContain('Opponent starting lineup');
   });
 });
 
@@ -237,5 +240,66 @@ describe('IDS-146 RV-B04 subsequent opponent preparation', () => {
     const state = draft('A', true);
     expect(requiresOpponentPreparation(state)).toBe(false);
     expect(initialPreparationStep(state)).toBe('own');
+  });
+});
+
+describe('IDS-136 shared set preparation', () => {
+  function stateFor(set: number, scouting = true): GameState {
+    const history = Array.from({ length: set - 1 }, (_, i) =>
+      i % 2 === 0 ? { own: 25, opponent: 10 } : { own: 10, opponent: 25 });
+    return {
+      ...draft('test', scouting),
+      setHistory: history,
+      sets: { own: history.filter(s => s.own > s.opponent).length, opponent: history.filter(s => s.own < s.opponent).length },
+      events: history.map((_, i) => point('past-' + i, 'own', i + 1)),
+      lineups: Object.fromEntries(history.map((_, i) => [i + 1, { ...ownLineup, firstServe: i % 2 ? 'own' : 'opponent' }])),
+      oppLineups: Object.fromEntries(history.map((_, i) => [i + 1, opponentLineup])),
+    };
+  }
+  it.each([1, 2, 3, 4, 5])('accepts both orders and preserves earlier sets in set %i', set => {
+    const before = stateFor(set);
+    const expectedFirstServe = set === 1 || set === 5 ? null : set % 2 ? 'opponent' : 'own';
+    const ownFirst = confirmSetOwnPreparation(before, 'test', ownLineup)!;
+    expect(initialPreparationStep(ownFirst)).toBe('opponent');
+    const oppFirst = confirmSetOpponentPreparation(before, 'test', opponentLineup)!;
+    expect(initialPreparationStep(oppFirst)).toBe('own');
+    const after = confirmSetOwnPreparation(oppFirst, 'test', ownLineup)!;
+    expect(after).toEqual(confirmSetOpponentPreparation(ownFirst, 'test', opponentLineup));
+    expect(initialPreparationStep(after)).toBeNull();
+    expect(after.lineups[set].firstServe).toBe(expectedFirstServe);
+    expect(after.events).toEqual(before.events);
+    expect(after.setHistory).toEqual(before.setHistory);
+    for (let n = 1; n < set; n++) {
+      expect(after.lineups[n]).toEqual(before.lineups[n]);
+      expect(after.oppLineups?.[n]).toEqual(before.oppLineups?.[n]);
+    }
+    expect(after.oppLineups?.[set].capture).toEqual({ kind: 'start' });
+  });
+
+  it('can confirm an own-only set and protects a played set from both editors', () => {
+    const state = stateFor(2, false);
+    const own = confirmSetOwnPreparation(state, 'test', ownLineup)!;
+    expect(initialPreparationStep(own)).toBeNull();
+    expect(confirmSetOpponentPreparation(own, 'test', opponentLineup)).toBeNull();
+    const played = { ...stateFor(2), events: [point('already played', 'own', 2)] };
+    expect(canEditSetPreparation(played)).toBe(false);
+    expect(confirmSetOwnPreparation(played, 'test', ownLineup)).toBeNull();
+    expect(confirmSetOpponentPreparation(played, 'test', opponentLineup)).toBeNull();
+  });
+
+  it('allows changing the starting positions after serve preselection, but protects a begun rally', () => {
+    const state = stateFor(1);
+    const confirmed = confirmSetOwnPreparation(state, 'test', ownLineup)!;
+    const pending = { id: 'r', set: 1, servingTeam: 'own', step: 'our_serve', actions: [], history: [] } as NonNullable<GameState['pending']>;
+    const preselected = { ...confirmed, lineups: { 1: { ...confirmed.lineups[1], firstServe: 'own' as const } }, pending };
+    expect(canEditSetPreparation(preselected)).toBe(true);
+    const changed = { ...ownLineup, positions: ['B','A','C','D','E','F'] };
+    const next = confirmSetOwnPreparation(preselected, 'test', changed)!;
+    expect(next.lineups[1].positions).toEqual(changed.positions);
+    expect(next.lineups[1].firstServe).toBe('own');
+    expect(next.pending).toBeNull();
+    const started = { ...preselected, pending: { ...pending, actions: [attack('action', 'play', null, 1)] } };
+    expect(confirmSetOwnPreparation(started, 'test', changed)).toBeNull();
+    expect(confirmSetOpponentPreparation(started, 'test', opponentLineup)).toBeNull();
   });
 });
