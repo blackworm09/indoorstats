@@ -4,6 +4,7 @@ import { pointWinner, terminalPoints } from './pointDistribution';
 import type { GameState, TeamSide } from './types';
 import { scoreForSet } from './scoring';
 import { setterPositions } from './setterLineup';
+import { lightRotationTrack } from './opponentRotation';
 
 type Tally = { won: number; total: number };
 type Phase = 'so' | 'bp';
@@ -61,6 +62,11 @@ export function quickPoints(state: GameState, set: number | null) {
     boundary === null ? null : [...replayIndices.keys()].filter(index => index < boundary).length,
   ] as const));
   const rotations = new Map<number, QuickRotation>();
+  // IDS-161: without a captured lineup the light input supplies their rotation.
+  const light = new Map(analysisSets(state).map(number => [number, lightRotationTrack(state, number).before] as const));
+  // IDS-162: our rotation per rally, or per event for older data without rally IDs.
+  const ownByRally = new Map<string, number | null>();
+  const ownByIndex = new Map<number, number | null>();
   let unknownRotation = 0;
   let unknownOpponent = 0;
 
@@ -69,6 +75,7 @@ export function quickPoints(state: GameState, set: number | null) {
     if (winnerConflicts.has(index)) {
       previous.set(event.set, null);
       lastConflict.set(event.set, index);
+      if (event.rallyId) ownByRally.set(`${event.set}:${event.rallyId}`, null);
       return;
     }
     const point = points.get(index);
@@ -93,8 +100,11 @@ export function quickPoints(state: GameState, set: number | null) {
     const opponentUncertain = boundary == null ||
       (uncertainRotation?.team === 'opponent' && uncertainRotation.index >= boundary) ||
       (conflictIndex !== undefined && conflictIndex >= boundary);
-    const opponentRotation = captured && opponent.has && !opponentUncertain
+    const fullRotation = captured && opponent.has && !opponentUncertain
       && opponent.roles.filter(role => role === 'S').length === 1 ? opponent.rotation : null;
+    const opponentRotation = captured ? fullRotation : light.get(event.set)?.get(index)?.rotation ?? null;
+    if (event.rallyId) ownByRally.set(`${event.set}:${event.rallyId}`, ownRotation);
+    else ownByIndex.set(index, ownRotation);
 
     if (ownRotation === null) {
       unknownRotation++;
@@ -121,7 +131,16 @@ export function quickPoints(state: GameState, set: number | null) {
     previous.set(event.set, winner);
   });
 
-  return { phaseTotals, rotations: [...rotations.values()], unknownRotation, unknownOpponent };
+  // Older actions without a rally ID belong to the next point, unless the court changed in between.
+  const nextPoint = new Map<number, number | null>();
+  for (let index = state.events.length - 1; index >= 0; index--) {
+    const event = state.events[index];
+    if (event.kind === 'sub' || event.kind === 'rotate') nextPoint.set(event.set, null);
+    else if (!event.rallyId && points.has(index)) nextPoint.set(event.set, ownByIndex.get(index) ?? null);
+    else if (!event.rallyId && event.kind === 'stat') ownByIndex.set(index, nextPoint.get(event.set) ?? null);
+  }
+
+  return { phaseTotals, rotations: [...rotations.values()], unknownRotation, unknownOpponent, ownByRally, ownByIndex };
 }
 
 export function rotationExtremes(rows: QuickRotation[]) {

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { t } from './i18n';
-import { canEditPreparation, canEditSetPreparation, initialPreparationStep } from './matchPreparation';
+import { canEditPreparation, canEditSetPreparation, setOwnReady, initialPreparationStep } from './matchPreparation';
 import { analysisResumeLocation, bindRestoredLive, consumeRestoredEditor, readRestoredLive, resumeLocation, type RestoredLiveSnapshot } from './resumeContext';
 import { currentSetNumber, isMatchOver } from './scoring';
 import type { openLocalData } from './storage';
@@ -151,6 +151,11 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
       } else if (saved?.page === 'live' && saved.editor?.kind === 'opponent') {
         setRestoredPreparation({ side: 'opponent', opponent: saved.editor.draft });
       }
+      setView('starting');
+      return 'starting';
+    }
+    // IDS-162: a reload during the set break returns to the confirmed lineup sheet, not into the unplayed set.
+    if (!finished && !saved && setOwnReady(next) && canEditSetPreparation(next)) {
       setView('starting');
       return 'starting';
     }

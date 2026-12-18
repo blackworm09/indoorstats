@@ -8,6 +8,9 @@ import { uid } from './eventId';
 import { CourtState, positionOf } from './court';
 import { oppActive, oppCourt, OppCourt, OppPick, reconcileOppPick, validOppSelection, oppReceptionStepKey } from './opp';
 import { OppCourtTiles } from './OpponentLiveViews';
+import { DoubleSwitchButton, OpponentLightCourt } from './OpponentLightRotation';
+import { lightRotationTrack } from './opponentRotation';
+import { currentSetHasPlay } from './matchPreparation';
 import { OppLiberoSheet, OppSubSheet } from './OpponentLiveDialogs';
 import {
   AttackCode,
@@ -59,6 +62,8 @@ interface RallyViewProps {
   onOpenLineup: () => void;
   onFirstServe: (team: TeamSide) => void;
   onOppEvent: (e: MatchEvent) => void;      // their sub / rotation fix / libero change
+  onOpponentRotation: (rotation: number | null) => void;   // IDS-161: light input without a lineup
+  onDoubleSwitch: () => void;
   onOpenOppLineup: () => void;
   onAddOpponentPlayer: (player: OpponentRosterPlayer) => boolean;
   teamView?: TeamSide | null;                            // IDS-87: opened from the score in the header
@@ -148,7 +153,7 @@ const STEP_TITLE: Record<RallyStep, string> = {
   our_serve: 'Their pass', opp_serve: 'Our pass', our_attack: 'Our attack', opp_attack: 'Their attack',
 };
 
-export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpenOppLineup, onAddOpponentPlayer, initialSelection, onSelection, onPause, onDismissRestoredEditor, teamView, onTeamView }: RallyViewProps) {
+export default function RallyView({ gameState, setPending, commitRally, onSub, onBack, canBack, onRotate, court, onOpenLineup, onFirstServe, onOppEvent, onOpponentRotation, onDoubleSwitch, onOpenOppLineup, onAddOpponentPlayer, initialSelection, onSelection, onPause, onDismissRestoredEditor, teamView, onTeamView }: RallyViewProps) {
   const setNum = currentSetNumber(gameState);
   const stored = gameState.pending && gameState.pending.set === setNum ? gameState.pending : null;
   // Preserve the fresh ID draw even though standby uses a stable rally ID.
@@ -169,9 +174,11 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const oppOn = oppActive(gameState, setNum);
   const oc: OppCourt = useMemo(() => oppCourt(gameState, setNum), [gameState, setNum]);
 
+  const light = useMemo(() => lightRotationTrack(gameState, setNum).current, [gameState, setNum]);
+
   const serverSuggestion = rally?.step === 'our_serve' ? court.display[0] : null;
-  // Timeouts do not start a new rally or clear a selection before its first action.
-  const actionsBeforeRally = gameState.events.filter(event => event.kind !== 'timeout').length;
+  // Timeouts and opponent rotation notes do not start a new rally or clear a selection before its first action.
+  const actionsBeforeRally = gameState.events.filter(event => event.kind !== 'timeout' && event.kind !== 'oppLight').length;
   const selectionRally = stored?.id ?? `standby-${setNum}-${actionsBeforeRally}`;
   const stepKey = rally ? `${selectionRally}-${rally.step}-${rally.actions.length}-${rally.history.length}` : 'none';
   const selected = pick.key === stepKey ? pick.id : (serverSuggestion ?? null);
@@ -245,7 +252,13 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const showOpp = oppOn && (rally?.step === 'opp_attack' || rally?.step === 'our_serve');
   const pickAttacker = rally?.step === 'opp_attack' || rally?.step === 'our_serve'; // attacker, or their passer (optional)
   // Accent follows the court on screen: orange = ours, purple = theirs
-  const own = rally ? rally.step !== 'opp_attack' && !showOpp : true;
+  // IDS-161: without scouting the same two steps show their setter and opposite, once the rotation is known
+  const lightRotation = !oppOn && (rally?.step === 'opp_attack' || rally?.step === 'our_serve') ? light.rotation : null;
+  // Their double switch happens between rallies, so it is offered until the first action of a rally, whoever serves.
+  // With scouting on, their substitutions already say it.
+  const doubleSwitch = rally && !rallyRunning && !oppOn && light.rotation !== null && currentSetHasPlay(gameState)
+    ? <DoubleSwitchButton on={light.double} onToggle={onDoubleSwitch} /> : null;
+  const own = rally ? rally.step !== 'opp_attack' && !showOpp && lightRotation === null : true;
   // IDS-132: our attack shows our players in attack order by role; every other step keeps the rotation order
   const ownAttack = rally?.step === 'our_attack';
   const ownLayout = ownAttack
@@ -263,7 +276,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
       <section className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 gap-3 p-4 lg:px-5 lg:py-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary'}`}>
         {showOpp ? (
           <>
-            <CourtBar team="opponent" label={t('Their team')} rotation={`R${oc.rotation ?? '?'}`} onLineup={onOpenOppLineup}
+            <CourtBar team="opponent" rotation={`R${oc.rotation ?? '?'}`} onLineup={onOpenOppLineup}
               onRotate={delta => onOppEvent({ kind: 'oppRotate', id: uid('e'), set: setNum, delta, timestamp: Date.now() })}>
               <button onClick={() => setOppLibOpen(true)} data-opp-libchip className={courtChipClass('opponent')}>
                 {oc.libero.mode === 'none' ? `L –` : oc.libero.mode === 'two' ? `L #${oc.libero.rec || '?'} · #${oc.libero.def || '?'}` : `L #${oc.libero.rec || '?'}`}
@@ -278,9 +291,13 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
             }} />
             <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{rally?.step === 'our_serve' ? t('Tap the passer · hold for a sub') : t('Tap the attacker · hold for a sub')}</p>
           </>
+        ) : lightRotation !== null ? (
+          <OpponentLightCourt attacking={rally?.step === 'opp_attack'} current={{ ...light, rotation: lightRotation }}
+            onRotate={delta => onOpponentRotation((lightRotation - 1 - delta + 6) % 6 + 1)} doubleSwitch={doubleSwitch} />
         ) : (<>
-        <CourtBar team="own" label={court.rotation ? t('Our team') : undefined} rotation={court.rotation ? `R${court.rotation}` : t('Lineup')}
+        <CourtBar team="own" rotation={court.rotation ? `R${court.rotation}` : t('Lineup')}
           onRotate={onRotate} onLineup={onOpenLineup}>
+          {doubleSwitch}
           <span data-subs className={`font-display font-bold tracking-[0.08em] uppercase text-xs whitespace-nowrap ${used >= gameState.subLimit ? 'text-bad' : 'text-primary'}`}>{t('Subs')} {used}/{gameState.subLimit}</span>
         </CourtBar>
         <div className="space-y-2.5">

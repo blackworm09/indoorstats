@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react';
 import { RotateCcw, RotateCw } from 'lucide-react';
+import { t } from './i18n';
 import type { TeamSide } from './types';
 
 // IDS-132: both live courts share one design. Only the team accent differs: orange = us, purple = them.
 const ACCENT = {
-  own: { text: 'text-primary', frame: 'border border-primary/50 text-primary', selected: 'border-[1.5px] border-primary', libero: 'border-[1.5px] border-dashed border-primary', soft: 'bg-primary/10', expected: 'bg-primary/25' },
-  opponent: { text: 'text-secondary', frame: 'border border-secondary/50 text-secondary', selected: 'border-[1.5px] border-secondary', libero: 'border-[1.5px] border-dashed border-secondary', soft: 'bg-secondary/10', expected: 'bg-secondary/25' },
+  own: { text: 'text-primary', frame: 'border border-primary/50 text-primary', selected: 'border-[1.5px] border-primary', soft: 'bg-primary/10', expected: 'bg-primary/25' },
+  opponent: { text: 'text-secondary', frame: 'border border-secondary/50 text-secondary', selected: 'border-[1.5px] border-secondary', soft: 'bg-secondary/10', expected: 'bg-secondary/25' },
 } as const;
 
 const BUTTON = 'h-9 rounded-md font-display font-bold';
 
-export function CourtBar({ team, label, rotation, onRotate, onLineup, children }: {
-  team: TeamSide; label?: string; rotation: string; onRotate: (delta: 1 | -1) => void; onLineup: () => void; children: ReactNode;
+export function CourtBar({ team, rotation, onRotate, onLineup, children }: {
+  team: TeamSide; rotation: string; onRotate: (delta: 1 | -1) => void; onLineup: () => void; children: ReactNode;
 }) {
   const { frame } = ACCENT[team];
   const own = team === 'own';
@@ -22,8 +23,8 @@ export function CourtBar({ team, label, rotation, onRotate, onLineup, children }
       <button onClick={() => onRotate(1)} aria-label={own ? 'Rotate forward' : 'Their rotation forward'} data-opp-rot-plus={own ? undefined : true}
         className={`${BUTTON} ${frame} px-2 sm:px-2.5 text-xs flex items-center gap-1 whitespace-nowrap`}><RotateCw className="w-3.5 h-3.5 shrink-0" />+1</button>
       <div className="flex-1 flex justify-center">
-        <button onClick={onLineup} data-opp-rotation={own ? undefined : true} className={`${BUTTON} ${frame} px-2 sm:px-3 text-sm sm:text-lg tracking-[0.04em] sm:tracking-[0.08em] uppercase whitespace-nowrap`}>
-          {label && <>{label} </>}<span data-rotation={own ? true : undefined}>{rotation}</span>
+        <button onClick={onLineup} aria-label={`${t(own ? 'Our team' : 'Their team')} ${rotation}`} data-opp-rotation={own ? undefined : true} className={`${BUTTON} ${frame} px-2 sm:px-3 text-sm sm:text-lg tracking-[0.04em] sm:tracking-[0.08em] uppercase whitespace-nowrap`}>
+          <span data-rotation={own ? true : undefined}>{rotation}</span>
         </button>
       </div>
       {children}
@@ -38,7 +39,7 @@ export function courtTileClass({ team, selected, libero, expected, receiving, di
   team: TeamSide; selected: boolean; libero: boolean; expected: boolean; receiving: boolean; dimmed: boolean; heated?: boolean;
 }): string {
   const a = ACCENT[team];
-  const border = selected ? (heated ? 'border-[1.5px] border-[#D9C2FF]' : a.selected) : libero ? a.libero : 'border border-line';
+  const border = selected ? (heated ? 'border-[1.5px] border-[#D9C2FF]' : a.selected) : libero ? 'border border-dashed border-mute' : 'border border-line';
   const background = expected ? a.expected : selected && !receiving ? a.soft : '';
   // IDS-130: the dashed libero frame stays clearly visible, only her number and role are greyed out
   const dim = !dimmed ? '' : libero ? '[&>*]:opacity-35' : 'opacity-35';

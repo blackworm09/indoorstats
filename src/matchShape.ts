@@ -31,6 +31,7 @@ export function hasMatchShape(value: unknown): value is GameState {
     && (value.pending == null || pending(value.pending))
     && (value.lastRally == null || (isRecord(value.lastRally) && pending(value.lastRally.pending)))
     && (value.oppRoster === undefined || hasPlayerArrayShape(value.oppRoster))
+    && (value.oppStartRotations === undefined || isRecord(value.oppStartRotations))
     && (value.opponentName === undefined || typeof value.opponentName === 'string')
     && (value.matchDate === undefined || typeof value.matchDate === 'string')
     && (value.matchId === undefined || (typeof value.matchId === 'string' && !!value.matchId.trim()))

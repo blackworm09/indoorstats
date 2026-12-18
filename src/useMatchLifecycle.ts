@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t } from './i18n';
 import { localDate } from './matchDate';
-import { confirmOpponentPreparation, confirmOwnPreparation, reconfirmPreparation, confirmSetOwnPreparation, confirmSetOpponentPreparation } from './matchPreparation';
+import { confirmOpponentPreparation, confirmOwnPreparation, reconfirmPreparation, confirmSetOwnPreparation, confirmSetOpponentPreparation, confirmOpponentStart } from './matchPreparation';
 import { validPreparedMatch } from './preparedMatch';
 import { hasStoredMatch, storedMatchStatus, type openLocalData } from './storage';
 import type { GameState, OppLineup, Player, SetLineup, Team } from './types';
@@ -200,6 +200,12 @@ export function useMatchLifecycle(local: LocalData, match: Match, {
     return !!next && persistMatch(next);
   };
 
+  const confirmOpponentStartRotation = (id: string, rotation: number | null): boolean => {
+    if (gameState !== getSavedState() || storageFailed || !local.isLifecycleCurrent()) { notify(storageMessage); return false; }
+    const next = confirmOpponentStart(gameState, id, rotation);
+    return !!next && persistMatch(next);
+  };
+
   const retryCleanup = () => {
     if (!canChangeMatches()) return;
     const remaining = local.legacyCleanupPending;
@@ -211,6 +217,6 @@ export function useMatchLifecycle(local: LocalData, match: Match, {
   return {
     matches, refreshMatches, matchExists, lifecycleBlocked, storageConflict, syncStorageConflict, cleanupFailed,
     pendingCleanup, retryCleanup, canChangeMatches, persistMatch, prepareMatch, prepareAndSaveMatch,
-    requestDeleteMatch, requestResumeSavedMatch, requestDeleteCreation, confirmPreparedOwn, confirmPreparedOpponent, confirmSetOwn, confirmSetOpponent,
+    requestDeleteMatch, requestResumeSavedMatch, requestDeleteCreation, confirmPreparedOwn, confirmPreparedOpponent, confirmSetOwn, confirmSetOpponent, confirmOpponentStartRotation,
   };
 }

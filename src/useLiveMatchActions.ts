@@ -4,7 +4,7 @@ import { computeAlerts } from './alerts';
 import type { courtState } from './court';
 import {
   appendMatchEvent, applyOpponentEvent, applyTimeout, back, chooseFirstServe,
-  commitRally as commitMatchRally, countTimeouts, finishSet, reopenSet, substitution, updatePending,
+  commitRally as commitMatchRally, countTimeouts, finishSet, observeOpponentRotation, reopenSet, toggleOpponentDoubleSwitch, substitution, updatePending,
 } from './domain/match/matchEngine';
 import { t } from './i18n';
 import { uid } from './eventId';
@@ -129,6 +129,15 @@ export function useLiveMatchActions(
   };
   const handleOppEvent = (event: MatchEvent) => setGameState(prev => applyOpponentEvent(prev, event));
 
+  const observeOpponent = (rotation: number | null) => {
+    const event = { id: uid('e'), timestamp: Date.now() };
+    setGameState(prev => observeOpponentRotation(prev, setNum, rotation, event));
+  };
+  const toggleDoubleSwitch = () => {
+    const event = { id: uid('e'), timestamp: Date.now() };
+    setGameState(prev => toggleOpponentDoubleSwitch(prev, setNum, event));
+  };
+
   const timeoutsUsed = (team: TeamSide) => countTimeouts(currentSetEvents, setNum, team);
   const callTimeout = (team: TeamSide) => {
     if (view !== 'track' || matchOver || timeoutsUsed(team) >= TIMEOUTS_PER_SET) return;
@@ -240,7 +249,7 @@ export function useLiveMatchActions(
   const resetShownAlerts = () => { shownAlerts.current = null; };
 
   return {
-    addOpponentPlayer, callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent,
+    addOpponentPlayer, callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent, observeOpponent, toggleDoubleSwitch,
     handleSub, handleUndo, manualEndSet, openOpponentLineup, openOwnLineup, openRoster,
     reopenLastSet, resetShownAlerts, rotateCourt, saveLineup, saveOppLineup, setPending, timeoutsUsed,
   };

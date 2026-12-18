@@ -566,4 +566,15 @@ export const DE: Record<string, string> = {
   "Tap a player for a sub": "Spielerin antippen für Wechsel",
   "No lineup for this set yet.": "Für diesen Satz gibt es noch keine Aufstellung.",
   "Opponent scouting is not active in this set.": "Gegnerscouting ist in diesem Satz nicht aktiv.",
+  // IDS-161/162
+  "Opponent starting rotation": "Startrotation Gegner",
+  "Double switch": "Doppelwechsel",
+  "Whole match": "Ganzes Spiel",
+  "Statistics": "Statistik",
+  "Back to statistics": "Zurück zur Statistik",
+  "Lineup sheet": "Aufstellungszettel",
+  "Confirm lineup": "Aufstellung bestätigen",
+  "Change lineup": "Aufstellung ändern",
+  "Starting rotation": "Startrotation",
+  "Start": "Start",
 };

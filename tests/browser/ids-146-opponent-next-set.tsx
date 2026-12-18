@@ -326,6 +326,12 @@ async function main() {
             expect(stored().lineups[set],
               'Own lineup not confirmed');
 
+            // IDS-162: the lineup sheet comes first, but the set cannot start without their lineup.
+            expect(visible('[data-referee-sheet]') && !visible('[data-preparation-next="start"]'),
+              'Set could start without the opponent lineup');
+            click('[data-preparation-next="opponent"]');
+            await tick();
+
             await confirmOpponent(set, before);
           });
       }
