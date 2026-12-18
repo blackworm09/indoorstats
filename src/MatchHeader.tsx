@@ -32,7 +32,7 @@ export function MatchHeader({
 }) {
   return (
     <header className="sticky top-0 z-50 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1 lg:px-4">
-      <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)_auto] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2">
+      <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2">
         <button onClick={pauseHome} data-nav="home" aria-label={t('Home')} className="w-11 min-h-11 rounded-lg border border-line flex items-center justify-center text-mute"><HomeIcon className="w-5 h-5" /></button>
         {([
           { id: 'track', label: 'Live', active: view === 'track', select: resumeTracking },
@@ -42,30 +42,21 @@ export function MatchHeader({
           <button key={id} onClick={select} data-nav={id} aria-current={active ? 'page' : undefined} disabled={id === 'track' && (!matchExists || matchOver)}
             className={`min-h-11 min-w-0 rounded-lg border px-1.5 sm:px-3 font-display font-bold uppercase leading-tight tracking-wide text-sm disabled:opacity-40 [overflow-wrap:anywhere] ${active ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
         ))}
-        <button onClick={openRoster} data-nav="team" aria-label={t('Own match roster')} disabled={!matchRosterAvailable}
-          className="min-h-11 rounded-lg border border-line px-2 sm:px-3 font-display font-bold tracking-wide uppercase text-sm text-mute disabled:opacity-40">{t('Team')}</button>
       </nav>
       <div className="flex flex-1 items-center justify-center gap-1 sm:gap-3">
-        {openTeam ? (
-          /* IDS-87: team buttons beside the score open each team's lineup and subs */
-          <>
-            <button type="button" onClick={() => openTeam('own')} data-open-team="own"
-              className="min-h-11 rounded-lg border border-primary/50 px-2 font-display font-bold tracking-[0.08em] uppercase text-xs text-primary">{t('Us')}</button>
-            <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
-            <span className="font-display text-2xl text-mute leading-none">:</span>
-            <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
-            <button type="button" onClick={() => openTeam('opponent')} data-open-team="opponent"
-              className="min-h-11 rounded-lg border border-secondary/50 px-2 font-display font-bold tracking-[0.08em] uppercase text-xs text-secondary">{t('Them')}</button>
-          </>
-        ) : (
-          <>
-            <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary">{t("US")}</span>
-            <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
-            <span className="font-display text-2xl text-mute leading-none">:</span>
-            <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
-            <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary">{t("THEM")}</span>
-          </>
-        )}
+        <button type="button" onClick={openTeam ? () => openTeam('own') : openRoster} disabled={!matchRosterAvailable}
+          aria-label={t('Own team overview')} data-team-overview-own data-open-team="own"
+          className="flex min-h-11 items-center gap-2 rounded-lg px-1 py-1 disabled:opacity-40">
+          <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary">{t('Us')}</span>
+          <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
+        </button>
+        <span className="font-display text-2xl text-mute leading-none">:</span>
+        <button type="button" onClick={() => openTeam?.('opponent')} disabled={!openTeam}
+          aria-label={t('Opponent team overview')} data-team-overview-opponent data-open-team="opponent"
+          className="flex min-h-11 items-center gap-2 rounded-lg px-1 py-1 disabled:opacity-40">
+          <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
+          <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary">{t('Them')}</span>
+        </button>
         {view === 'report' && (
           <span className="ml-2 whitespace-nowrap font-display text-[11px] font-semibold tracking-[0.12em] text-mute">
             {analysisSet === null ? t('Match points') : t('Set {n}', { n: analysisSet })}

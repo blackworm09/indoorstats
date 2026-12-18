@@ -42,11 +42,14 @@ type RosterEditorProps = {
   addBelowList?: boolean;
   statisticIds?: ReadonlySet<string>;
   allowReferencedNumberEdit?: boolean;
+  onCourtIds?: ReadonlySet<string>;
+  onCourtNumbers?: ReadonlySet<string>;
 };
 
 export function RosterEditor({ players, onChange, onAdd, selected, onToggle, locked, onRemove, opponent = false,
   validationRoster, checkboxList = false, toggleOnRowTap = false, addBelowList = false,
-  statisticIds, allowReferencedNumberEdit = false, canRemove, removeLabel = 'Remove player' }: RosterEditorProps) {
+  statisticIds, allowReferencedNumberEdit = false, canRemove, removeLabel = 'Remove player',
+  onCourtIds, onCourtNumbers }: RosterEditorProps) {
   const active = selected === undefined ? players : players.filter(p => selected.includes(p.id));
   const fullList = checkboxList && selected !== undefined && !!onToggle;
   const rowTap = fullList && toggleOnRowTap;
@@ -170,10 +173,13 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
           const issueId = `jersey-${p.id}`;
           const referenceHintId = `roster-reference-${p.id}`;
           const numberFixed = fixed && !allowReferencedNumberEdit;
+          const onCourt = onCourtIds?.has(p.id) || (!!onCourtNumbers && onCourtNumbers.has(p.number));
           return (
             <div key={p.id} data-roster-row={p.id} className={fullList
-              ? `grid items-start gap-2 border-b border-line pb-2 ${rowTap
-                ? 'relative grid-cols-[3.5rem_minmax(0,1fr)_1.5rem]' : 'grid-cols-[2.75rem_minmax(0,1fr)_1.5rem]'}` : 'space-y-1'}>
+              ? `grid items-start gap-2 border-b border-line pb-2 ${onCourt ? (opponent ? 'rounded-lg border border-secondary bg-secondary/5' : 'rounded-lg border border-primary bg-primary/5') : ''} ${rowTap
+                ? 'relative grid-cols-[3.5rem_minmax(0,1fr)_1.5rem]' : 'grid-cols-[2.75rem_minmax(0,1fr)_1.5rem]'}` : onCourt
+                ? `space-y-1 rounded-lg border px-2 py-1 ${opponent ? 'border-secondary bg-secondary/5' : 'border-primary bg-primary/5'}`
+                : 'space-y-1'}>
               {/* IDS-134 R4: the free surface activates the existing checkbox. Controls sit above it. */}
               {rowTap && <label htmlFor={checkboxId} aria-hidden="true" data-roster-row-tap
                 className="absolute inset-0 cursor-pointer rounded hover:bg-card/40" {...tapHandlers} />}

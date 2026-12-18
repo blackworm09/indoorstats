@@ -13,6 +13,12 @@ export function t(s: string, vars?: Record<string, string | number>): string {
 }
 
 export const DE: Record<string, string> = {
+  "Team overview": "Teamübersicht",
+  "Own team overview": "Teamübersicht des eigenen Teams",
+  "No eligible player.": "Keine regelkonforme Spielerin verfügbar.",
+  "Opponent team overview": "Teamübersicht des Gegners",
+  "No opponent roster is available for this match.": "Für dieses Spiel ist kein Gegnerkader gespeichert.",
+  "No opponent lineup is set for this set.": "Für diesen Satz ist keine Gegneraufstellung erfasst.",
   "Set overview": "Satzübersicht",
   "Starting lineup": "Startaufstellung",
   "Start set": "Satz starten",

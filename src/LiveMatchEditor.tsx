@@ -15,15 +15,19 @@ import {
   planRosterSave,
   removeUnconfirmedRosterPlayer,
 } from './rosterAutosave';
-import type { RosterDraft, GameState, Player } from './types';
+import type { RosterDraft, GameState, Player, SetLineup } from './types';
 import { playerLabel } from './utils';
+import type { CourtState } from './court';
+import { legalSubsIn, subsUsed } from './substitutions';
+import { toggleLiberoReplaceByRow } from './liberoSelection';
 
 type Decision = { kind: 'remove'; id: string; label: string }
   | { kind: 'remove-draft'; id: string; label: string }
   | { kind: 'discard' } | { kind: 'revert-inputs' };
 const saveError = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
 
-export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose, getSavedState, isStorageCurrent, initialDraft, onPause, readOnly = false }: {
+export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose, getSavedState, isStorageCurrent, initialDraft, onPause, readOnly = false,
+  court, setNum, onSub, onSaveLineup }: {
   state: GameState;
   teamPlayers: Player[];
   teamName?: string;
@@ -31,6 +35,10 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
   initialDraft?: RosterDraft;
   readOnly?: boolean;
   onPause?: (draft?: RosterDraft) => void;
+  court?: CourtState;
+  setNum?: number;
+  onSub?: (inId: string, outId: string) => void;
+  onSaveLineup?: (lineup: SetLineup) => void;
   onClose: () => void;
   getSavedState: () => GameState;
   isStorageCurrent: () => boolean;
@@ -45,6 +53,10 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
   const [problem, setProblem] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [decision, setDecision] = useState<Decision | null>(null);
+  const [selectedOutId, setSelectedOutId] = useState<string | null>(null);
+  const [liberoMode, setLiberoMode] = useState<'one' | 'two'>(
+    state.lineups?.[setNum ?? 0]?.libero2Id ? 'two' : 'one',
+  );
   const decisionRef = useRef<Decision | null>(null);
   const dialog = useRosterDialogFocus();
   const confirmation = useRosterDialogFocus(decision !== null);
@@ -55,6 +67,9 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
   const locked = new Set(state.players.filter(p => hasPlayerReference(state, p.id)).map(p => p.id));
   const statisticIds = new Set(getSavedState().events.flatMap(e => e.kind === 'stat' ? [e.playerId] : []));
   const plan = planRosterSave(baseRef.current, draft, approvedRemovals.current);
+  const liveSet = setNum ?? 0;
+  const liveLineup = state.lineups?.[liveSet];
+  const courtIds = new Set((court?.display ?? []).filter((id): id is string => !!id));
   const saved = !saveFailed && plan.kind === 'unchanged' && getSavedState() === baseRef.current
     && state === baseRef.current && isStorageCurrent()
     && isRosterDraftFullySaved(baseRef.current, draft, teamPlayers);
@@ -267,18 +282,109 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
         {readOnly && <p role="status" className="shrink-0 px-4 pt-3 text-sm text-mute">
           {t('A paused draft is saved. Use Home and Resume to continue editing.')}
         </p>}
-        <fieldset disabled={readOnly} className="min-h-0 min-w-0 border-0 overflow-y-auto p-4 space-y-4">
-          <MatchFields opponent={draft.opponent} date={draft.date}
-            setOpponent={opponent => change({ opponent }, false)} setDate={(date, complete) => change({ date }, complete)} />
-          <div className="flex items-center gap-2">
-            <span>{t('Subs per set')}</span>
-            <button onClick={() => change({ subLimit: Math.max(0, draftRef.current.subLimit - 1) }, true)} className={buttonClass} aria-label="−">−</button>
-            <output>{draft.subLimit}</output>
-            <button onClick={() => change({ subLimit: draftRef.current.subLimit + 1 }, true)} className={buttonClass} aria-label="+">+</button>
+        <fieldset disabled={readOnly} className="min-h-0 min-w-0 border-0 overflow-y-auto p-4">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="min-w-0 space-y-4">
+              <MatchFields opponent={draft.opponent} date={draft.date}
+                setOpponent={opponent => change({ opponent }, false)} setDate={(date, complete) => change({ date }, complete)} />
+              <div className="flex items-center gap-2">
+                <span>{t('Subs per set')}</span>
+                <button onClick={() => change({ subLimit: Math.max(0, draftRef.current.subLimit - 1) }, true)} className={buttonClass} aria-label="−">−</button>
+                <output>{draft.subLimit}</output>
+                <button onClick={() => change({ subLimit: draftRef.current.subLimit + 1 }, true)} className={buttonClass} aria-label="+">+</button>
+              </div>
+              <RosterEditor players={draft.players} selected={draft.selected} locked={locked} onToggle={toggle} onAdd={addPlayer}
+                onRemove={requestRemoveDraft} canRemove={canRemoveDraft} removeLabel="Remove unconfirmed player"
+                checkboxList statisticIds={statisticIds} allowReferencedNumberEdit onChange={editPlayer}
+                onCourtIds={courtIds} />
+            </div>
+            {court && liveLineup && onSub && onSaveLineup && (
+              <aside className="space-y-4 border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+                <div className="flex items-center justify-between">
+                  <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t('Sub')} · {subsUsed(state.events, liveSet)}/{draft.subLimit}</span>
+                  {selectedOutId && <button className={buttonClass} onClick={() => setSelectedOutId(null)}>{t('Cancel')}</button>}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {court.display.map((id, index) => {
+                    const player = draft.players.find(p => p.id === id);
+                    if (!player) return <div key={index} className="h-14 rounded-lg border border-dashed border-line" />;
+                    return (
+                      <button key={player.id} onClick={() => setSelectedOutId(selectedOutId === player.id ? null : player.id)}
+                        className={`h-14 rounded-lg px-2 text-left ${selectedOutId === player.id ? 'border-2 border-primary' : 'border border-line'}`}>
+                        <span className="block font-display text-lg font-bold leading-none">#{player.number || '?'}</span>
+                        <span className="block truncate text-xs text-mute">{player.name || playerLabel(player)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {selectedOutId && (() => {
+                  const out = draft.players.find(p => p.id === selectedOutId);
+                  const candidates = out ? (out.role === 'libero'
+                    ? draft.players.filter(p => p.role === 'libero' && p.id !== out.id)
+                    : draft.players.filter(p => legalSubsIn(state, liveSet, out.id, court.positions).includes(p.id)))
+                    : [];
+                  return (
+                    <div className="space-y-2">
+                      <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t('In')}</span>
+                      {candidates.length === 0
+                        ? <p className="text-sm text-mute">{t('No eligible player.')}</p>
+                        : candidates.map(player => (
+                          <button key={player.id} onClick={() => { onSub(player.id, selectedOutId); setSelectedOutId(null); }}
+                            className="flex h-12 w-full items-center justify-between rounded-lg border border-line px-3">
+                            <span className="font-display font-bold">#{player.number || '?'}</span>
+                            <span className="truncate text-sm">{player.name || playerLabel(player)}</span>
+                          </button>
+                        ))}
+                    </div>
+                  );
+                })()}
+                <div className="space-y-2 border-t border-line pt-4">
+                  <div className="flex gap-2">
+                    <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t('Libero')}</span>
+                    <button className={buttonClass} onClick={() => setLiberoMode('one')}>{t('One libero')}</button>
+                    <button className={buttonClass} onClick={() => setLiberoMode('two')}>{t('Two liberos')}</button>
+                  </div>
+                  {draft.players.filter(p => p.role === 'libero').map(player => (
+                    <button key={player.id}
+                      onClick={() => {
+                        if (liberoMode === 'one') {
+                          onSaveLineup({ ...liveLineup, liberoId: player.id, libero2Id: null });
+                        } else if (!liveLineup.liberoId) {
+                          onSaveLineup({ ...liveLineup, liberoId: player.id });
+                        } else if (liveLineup.liberoId !== player.id && liveLineup.libero2Id !== player.id) {
+                          onSaveLineup({ ...liveLineup, libero2Id: player.id });
+                        } else {
+                          onSaveLineup({ ...liveLineup, liberoId: liveLineup.liberoId === player.id ? (liveLineup.libero2Id ?? null) : liveLineup.liberoId,
+                            libero2Id: liveLineup.liberoId === player.id ? null : liveLineup.libero2Id });
+                        }
+                      }}
+                      className={`h-11 w-full rounded-lg border px-3 text-left ${liveLineup.liberoId === player.id || liveLineup.libero2Id === player.id ? 'border-secondary text-secondary' : 'border-line'}`}>
+                      #{player.number || '?'} · {player.name || playerLabel(player)}
+                    </button>
+                  ))}
+                  {liveLineup.liberoId && (
+                    <div className="space-y-2">
+                      <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t('Replaces')}</span>
+                      <div className="flex flex-wrap gap-2">
+                        {liveLineup.positions.map((id, slot) => {
+                          if (!id) return null;
+                          const player = draft.players.find(p => p.id === id);
+                          if (!player) return null;
+                          return (
+                            <button key={id}
+                              onClick={() => onSaveLineup({ ...liveLineup, liberoReplaces: toggleLiberoReplaceByRow(liveLineup.liberoReplaces, liveLineup.positions, id) })}
+                              className={`h-10 px-3 rounded-lg font-display text-sm font-bold ${liveLineup.liberoReplaces.includes(id) ? 'border-[1.5px] border-secondary text-secondary' : 'border border-line text-mute'}`}>
+                              #{player.number || '?'} · P{slot + 1}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </aside>
+            )}
           </div>
-          <RosterEditor players={draft.players} selected={draft.selected} locked={locked} onToggle={toggle} onAdd={addPlayer}
-            onRemove={requestRemoveDraft} canRemove={canRemoveDraft} removeLabel="Remove unconfirmed player"
-            checkboxList statisticIds={statisticIds} allowReferencedNumberEdit onChange={editPlayer} />
         </fieldset>
         <footer className="shrink-0 p-3 border-t border-line space-y-1">
           <MatchRosterLimitNotice count={draft.selected.length} own />

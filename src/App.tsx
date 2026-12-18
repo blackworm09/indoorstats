@@ -3,7 +3,7 @@ import { ConfirmDialog, SettingsDialog } from './AppDialogs';
 import { LiveMatchDialogs } from './LiveMatchDialogs';
 import { MatchAnalysis } from './MatchAnalysis';
 import { MatchHeader } from './MatchHeader';
-import type { GameState, Team, TeamSide } from './types';
+import type { GameState, OpponentRosterPlayer, Team, TeamSide } from './types';
 import { getSetLimit, scoreForSet } from './scoring';
 import { formatMatchDate, validMatchDate } from './matchDate';
 import RallyView from './RallyView';
@@ -31,6 +31,8 @@ import { useLiveMatchActions } from './useLiveMatchActions';
 import { useMatchController } from './useMatchController';
 import { readActiveMatch, readMatch, readPlayers, storageMessage, useMatchLifecycle, type MatchConfirmation } from './useMatchLifecycle';
 import { useMatchResume, type MatchView } from './useMatchResume';
+import { oppCourt } from './opp';
+import { OpponentTeamOverview } from './OpponentTeamOverview';
 
 type ConfirmState = MatchConfirmation | null;
 
@@ -54,6 +56,7 @@ export default function App({ local, testTeamInitialization }: {
   const [showSettings, setShowSettings] = useState(false);
   const [setEndWinner, setSetEndWinner] = useState<TeamSide | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
+  const [opponentTeamOpen, setOpponentTeamOpen] = useState(false);
   const confirmDialog = useRosterDialogFocus(!!confirmState);
   const cancelConfirm = () => setConfirmState(null);
   const confirmBackdrop = useBackdropCancel(confirmState?.confirmLabel === 'OK' ? undefined : cancelConfirm);
@@ -110,6 +113,7 @@ export default function App({ local, testTeamInitialization }: {
   const score = useMemo(() => scoreForSet(gameState.events, setNum), [gameState.events, setNum]);
   const currentSetEvents = gameState.events.filter(e => e.set === setNum);
   const court = useMemo(() => courtState(gameState, setNum), [gameState, setNum]);
+  const opponentCourt = useMemo(() => oppCourt(gameState, setNum), [gameState, setNum]);
   const needsLineup = !court.hasLineup && !matchOver;
   const needsOpponentLineup = requiresOpponentPreparation(gameState);
 
@@ -143,6 +147,7 @@ export default function App({ local, testTeamInitialization }: {
     setShowSettings(false);
     setSetEndWinner(null);
     setTeamView(null);
+    setOpponentTeamOpen(false);
   }
 
   const openSetPreparation = (side: TeamSide) => {
@@ -157,7 +162,11 @@ export default function App({ local, testTeamInitialization }: {
   const openLiveTeam = (team: TeamSide) => {
     const state = getLatestState();
     if (canEditSetPreparation(state) && (team === 'own' || state.oppScout)) openSetPreparation(team);
-    else setTeamView(team);
+    else if (team === 'own') openRoster();
+    else setOpponentTeamOpen(true);
+  };
+  const changeOpponentRoster = (nextRoster: OpponentRosterPlayer[]) => {
+    persistMatch({ ...gameState, oppRoster: nextRoster });
   };
   const finishSetPreparation = () => {
     const next = getLatestState();
@@ -322,7 +331,19 @@ export default function App({ local, testTeamInitialization }: {
         protectedRosterVisit={protectedRosterVisit} pauseHome={pauseHome} pauseLive={pauseLive} pauseRoster={pauseRoster}
         closeRoster={closeRoster} handleUndo={handleUndo} closeSet={closeSet} saveLineup={saveLineup}
         saveOppLineup={saveOppLineup} saveRoster={saveRoster} getSavedState={getSavedState}
-        isStorageCurrent={local.isActiveCurrent} />
+        isStorageCurrent={local.isActiveCurrent} court={court} handleSub={handleSub} />
+      {opponentTeamOpen && (
+        <OpponentTeamOverview
+          court={opponentCourt}
+          roster={gameState.oppRoster ?? []}
+          opponentName={gameState.opponentName}
+          setNum={setNum}
+          onChangeRoster={changeOpponentRoster}
+          onAddPlayer={addOpponentPlayer}
+          onOppEvent={handleOppEvent}
+          onClose={() => setOpponentTeamOpen(false)}
+        />
+      )}
     </div>
     {confirmModal}
   </>;

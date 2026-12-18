@@ -12,6 +12,7 @@ import { usableOpponentLineup } from './opponentRoster';
 import { usableLineup } from './roster';
 import { willFinishMatch } from './scoring';
 import type { GameState, OppLineup, OpponentRosterPlayer, Player, SetLineup, Team, TeamSide } from './types';
+import type { CourtState } from './court';
 import type { useMatchController } from './useMatchController';
 import type { MatchView, useMatchResume } from './useMatchResume';
 
@@ -24,6 +25,7 @@ export function LiveMatchDialogs({
   opponentDraft, setOpponentDraft, protectedRosterVisit,
   pauseHome, pauseLive, pauseRoster, closeRoster, handleUndo, closeSet,
   saveLineup, saveOppLineup, saveRoster, getSavedState, isStorageCurrent,
+  court, handleSub,
 }: Pick<Resume,
   'showLineup' | 'setShowLineup' | 'showOppLineup' | 'setShowOppLineup' | 'showConfig'
   | 'restoredLive' | 'opponentDraft' | 'setOpponentDraft' | 'protectedRosterVisit'
@@ -45,6 +47,8 @@ export function LiveMatchDialogs({
   saveLineup: (lineup: SetLineup, scoutOpp: boolean) => void;
   saveOppLineup: (lineup: OppLineup, opponentRoster?: OpponentRosterPlayer[]) => void;
   isStorageCurrent: () => boolean;
+  court: CourtState;
+  handleSub: (inId: string, outId: string) => void;
 }) {
   return (
     <>
@@ -116,6 +120,10 @@ export function LiveMatchDialogs({
         getSavedState={getSavedState}
         isStorageCurrent={isStorageCurrent}
         onSave={saveRoster}
+        court={court}
+        setNum={setNum}
+        onSub={handleSub}
+        onSaveLineup={lineup => saveLineup(lineup, false)}
         onClose={closeRoster} />}
     </>
   );
