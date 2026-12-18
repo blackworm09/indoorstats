@@ -50,12 +50,12 @@ export function MatchHeader({
           /* IDS-87: team buttons beside the score open each team's lineup and subs */
           <>
             <button type="button" onClick={() => openTeam('own')} data-open-team="own"
-              className="min-h-11 rounded-lg border border-primary/50 px-2 font-display font-bold tracking-[0.08em] uppercase text-xs text-primary">{t('Our team')}</button>
+              className="min-h-11 rounded-lg border border-primary/50 px-2 font-display font-bold tracking-[0.08em] uppercase text-xs text-primary">{t('Us')}</button>
             <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
             <span className="font-display text-2xl text-mute leading-none">:</span>
             <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
             <button type="button" onClick={() => openTeam('opponent')} data-open-team="opponent"
-              className="min-h-11 rounded-lg border border-secondary/50 px-2 font-display font-bold tracking-[0.08em] uppercase text-xs text-secondary">{t('Their team')}</button>
+              className="min-h-11 rounded-lg border border-secondary/50 px-2 font-display font-bold tracking-[0.08em] uppercase text-xs text-secondary">{t('Them')}</button>
           </>
         ) : (
           <>

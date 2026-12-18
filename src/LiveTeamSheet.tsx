@@ -47,8 +47,8 @@ export function LiveTeamSheet({
     <div {...backdrop} className="fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-black/70" data-live-team={team}>
       <div className="bg-surface border border-line p-5 rounded-t-2xl sm:rounded-2xl w-full max-w-lg shadow-2xl max-h-[90dvh] overflow-y-auto space-y-4">
         <div className="flex items-center gap-2">
-          {tab('own', 'Our team')}
-          {tab('opponent', 'Their team')}
+          {tab('own', 'Us')}
+          {tab('opponent', 'Them')}
           <button type="button" onClick={onClose} aria-label={t('Close')}
             className="w-11 h-11 shrink-0 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
         </div>
