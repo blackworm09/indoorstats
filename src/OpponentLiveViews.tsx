@@ -4,6 +4,8 @@ import { t } from './i18n';
 import { catAt, effOf, numsOf, OPP_CATS, oppAtRotation, oppDistribution, oppPassRows, oppSlotShares } from './opp';
 import type { Line, OppCourt, OppPhase, OppSelection } from './opp';
 import { isExpectedReceiver } from './receptionGuidance';
+import { attackLayout } from './attackOrder';
+import { courtTileClass, CourtTileText } from './LiveCourtParts';
 import { PASS_SCALE, TONE_CLASS } from './shared/ui/ratingScales';
 import { COURT_LAYOUT, type GameState, type OppCat as OppCatT } from './types';
 
@@ -15,16 +17,17 @@ export function OppCourtTiles({ state, setNum, c, selected, onSelect, onLong, re
   state: GameState; setNum: number; c: OppCourt; receiving?: boolean; selected: OppSelection; onSelect: (slot: number | "libero") => void; onLong: (target: number | 'libero') => void;
 }) {
   const shares = useMemo(() => oppSlotShares(state, setNum, c.rotation, c), [state, setNum, c]);
+  // IDS-132: their attack shows their players in attack order by role; their pass keeps the rotation order
+  const layout = receiving ? COURT_LAYOUT : attackLayout(c.posSlot.map((slot, idx) => (c.liberoPos === idx + 1 ? 'L' : c.roles[slot])));
   return (
     <div className="space-y-2.5" data-opp-court>
-      {COURT_LAYOUT.map((row, r) => (
+      {layout.map((row, r) => (
         <div key={r} className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}>
           {row.map(pos => {
             const idx = pos - 1;
             const slot = c.posSlot[idx];
             const isLib = c.liberoPos === pos;
             const role = c.roles[slot];
-            const cat = catAt(role, idx);
             const l: Line | undefined = shares.by[slot];
             const share = shares.total ? (l?.n ?? 0) / shares.total : 0;
             const sel = isLib ? receiving && selected === 'libero' : selected === slot;
@@ -34,17 +37,17 @@ export function OppCourtTiles({ state, setNum, c, selected, onSelect, onLong, re
               !!num?.trim() && num.trim() !== '?'
             );
             const showStats = !isLib && role !== 'S' && shares.total > 0;
+            const heated = showStats && !receiving;
             return (
               <OppTile key={pos}
                 onTap={() => { if (!isLib) onSelect(slot); else if (receiving) onSelect("libero"); }} onLong={() => onLong(isLib ? 'libero' : slot)}
-                className={`h-[68px] xl:h-[84px] rounded-lg flex flex-col items-center justify-center gap-0 px-1 select-none ${sel ? 'border-2 border-[#D9C2FF]' : 'border border-line'} ${expected ? 'bg-secondary/25' : ''} ${isLib && !receiving ? 'opacity-40' : ''}`}
-                style={{ background: !receiving && showStats ? heat(share / 0.7) : undefined }}
+                className={courtTileClass({ team: 'opponent', selected: sel, libero: isLib, expected, receiving, dimmed: isLib && !receiving, heated })}
+                style={{ background: heated ? heat(share / 0.7) : undefined }}
                 data={{ 'data-expected-receiver': expected ? '1' : '0', 'data-opp-slot': String(slot), 'data-opp-lib': isLib ? '1' : '0', 'data-opp-num': isLib ? c.liberoNum : c.nums[slot], 'data-share': String(Math.round(share * 100)) }}>
-                <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
-                <span className="font-display text-[28px] xl:text-[34px] font-bold leading-none">{isLib ? c.liberoNum || 'L' : c.nums[slot]}</span>
-                <span className="font-display text-[11px] font-bold tracking-[0.1em] text-[#C9CBCF]">{isLib ? 'L' : t(cat === 'PIPE' ? 'PIPE' : role)}</span>
+                <CourtTileText team="opponent" pos={receiving ? pos : null} main={isLib ? c.liberoNum || 'L' : c.nums[slot]} isNumber
+                  role={isLib ? t('L') : t(role)} selected={sel} heated={heated} />
                 {expected && <span className="sr-only">{t("Expected receiver")}</span>}{showStats && (
-                  <span className="font-display text-[11px] font-bold tracking-[0.04em] flex gap-2">
+                  <span className="font-display text-[11px] leading-none font-bold tracking-[0.02em] whitespace-nowrap flex gap-1.5">
                     <span>{pct(share)}</span>
                     {l && l.n > 0 && <span className={effTone(effOf(l))}>{t('EFF')} {pct(effOf(l))}</span>}
                   </span>
