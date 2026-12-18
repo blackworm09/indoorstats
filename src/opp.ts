@@ -1,7 +1,8 @@
 // Opponent scouting: their lineup, rotation replay and set distribution
-import { GameState, MatchEvent, OppAttackEvent, ScaleCode, StatEvent, OppCat, OppLibero, OppLineup, OppRole, OPP_DEFAULT_ROLES, TeamSide } from './types';
+import { GameState, MatchEvent, OppAttackEvent, OppLiberoEvent, OppSubEvent, ScaleCode, StatEvent, OppCat, OppLibero, OppLineup, OppRole, OPP_DEFAULT_ROLES, TeamSide } from './types';
 import { terminalPoints } from './pointDistribution';
 import { pointWinner } from './scoring';
+import { lastPointIndex } from './court';
 import { rotateSlots } from './rotation';
 
 export const emptyOppLibero = (): OppLibero => ({ mode: 'none', rec: '', def: '', replaces: [] });
@@ -23,6 +24,8 @@ export const oppActive = (state: GameState, set: number) => !!state.oppScout && 
 export interface OppCourt {
   has: boolean;
   posSlot: number[];      // P(i+1) -> slot index
+  covered?: number | null; // slot their libero stands in for, also while she rests
+  liberoRests?: boolean;   // off until the next point
   nums: string[];         // by slot (after subs)
   roles: OppRole[];       // by slot
   libero: OppLibero;
@@ -269,6 +272,21 @@ export function captureOpponentLineup(state: GameState, set: number, lineup: Opp
   return { ...lineup, capture: { kind: 'current', afterEventId: events.at(-1)?.id ?? null, at } };
 }
 
+/** Adds their sub or libero change and marks whether their libero has to sit out the next rally because of it. */
+export function appendOpponentWithLiberoRest(state: GameState, event: OppSubEvent | OppLiberoEvent): GameState {
+  const next = { ...state, events: [...state.events, event] };
+  const point = lastPointIndex(state, event.set);
+  const boundary = opponentCaptureBoundary(state.events, event.set, state.oppLineups?.[event.set]?.capture);
+  if (point < 0 || boundary === null || boundary > point || (event.kind === 'oppSub' && event.fix)) return next;
+  const player = (c: OppCourt, slot: number | null | undefined) => (slot === null || slot === undefined ? null : c.nums[slot]);
+  const last = oppCourt(state, event.set, point);
+  const now = oppCourt(next, event.set);
+  const before = last.liberoPos === null ? null : player(last, last.covered);
+  const after = player(now, now.covered);
+  return before && after && before !== after
+    ? { ...next, events: [...state.events, { ...event, liberoRests: true }] } : next;
+}
+
 export function oppCourt(state: GameState, set: number, uptoExclusive?: number, replayBoundary?: number | null): OppCourt {
   const lu = state.oppLineups?.[set];
   const firstServe = state.lineups?.[set]?.firstServe ?? null;
@@ -280,6 +298,7 @@ export function oppCourt(state: GameState, set: number, uptoExclusive?: number, 
   const roles = [...lu.roles];
   let libero = { ...lu.libero, replaces: [...lu.libero.replaces] };
   let serving: TeamSide | null = firstServe;
+  let rests = false;
   const end = uptoExclusive ?? state.events.length;
   for (let i = 0; i < end; i++) {
     const e = state.events[i];
@@ -288,13 +307,14 @@ export function oppCourt(state: GameState, set: number, uptoExclusive?: number, 
       serving = pointWinner(e) ?? serving;
       continue;
     }
-    if (e.kind === 'oppSub') { nums[e.slot] = e.num; roles[e.slot] = e.role; continue; }
+    if (e.kind === 'oppSub') { nums[e.slot] = e.num; roles[e.slot] = e.role; if (!e.fix) rests = !!e.liberoRests; continue; }
     if (e.kind === 'oppRotate') { posSlot = rotateSlots(posSlot, e.delta); continue; }
-    if (e.kind === 'oppLibero') { libero = { ...e.libero, replaces: [...e.libero.replaces] }; continue; }
+    if (e.kind === 'oppLibero') { libero = { ...e.libero, replaces: [...e.libero.replaces] }; rests = !!e.liberoRests; continue; }
     const w = pointWinner(e);
     if (w) {
       if (serving === 'own' && w === 'opponent') posSlot = rotateSlots(posSlot, 1); // their side-out
       serving = w;
+      rests = false;
     }
   }
   const liberoNum = libero.mode === 'none' ? '' : libero.mode === 'two' && serving === 'opponent' ? libero.def : libero.rec;
@@ -306,8 +326,11 @@ export function oppCourt(state: GameState, set: number, uptoExclusive?: number, 
       liberoPos = idx + 1; break;
     }
   }
+  // covered = who their libero stands in for, also while she rests (see LiberoEvent)
+  const covered = liberoPos === null ? null : posSlot[liberoPos - 1];
+  if (rests) liberoPos = null;
   const sIdx = posSlot.findIndex(s => roles[s] === 'S');
-  return { has: true, posSlot, nums, roles, libero, liberoNum, liberoPos, serving, rotation: sIdx >= 0 ? sIdx + 1 : null };
+  return { has: true, posSlot, nums, roles, libero, liberoNum, liberoPos, covered, liberoRests: rests && covered !== null, serving, rotation: sIdx >= 0 ? sIdx + 1 : null };
 }
 
 export const FRONT = [1, 2, 3]; // position indexes of P2, P3, P4

@@ -150,7 +150,7 @@ export function historyLog(state: GameState, set: number | null): LogEntry[] {
         opp_serve_error: t('Their serve error'),
         opp_blocked: t('Our block'),
         own_error: e.playerId ? t('{who} unforced error', { who: nameOf(state, e.playerId) }) : t('Unforced error'),
-      } as Record<string, string>)[e.reason ?? ''] ?? (e.team === 'own' ? t('Their fault') : t('Our fault'));
+      } as Record<string, string>)[e.reason ?? ''] ?? (e.team === 'own' ? (e.oppNum ? t('{who} unforced error', { who: `#${e.oppNum}` }) : t('Their fault')) : t('Our fault'));
       push(e.team, text);
     } else if (e.kind === 'sub' && e.counts) {
       out.push({ set: e.set, time: e.timestamp, kind: 'sub', own: sc.own, opponent: sc.opponent, text: t('Sub: {a} for {b}', { a: nameOf(state, e.inId), b: nameOf(state, e.outId) }) });

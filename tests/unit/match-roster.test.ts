@@ -77,7 +77,10 @@ describe('IDS-82 AK82-01/04/05 · match references and history', () => {
     ]);
     game.players.push(bench);
     game.activeRosterIds = game.players.map(p => p.id);
-    expect(correctRoster(game, game.players.map(p => p === bench ? { ...p, role: 'libero' } : p))).toBeNull();
+    // Off court, every detail stays correctable after she has played. On court she cannot become a libero.
+    expect(correctRoster(game, game.players.map(p => p === bench ? { ...p, role: 'libero', name: 'New' } : p))?.players[6]).toMatchObject({ id: 'G', role: 'libero', name: 'New' });
+    expect(correctRoster(game, game.players.map(p => p.id === 'B' ? { ...p, role: 'middle' } : p))?.events).toBe(game.events);
+    expect(correctRoster(game, game.players.map(p => p.id === 'B' ? { ...p, role: 'libero' } : p))).toBeNull();
     const removed = correctRoster(game, game.players.slice(0, 6))!;
     expect(activePlayers(removed).map(p => p.id)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
     expect(legalSubsIn(removed, 1, 'A', game.lineups[1].positions)).toEqual([]);

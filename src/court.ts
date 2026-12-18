@@ -1,4 +1,4 @@
-import { GameState, SetLineup, TeamSide } from './types';
+import { GameState, SetLineup, TeamSide, type LiberoEvent, type SubEvent } from './types';
 import { activePlayers, usableLineup } from './roster';
 import { pointWinner } from './scoring';
 import { rotateSlots } from './rotation';
@@ -11,6 +11,8 @@ export interface CourtState {
   liberoIds?: string[];
   liberoReplaces: string[];
   liberoSlot: number | null;      // 1-6 where the libero currently is
+  covered?: string | null;        // who the libero stands in for, also while she rests
+  liberoRests?: boolean;          // off until the next point (FIVB 19.3.2.1)
   serving: TeamSide | null;       // who serves the next rally
   rotation: number | null;        // setter's position (1-6)
 }
@@ -49,6 +51,7 @@ export function courtState(state: GameState, set: number, uptoExclusive?: number
   let libero2Id = lineup.libero2Id ?? null;
   let replaces = [...lineup.liberoReplaces];
   let serving: TeamSide | null = lineup.firstServe;
+  let rests = false;
 
   const end = uptoExclusive ?? state.events.length;
   for (let i = 0; i < end; i++) {
@@ -60,22 +63,44 @@ export function courtState(state: GameState, set: number, uptoExclusive?: number
       if (e.outId === libero2Id) { if (e.inId === liberoId) liberoId = libero2Id; libero2Id = e.inId; continue; }
       positions = positions.map(id => (id === e.outId ? e.inId : id));
       replaces = replaces.map(id => (id === e.outId ? e.inId : id)); // sub inherits the libero swap
+      if (!e.fix) rests = !!e.liberoRests;
       continue;
     }
+    if (e.kind === 'libero') { liberoId = e.liberoId; libero2Id = e.libero2Id; replaces = [...e.replaces]; rests = !!e.liberoRests; continue; }
     if (e.kind === 'rotate') { positions = rotateSlots(positions, e.delta); continue; }
     const winner = pointWinner(e);
     if (winner) {
       if (serving === 'opponent' && winner === 'own') positions = rotateSlots(positions, 1); // side-out
       serving = winner;
+      rests = false;
     }
   }
 
   // Two liberos by phase: defence libero when we serve, receive libero when they serve
   const active = serving === 'own' && libero2Id ? libero2Id : liberoId;
-  const { display, liberoSlot } = applyLibero(positions, active, replaces, serving);
+  const applied = applyLibero(positions, active, replaces, serving);
+  const covered = applied.liberoSlot ? positions[applied.liberoSlot - 1] : null;
+  const { display, liberoSlot } = rests ? { display: [...positions], liberoSlot: null } : applied;
   return { hasLineup: true, positions, display, liberoId: active,
     liberoIds: [liberoId, libero2Id].filter((id): id is string => !!id),
-    liberoReplaces: replaces, liberoSlot, serving, rotation: rotationOf(state, positions) };
+    liberoReplaces: replaces, liberoSlot, covered, liberoRests: rests && !!covered, serving, rotation: rotationOf(state, positions) };
+}
+
+/** Index of the last point in this set, or -1. */
+export function lastPointIndex(state: GameState, set: number): number {
+  for (let i = state.events.length - 1; i >= 0; i--) if (state.events[i].set === set && pointWinner(state.events[i])) return i;
+  return -1;
+}
+
+/** Adds the event and marks whether the libero has to sit out the next rally because of it. */
+export function appendWithLiberoRest(state: GameState, event: SubEvent | LiberoEvent): GameState {
+  const point = lastPointIndex(state, event.set);
+  const last = point < 0 ? null : courtState(state, event.set, point);
+  const next = { ...state, events: [...state.events, event] };
+  const before = last?.liberoSlot ? last.covered : null;
+  const after = courtState(next, event.set).covered;
+  return before && after && before !== after
+    ? { ...next, events: [...state.events, { ...event, liberoRests: true }] } : next;
 }
 
 export function positionOf(court: CourtState, playerId: string): number | null {
@@ -102,6 +127,7 @@ export function pointLog(state: GameState): PointLog[] {
         positions = positions.map(id => (id === e.outId ? e.inId : id));
         continue;
       }
+      if (e.kind === 'libero') { liberoId = e.liberoId; continue; }
       if (e.kind === 'rotate') { positions = rotateSlots(positions, e.delta); continue; }
       const winner = pointWinner(e);
       if (!winner) continue;

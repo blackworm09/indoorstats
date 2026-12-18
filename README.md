@@ -17,9 +17,9 @@ IndoorStats uses an incrementally modularized monolith. The approved Architectur
 | Match state | `src/useMatchController.ts`: authoritative active match state, saved-state references, persistence coordination and session-local undo/redo history. |
 | Lifecycle and resume | `src/useMatchLifecycle.ts`, `src/useMatchResume.ts`, `src/resumeContext.ts`: match transitions, pause/resume and editor restoration. |
 | Home and setup | `src/Home.tsx`, `src/Setup.tsx`, `src/useSetupController.ts`, `src/PreparedLineups.tsx`: match selection, preparation and editor drafts. |
-| Live scouting | `src/RallyView.tsx`, `src/useLiveMatchActions.ts`, `src/LiveMatchDialogs.tsx`, `src/OwnQuickSheet.tsx`, `src/OppViews.tsx`: event capture and live interactions. |
+| Live scouting | `src/RallyView.tsx`, `src/useLiveMatchActions.ts`, `src/LiveMatchDialogs.tsx`, `src/UnforcedErrorSheet.tsx`, `src/OppViews.tsx`: event capture and live interactions. `src/LiveTeamSheet.tsx` (Us / Them) holds subs, lineup fixes and liberos, `src/OpponentRosterSheet.tsx` the opponent roster. |
 | Teams and rosters | `src/TeamManagement.tsx`, `src/RosterEditor.tsx`, `src/LiveMatchEditor.tsx`, `src/OpponentRosterEditor.tsx`: team and match roster editing. |
-| Domain transitions | `src/domain/rally/rallyEngine.ts`, `src/domain/match/matchEngine.ts`, `src/domain/ratings/ratings.ts`: rally and match transitions and rating semantics. |
+| Domain transitions | `src/domain/rally/rallyEngine.ts`, `src/domain/match/matchEngine.ts`, `src/domain/match/lineupFix.ts`, `src/domain/ratings/ratings.ts`: rally and match transitions and rating semantics. |
 | Domain helpers | `src/scoring.ts`, `src/court.ts`, `src/roster.ts`, `src/opp.ts`, `src/substitutions.ts` and related focused modules. |
 | Contracts and validation | `src/types.ts`, `src/setupContracts.ts`, `src/matchShape.ts`, `src/preparedMatch.ts`, `src/matchPreparation.ts`. |
 | Analysis | `src/MatchAnalysis.tsx`, `src/QuickAnalysisView.tsx`, `src/ReportView.tsx`, `src/analysis.ts`, `src/matchStats.ts`, `src/quickAnalysis.ts` and related analysis modules. |

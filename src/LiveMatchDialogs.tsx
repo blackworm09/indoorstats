@@ -22,12 +22,12 @@ export function LiveMatchDialogs({
   showLineup, setShowLineup, showOppLineup, setShowOppLineup, requiredOpponentEditor,
   showConfig, needsOpponentLineup, matchRosterAvailable, restoredLive,
   opponentDraft, setOpponentDraft, protectedRosterVisit,
-  pauseHome, pauseLive, pauseRoster, closeRoster, handleUndo, closeSet,
-  saveLineup, saveOppLineup, saveRoster, getSavedState, isStorageCurrent,
+  pauseHome, pauseLive, closeRoster, handleUndo, closeSet,
+  saveLineup, saveOppLineup, saveRoster, getSavedState, isStorageCurrent, rosterCompact,
 }: Pick<Resume,
   'showLineup' | 'setShowLineup' | 'showOppLineup' | 'setShowOppLineup' | 'showConfig'
   | 'restoredLive' | 'opponentDraft' | 'setOpponentDraft' | 'protectedRosterVisit'
-  | 'pauseHome' | 'pauseLive' | 'pauseRoster' | 'closeRoster'
+  | 'pauseHome' | 'pauseLive' | 'closeRoster'
 > & Pick<ReturnType<typeof useMatchController>, 'saveRoster' | 'getSavedState'> & {
   view: MatchView;
   gameState: GameState;
@@ -45,6 +45,7 @@ export function LiveMatchDialogs({
   saveLineup: (lineup: SetLineup, scoutOpp: boolean) => void;
   saveOppLineup: (lineup: OppLineup, opponentRoster?: OpponentRosterPlayer[]) => void;
   isStorageCurrent: () => boolean;
+  rosterCompact: boolean;
 }) {
   return (
     <>
@@ -112,7 +113,8 @@ export function LiveMatchDialogs({
       {matchRosterAvailable && showConfig && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []} teamName={matchTeam?.name}
         initialDraft={restoredLive?.editor?.kind === 'roster' ? restoredLive.editor.draft : undefined}
         readOnly={protectedRosterVisit}
-        onPause={pauseRoster}
+        compact={rosterCompact}
+        keepOpenUntilSaved
         getSavedState={getSavedState}
         isStorageCurrent={isStorageCurrent}
         onSave={saveRoster}

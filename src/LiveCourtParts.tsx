@@ -12,7 +12,7 @@ const ACCENT = {
 const BUTTON = 'h-9 rounded-md font-display font-bold';
 
 export function CourtBar({ team, rotation, onRotate, onLineup, children }: {
-  team: TeamSide; rotation: string; onRotate: (delta: 1 | -1) => void; onLineup: () => void; children: ReactNode;
+  team: TeamSide; rotation: string; onRotate: (delta: 1 | -1) => void; onLineup: () => void; children?: ReactNode;
 }) {
   const { frame } = ACCENT[team];
   const own = team === 'own';

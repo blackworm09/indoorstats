@@ -42,11 +42,12 @@ type RosterEditorProps = {
   addBelowList?: boolean;
   statisticIds?: ReadonlySet<string>;
   allowReferencedNumberEdit?: boolean;
+  compact?: boolean; // during a match: no keyboard hint
 };
 
 export function RosterEditor({ players, onChange, onAdd, selected, onToggle, locked, onRemove, opponent = false,
   validationRoster, checkboxList = false, toggleOnRowTap = false, addBelowList = false,
-  statisticIds, allowReferencedNumberEdit = false, canRemove, removeLabel = 'Remove player' }: RosterEditorProps) {
+  statisticIds, allowReferencedNumberEdit = false, compact = false, canRemove, removeLabel = 'Remove player' }: RosterEditorProps) {
   const active = selected === undefined ? players : players.filter(p => selected.includes(p.id));
   const fullList = checkboxList && selected !== undefined && !!onToggle;
   const rowTap = fullList && toggleOnRowTap;
@@ -160,7 +161,7 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
           {selected !== undefined && !opponent ? active.length : countRosterPlayers(active)}
         </span>
       </div>}
-      <p className="text-sm text-mute" id={entryHelpId}>{t('Press Escape in a player field to reach other controls with Tab.')}</p>
+      <p className={compact ? 'sr-only' : 'text-sm text-mute'} id={entryHelpId}>{t('Press Escape in a player field to reach other controls with Tab.')}</p>
       <div className={fullList ? 'grid gap-2' : opponent ? 'grid gap-2 overflow-x-auto' : 'grid gap-2 lg:grid-cols-2'}>
         {sort.rows.map(({ player: p, originalIndex }) => {
           const issue = validation?.duplicate.has(p.id) ? 'Duplicate jersey number' : validation?.missing.has(p.id) ? 'Jersey number required' : null;
@@ -170,6 +171,7 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
           const issueId = `jersey-${p.id}`;
           const referenceHintId = `roster-reference-${p.id}`;
           const numberFixed = fixed && !allowReferencedNumberEdit;
+          const partlyEditable = fixed && allowReferencedNumberEdit;
           return (
             <div key={p.id} data-roster-row={p.id} className={fullList
               ? `grid items-start gap-2 border-b border-line pb-2 ${rowTap
@@ -195,14 +197,14 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
                     className={`${fieldClass} w-14 text-center px-1 ${issue ? 'border-bad' : ''}`} />
                   <input data-roster-name value={p.name} readOnly={fixed} disabled={!included}
                     onBlur={e => { if (!opponent) sort.endNumberEdit(p.id, e.currentTarget); }}
-                    aria-describedby={fixed && allowReferencedNumberEdit ? referenceHintId : entryHelpId}
-                    title={fixed && allowReferencedNumberEdit ? t('Player details are used in match history.') : undefined} onChange={e => onChange({ ...p, name: e.target.value })}
+                    aria-describedby={partlyEditable ? referenceHintId : entryHelpId}
+                    title={partlyEditable ? t('Player details are used in match history.') : undefined} onChange={e => onChange({ ...p, name: e.target.value })}
                     placeholder={opponent ? '' : t('Player {n}', { n: p.slot ?? originalIndex + 1 })} aria-label={t('Player name')}
                     className={`${fieldClass} flex-1 min-w-20`} />
                   <div className="flex gap-2 items-center">
                     <div className="flex rounded-lg border border-line overflow-hidden" role="group" aria-label={t('Role')}
-                      aria-describedby={fixed && allowReferencedNumberEdit ? referenceHintId : undefined}
-                      title={fixed && allowReferencedNumberEdit ? t('Player details are used in match history.') : undefined}>
+                      aria-describedby={partlyEditable ? referenceHintId : undefined}
+                      title={partlyEditable ? t('Player details are used in match history.') : undefined}>
                       {roles.map(role => (
                         <button key={role} disabled={fixed || !included} aria-pressed={p.role === role} onClick={() => onChange({ ...p, role })}
                           className={`h-11 ${opponent ? "w-8 shrink-0" : "w-9"} font-display text-xs font-bold ${p.role === role && opponent ? "bg-secondary text-background" : p.role === role ? 'bg-ink text-background' : 'text-mute'}`}>
@@ -216,8 +218,8 @@ export function RosterEditor({ players, onChange, onAdd, selected, onToggle, loc
                   </div>
                 </div>
                 {issue && <p id={issueId} className="text-xs text-bad">{t(issue)}</p>}
-                {fixed && allowReferencedNumberEdit && <span id={referenceHintId} className="sr-only">{t('Player details are used in match history.')}</span>}
-                {fixed && !allowReferencedNumberEdit && (fullList ? <details className="text-xs text-mute">
+                {partlyEditable && <span id={referenceHintId} className="sr-only">{t('Player details are used in match history.')}</span>}
+                {fixed && !partlyEditable && (fullList ? <details className="text-xs text-mute">
                   <summary className="cursor-pointer">{t('Player details locked')}</summary>
                   <p>{t('Player details are used in match history.')}</p>
                 </details> : <p className="text-xs text-mute">{t('Player details are used in match history.')}</p>)}

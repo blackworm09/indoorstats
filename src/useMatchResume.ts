@@ -4,7 +4,7 @@ import { canEditPreparation, canEditSetPreparation, setOwnReady, initialPreparat
 import { analysisResumeLocation, bindRestoredLive, consumeRestoredEditor, readRestoredLive, resumeLocation, type RestoredLiveSnapshot } from './resumeContext';
 import { currentSetNumber, isMatchOver } from './scoring';
 import type { openLocalData } from './storage';
-import type { GameState, LiveEditorDraft, OpponentDraft, PreparedDraft, RallyEditor, RallySelection, ResumeLocation, RosterDraft, SetupDraft } from './types';
+import type { GameState, LiveEditorDraft, OpponentDraft, PreparedDraft, RallyEditor, RallySelection, ResumeLocation, SetupDraft } from './types';
 import type { useMatchController } from './useMatchController';
 import { readActiveMatch, storageMessage, type MatchConfirmation, type useMatchLifecycle } from './useMatchLifecycle';
 
@@ -296,17 +296,6 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
         && !!(storedTeamResume.editor || storedTeamResume.selection?.editor))
     );
 
-  const pauseRoster = (draft?: RosterDraft) => {
-    if (protectedRosterVisit && storedTeamResume) {
-      // Preserve the actual paused editor, not the additional visit.
-      if (view === 'report') pauseActive(analysisLocation(), true);
-      else pauseActive(storedTeamResume);
-      return;
-    }
-    if (draft) pauseLive({ kind: 'roster', draft });
-    else if (view === 'report') pauseActive(analysisLocation(), reviewingFromHome.current);
-    else pauseLive();
-  };
   const closeRoster = () => {
     if (protectedRosterVisit) {
       setShowConfig(false);
@@ -346,6 +335,6 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
     resetResume, clearRestoredSetup, clearRestoredLive, consumeEditor, setRestoredPreparation,
     openMatch, selectReportMatch, restoreMatchLocation, resumeTracking, resumeCurrentMatch, openLiveAnalysis, showAnalysis,
     resumeCreation, newMatch, pauseHome, pauseSetup, pauseActive, pauseLive, dismissRestoredRallyEditor,
-    protectedRosterVisit, pauseRoster, closeRoster,
+    protectedRosterVisit, closeRoster,
   };
 }

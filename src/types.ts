@@ -47,6 +47,7 @@ export interface PointEvent {
   team: TeamSide;
   reason?: PointReason;
   playerId?: string; // own_error: who made the unforced error
+  oppNum?: string;   // their fault: jersey number of the opponent who made it, if known
   timestamp: number;
 }
 
@@ -65,6 +66,24 @@ export interface SubEvent {
   inId: string;
   outId: string;
   counts: boolean; // libero swaps don't count toward the sub limit
+  liberoRests?: boolean; // see LiberoEvent
+  fix?: boolean; // corrected court from here on, not a real substitution. Never counts
+  timestamp: number;
+}
+
+// Libero change during a set: who is libero and whom she replaces from now on. Never counts as a sub.
+// liberoId = receive (or the only libero), libero2Id = defence, as in SetLineup.
+export interface LiberoEvent {
+  kind: 'libero';
+  id: string;
+  rallyId?: string;
+  set: number;
+  liberoId: string | null;
+  libero2Id: string | null;
+  replaces: string[];
+  // FIVB 19.3.2.1: one completed rally between two libero replacements. Set when the libero left for one
+  // player and would come straight back for another: she stays off until the next point.
+  liberoRests?: boolean;
   timestamp: number;
 }
 
@@ -114,15 +133,15 @@ export interface OppAttackEvent {
   timestamp: number;
 }
 // Their sub: slot gets a new number (fix = the number was unknown, not a real sub)
-export interface OppSubEvent { kind: 'oppSub'; id: string; rallyId?: string; set: number; slot: number; num: string; role: OppRole; fix?: boolean; timestamp: number }
+export interface OppSubEvent { kind: 'oppSub'; id: string; rallyId?: string; set: number; slot: number; num: string; role: OppRole; fix?: boolean; liberoRests?: boolean; timestamp: number }
 export interface OppRotateEvent { kind: 'oppRotate'; id: string; rallyId?: string; set: number; delta: number; timestamp: number }
-export interface OppLiberoEvent { kind: 'oppLibero'; id: string; rallyId?: string; set: number; libero: OppLibero; timestamp: number }
+export interface OppLiberoEvent { kind: 'oppLibero'; id: string; rallyId?: string; set: number; libero: OppLibero; liberoRests?: boolean; timestamp: number }
 
 // IDS-161: opponent rotation observed without a lineup. Absolute values after the observation:
 // rotation = position of their setter now, double = their double switch is on.
 export interface OppLightEvent { kind: 'oppLight'; id: string; rallyId?: string; set: number; rotation: number | null; double: boolean; timestamp: number }
 
-export type MatchEvent = StatEvent | PointEvent | SubEvent | RotateEvent | TimeoutEvent | OppAttackEvent | OppSubEvent | OppRotateEvent | OppLiberoEvent | OppLightEvent;
+export type MatchEvent = StatEvent | PointEvent | SubEvent | LiberoEvent | RotateEvent | TimeoutEvent | OppAttackEvent | OppSubEvent | OppRotateEvent | OppLiberoEvent | OppLightEvent;
 
 // Starting lineup for one set. positions[0] = P1 ... positions[5] = P6
 export interface SetLineup {

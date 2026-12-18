@@ -1,15 +1,19 @@
 import type { CourtState } from './court';
 import type { OppCourt } from './opp';
+import { opponentLiberoSwap } from './opponentRoster';
+import { compareJerseys } from './roster';
 import type { OpponentRosterPlayer, Player } from './types';
 
 // IDS-87: team view during live scouting. Shows who is on court right now (start lineup
 // replayed with side-outs, rotations, subs and libero) and who is on the bench.
 // Read-only helpers; actual changes go through the existing substitution events.
 
-/** Match roster players who are not on court right now. A libero on court counts as on court. */
+const byNumber = (a: { number: string }, b: { number: string }) => compareJerseys(a.number, b.number);
+
+/** Match roster players who are not on court right now, by jersey number. A libero on court counts as on court. */
 export function ownBench(roster: readonly Player[], court: CourtState): Player[] {
   const onCourt = new Set(court.display.filter((id): id is string => !!id));
-  return roster.filter(p => !onCourt.has(p.id));
+  return roster.filter(p => !onCourt.has(p.id)).sort(byNumber);
 }
 
 export interface OpponentTile {
@@ -28,8 +32,33 @@ export function opponentTiles(c: OppCourt): OpponentTile[] {
   });
 }
 
-/** Opponent roster players whose jersey number is not on court right now. */
+/** Opponent roster players whose jersey number is not on court right now, by jersey number. */
 export function opponentBench(roster: readonly OpponentRosterPlayer[], c: OppCourt): OpponentRosterPlayer[] {
   const onCourt = new Set(opponentTiles(c).map(tile => tile.num.trim()).filter(Boolean));
-  return roster.filter(p => !onCourt.has(p.number.trim()));
+  return roster.filter(p => !onCourt.has(p.number.trim())).sort(byNumber);
+}
+
+/** Who may come in for a tapped court player. Tapping the libero offers another libero, or a sub for the player under her. */
+export function ownSubOptions({ court, roster, outId, full, legalFor, returnFor }: {
+  court: CourtState; roster: readonly Player[]; outId: string | null; full: boolean;
+  legalFor: (outId: string) => string[]; returnFor: (outId: string) => string | null;
+}) {
+  const onLibero = roster.some(p => p.id === outId && p.role === 'libero');
+  const subFor = onLibero ? court.covered ?? null : outId;
+  const eligible = [
+    ...(onLibero ? ownBench(roster, court).filter(p => p.role === 'libero').map(p => p.id) : []), // never counts as a sub
+    ...(subFor && !full ? legalFor(subFor) : []),
+  ];
+  return { onLibero, subFor, eligible, returning: subFor ? returnFor(subFor) : null };
+}
+
+export type LegalOpponent = (slot: number) => { players: OpponentRosterPlayer[]; returning: string | null };
+
+/** The same for the opponent, by slot. */
+export function opponentSubOptions(c: OppCourt, roster: readonly OpponentRosterPlayer[], target: number | 'libero' | null, legal: LegalOpponent) {
+  const onLibero = target === 'libero';
+  const subFor = onLibero ? c.covered ?? null : target;
+  const subs = subFor === null ? { players: [], returning: null } : legal(subFor);
+  const eligible = [...(onLibero ? roster.filter(p => opponentLiberoSwap(c, p)) : []), ...subs.players].map(p => p.id);
+  return { onLibero, subFor, eligible, returning: subs.returning };
 }

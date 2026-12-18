@@ -1,6 +1,7 @@
 import type { OppCourt } from './opp';
+import { subStatusOf, type SubMove } from './substitutions';
 import { compareJerseys, validateRoster, validRosterIdentities } from './roster';
-import { type OppLineupDraft, MatchEvent, OPP_DEFAULT_ROLES, OppLibero, OppLineup, OpponentRosterPlayer, OppRole, Role } from './types';
+import { type GameState, type OppLineupDraft, MatchEvent, OPP_DEFAULT_ROLES, OppLibero, OppLineup, OpponentRosterPlayer, OppRole, type PendingRally, Role } from './types';
 
 const courtRole: Record<Exclude<Role, 'libero'>, OppRole> = {
   setter: 'S', outside: 'OH', middle: 'MB', opposite: 'OPP',
@@ -87,12 +88,78 @@ export function updateOpponentEditor(editor: OppLineupDraft, lineup: OppLineup,
   return { ...editor, lineup, pending, slot: editor.slot ?? (removed >= 0 ? removed : null) };
 }
 
+/** Why this opponent cannot be deleted or move between court and libero right now, if so. */
+export function opponentNeeded(court: OppCourt, number: string): string | null {
+  const libero = court.libero.mode === 'none' ? [] : [court.libero.rec, court.libero.mode === 'two' ? court.libero.def : ''];
+  return court.has && number && [...court.nums, ...libero].includes(number)
+    ? 'She is on court or set as libero. Change that first.' : null;
+}
+
+// Roster correction during a match. Everything about a player can be changed, also after she has played.
+// Opponent events store jersey numbers, so a new number or role is carried over to what is already recorded.
+export function correctOpponentRoster(state: GameState, next: readonly OpponentRosterPlayer[], court: OppCourt): GameState | null {
+  if (!state.oppRoster?.length) return null;
+  const roster = next.map(p => ({ id: p.id, name: p.name.trim(), number: p.number.trim(), role: p.role }));
+  if (!validOpponentRoster(roster)) return null;
+  const now = new Map(roster.map(p => [p.id, p]));
+  const numbers = new Map<string, string>();
+  const roles = new Map<string, OppRole>(); // by old number, only between court roles
+  for (const p of state.oppRoster) {
+    const updated = now.get(p.id);
+    if ((!updated || (updated.role === 'libero') !== (p.role === 'libero')) && opponentNeeded(court, p.number)) return null;
+    if (!updated) continue;
+    if (updated.number !== p.number) numbers.set(p.number, updated.number);
+    const role = opponentCourtRole(updated);
+    if (role && p.role !== 'libero' && updated.role !== p.role) roles.set(p.number, role);
+  }
+  if (!numbers.size && !roles.size) return { ...state, oppRoster: roster };
+  // All numbers at once, so two players can also trade theirs.
+  const num = (n: string) => numbers.get(n) ?? n;
+  const libero = (l: OppLibero): OppLibero => ({ ...l, rec: num(l.rec), def: num(l.def) });
+  const fix = <E extends MatchEvent>(e: E): E => e.kind === 'oppAttack' ? { ...e, num: num(e.num) }
+    : e.kind === 'oppSub' ? { ...e, num: num(e.num), role: roles.get(e.num) ?? e.role }
+    : e.kind === 'point' && e.oppNum !== undefined ? { ...e, oppNum: num(e.oppNum) }
+    : e.kind === 'stat' && e.oppPassNum !== undefined ? { ...e, oppPassNum: num(e.oppPassNum) }
+    : e.kind === 'oppLibero' ? { ...e, libero: libero(e.libero) } : e;
+  const pending = (p: PendingRally): PendingRally => ({ ...p, actions: p.actions.map(fix) });
+  return {
+    ...state, oppRoster: roster, events: state.events.map(fix),
+    oppLineups: Object.fromEntries(Object.entries(state.oppLineups ?? {}).map(([set, l]) => [set, {
+      ...l, nums: l.nums.map(num), roles: l.roles.map((role, slot) => roles.get(l.nums[slot]) ?? role), libero: libero(l.libero),
+    }])),
+    pending: state.pending && pending(state.pending),
+    ...(state.lastRally ? { lastRally: { ...state.lastRally, pending: pending(state.lastRally.pending) } } : {}),
+  };
+}
+
 export function opponentBank(court: OppCourt, roster: OpponentRosterPlayer[], slot: number): OpponentRosterPlayer[] {
   if (!court.has || !court.nums[slot] || !court.posSlot.includes(slot)) return [];
   return roster.filter(p => opponentCourtRole(p)
     && !court.nums.includes(p.number) && p.number !== court.liberoNum)
     .sort((a, b) => Number(opponentCourtRole(b) === court.roles[slot]) - Number(opponentCourtRole(a) === court.roles[slot])
       || compareJerseys(a.number, b.number));
+}
+
+/** Who may come in for this slot, with the same substitution rules as for our team. Needs the set from its start. */
+export function legalOpponentSubs(state: GameState, set: number, court: OppCourt, slot: number): { players: OpponentRosterPlayer[]; returning: string | null } {
+  const roster = state.oppRoster ?? [];
+  const bank = opponentBank(court, roster, slot);
+  const lineup = state.oppLineups?.[set];
+  if (lineup?.capture?.kind !== 'start') return { players: bank, returning: null };
+  const nums = [...lineup.nums];
+  const moves: SubMove[] = [];
+  for (const e of state.events) {
+    if (e.kind !== 'oppSub' || e.set !== set) continue;
+    moves.push({ outId: nums[e.slot], inId: e.num, fix: e.fix });
+    nums[e.slot] = e.num;
+  }
+  const status = subStatusOf(lineup.nums, moves);
+  const me = status[court.nums[slot]];
+  if (me?.s === 'sub-on') {
+    const players = bank.filter(p => p.number === me.tie);
+    return { players, returning: players[0]?.id ?? null };
+  }
+  return { players: me?.s === 'back' ? [] : bank.filter(p => !status[p.number]), returning: null };
 }
 
 export function opponentLiberoSwap(court: OppCourt, player: OpponentRosterPlayer): OppLibero | null {

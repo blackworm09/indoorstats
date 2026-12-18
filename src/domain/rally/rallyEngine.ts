@@ -13,7 +13,8 @@ export type RallyAction =
   | { kind: 'serve' | 'theirPass' | 'pass'; code: ScaleCode }
   | { kind: 'attack' | 'oppAttack'; code: AttackCode }
   | { kind: 'freeball' | Fault }
-  | { kind: 'unforcedError'; playerId: string };
+  | { kind: 'unforcedError'; playerId: string }
+  | { kind: 'theirUnforcedError'; num: string };
 
 export type RallyMessage =
   | { kind: 'serve' | 'pass'; code: ScaleCode; playerId: string }
@@ -82,10 +83,10 @@ export function transitionRally(
   });
 
   const endWithPoint = (
-    team: TeamSide, reason: PointReason, extra: PendingRally['actions'], message: RallyMessage, playerId?: string,
+    team: TeamSide, reason: PointReason, extra: PendingRally['actions'], message: RallyMessage, playerId?: string, oppNum?: string,
   ): RallyTransition => commit([...extra, {
     kind: 'point', id: values.eventId(), rallyId: rally.id, set, team, reason, timestamp: values.now(),
-    ...(playerId ? { playerId } : {}),
+    ...(playerId ? { playerId } : {}), ...(oppNum && oppNum !== '?' ? { oppNum } : {}),
   }], message);
 
   switch (action.kind) {
@@ -144,6 +145,9 @@ export function transitionRally(
       return null;
     case 'theirFault':
       return endWithPoint('own', 'other', [], { kind: action.kind });
+    case 'theirUnforcedError':
+      // Counts exactly like "Their fault" and adds who it was.
+      return endWithPoint('own', 'other', [], { kind: 'theirFault' }, undefined, action.num);
     case 'theirServiceError':
       return endWithPoint('own', 'opp_serve_error', [], { kind: action.kind });
     case 'ourFault':
