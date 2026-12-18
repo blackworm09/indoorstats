@@ -144,7 +144,7 @@ describe('IDS-132 shared court design', () => {
   const neutral = (html: string) => html.replace(/(primary|secondary)/g, 'team');
   const classes = (html: string) => [...neutral(html).matchAll(/class="([^"]*)"/g)].map(m => m[1]);
   const bar = (team: TeamSide) => renderToStaticMarkup(createElement(CourtBar, {
-    team, label: 'x', rotation: 'R1', onRotate: () => {}, onLineup: () => {}, children: null,
+    team, rotation: 'R1', onRotate: () => {}, onLineup: () => {}, children: null,
   }));
 
   it('rotation bar: same buttons, frames and type sizes, own orange and opponent purple', () => {
@@ -167,11 +167,12 @@ describe('IDS-132 shared court design', () => {
     }
   });
 
-  it('greyed-out libero keeps a full-strength dashed frame in the team colour', () => {
-    for (const [team, colour] of [['own', 'border-primary'], ['opponent', 'border-secondary']] as const) {
+  it('greyed-out libero keeps a full-strength gray dashed frame for both teams', () => {
+    for (const team of ['own', 'opponent'] as const) {
       const cls = courtTileClass({ team, selected: false, libero: true, expected: false, receiving: false, dimmed: true }).split(/\s+/);
-      expect(cls).toEqual(expect.arrayContaining(['border-dashed', colour, '[&>*]:opacity-35']));
+      expect(cls).toEqual(expect.arrayContaining(['border-dashed', 'border-mute', '[&>*]:opacity-35']));
       expect(cls).not.toContain('opacity-35');
+      expect(cls.filter(name => /primary|secondary/.test(name))).toEqual([]);
     }
   });
 

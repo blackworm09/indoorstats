@@ -75,7 +75,7 @@ export default function App({ local, testTeamInitialization }: {
   const {
     matches, matchExists, lifecycleBlocked, storageConflict, cleanupFailed,
     pendingCleanup, retryCleanup, persistMatch, prepareMatch, prepareAndSaveMatch,
-    requestDeleteMatch, requestResumeSavedMatch, requestDeleteCreation, confirmSetOwn, confirmSetOpponent,
+    requestDeleteMatch, requestResumeSavedMatch, requestDeleteCreation, confirmSetOwn, confirmSetOpponent, confirmOpponentStartRotation,
   } = lifecycle;
   const resume = useMatchResume(local, match, lifecycle, {
     view, setView, notify, confirm: setConfirmState, createOpponentDraft: emptyOpponentDraft,
@@ -118,7 +118,7 @@ export default function App({ local, testTeamInitialization }: {
     && !showLineup && !showConfig;
 
   const {
-    addOpponentPlayer, callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent,
+    addOpponentPlayer, callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent, observeOpponent, toggleDoubleSwitch,
     handleSub, handleUndo, manualEndSet, openOpponentLineup, openOwnLineup, openRoster,
     reopenLastSet, resetShownAlerts, rotateCourt, saveLineup, saveOppLineup, setPending, timeoutsUsed,
   } = useLiveMatchActions(match, lifecycle, resume, {
@@ -230,10 +230,10 @@ export default function App({ local, testTeamInitialization }: {
         {view === 'setup' && <Setup teams={teams} prepare={prepareMatch} renameTeam={renameSetupTeam} addTeam={addSetupTeam}
           initial={restoredSetup} onPause={pauseSetup}
           preparedState={gameState} onCompletePreparation={finishSetPreparation}
-          onPrepare={prepareAndSaveMatch} onSaveOwn={confirmSetOwn} onSaveOpponent={confirmSetOpponent} onClose={() => setView('home')} />}
+          onPrepare={prepareAndSaveMatch} onSaveOwn={confirmSetOwn} onSaveOpponent={confirmSetOpponent} onSaveOpponentStart={confirmOpponentStartRotation} onClose={() => setView('home')} />}
         {view === 'starting' && <PreparedLineups key={gameState.matchId + ':' + setNum} state={gameState} initial={restoredPreparation}
           onPause={draft => pauseActive({ page: 'starting', draft })}
-          onSaveOwn={confirmSetOwn} onSaveOpponent={confirmSetOpponent} onComplete={finishSetPreparation} onClose={() => setView('home')} />}
+          onSaveOwn={confirmSetOwn} onSaveOpponent={confirmSetOpponent} onSaveOpponentStart={confirmOpponentStartRotation} onComplete={finishSetPreparation} onClose={() => setView('home')} />}
         {view === 'teams' && <TeamManagement teams={teams} onClose={() => setView('home')}
           onSave={next => {
             if (!local.saveTeams(next)) { notify(storageMessage); return; }
@@ -255,7 +255,7 @@ export default function App({ local, testTeamInitialization }: {
   const nextSetAvailable = view === 'report' && !reportMatchId && betweenSets && !matchOver;
   return <>
     <div lang={lang} inert={!!confirmState} className="h-[100dvh] flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black">
-      <MatchHeader view={view} gameState={gameState} setNum={setNum} setLimit={setLimit} headerScore={headerScore}
+      <MatchHeader view={view} gameState={gameState} headerScore={headerScore}
         analysisMode={analysisMode} analysisSet={analysisSet} matchExists={matchExists} matchOver={matchOver}
         matchRosterAvailable={matchRosterAvailable} needsOpponentLineup={needsOpponentLineup} nextSetAvailable={nextSetAvailable}
         pauseHome={pauseHome} resumeTracking={resumeTracking} showAnalysis={showAnalysis}
@@ -299,6 +299,7 @@ export default function App({ local, testTeamInitialization }: {
                 : currentSetHasPlay(gameState) ? setTeamView('own') : openOwnLineup()}
               onFirstServe={firstServe}
               onOppEvent={handleOppEvent}
+              onOpponentRotation={observeOpponent} onDoubleSwitch={toggleDoubleSwitch}
               onOpenOppLineup={() => gameState.oppScout && canEditSetPreparation(gameState) ? openSetPreparation('opponent') : openOpponentLineup()}
               onAddOpponentPlayer={addOpponentPlayer}
               teamView={view === 'track' ? teamView : null} onTeamView={setTeamView}

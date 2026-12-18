@@ -307,8 +307,9 @@ async function main() {
         await resume();
 
         if (red) requireLive();
-        expect(visible('[data-set-preparation]'), 'Next-set overview was skipped');
-        expect(visible('[data-preparation-team="own"]'), 'Missing own preparation option');
+        // IDS-162: the break opens our lineup beside the statistics. Live stays closed until it is prepared.
+        expect(visible('[data-own-lineup] [data-set-tactics]'), 'Set preparation was skipped');
+        expect(!visible('[data-nav="track"]'), 'Live available before the set was prepared');
         sameCanonical(before);
       });
 

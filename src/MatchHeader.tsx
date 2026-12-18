@@ -8,15 +8,13 @@ import type { MatchView, useMatchResume } from './useMatchResume';
 type Resume = ReturnType<typeof useMatchResume>;
 
 export function MatchHeader({
-  view, gameState, setNum, setLimit, headerScore, analysisMode, analysisSet,
+  view, gameState, headerScore, analysisMode, analysisSet,
   matchExists, matchOver, matchRosterAvailable, needsOpponentLineup, nextSetAvailable,
   pauseHome, resumeTracking, showAnalysis, openRoster,
   handleUndo, redoLast, canRedo, timeoutsUsed, callTimeout, manualEndSet, openTeam,
 }: Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | 'resumeTracking' | 'showAnalysis'> & {
   view: MatchView;
   gameState: GameState;
-  setNum: number;
-  setLimit: number;
   headerScore: { own: number; opponent: number };
   matchExists: boolean;
   matchOver: boolean;
@@ -68,13 +66,9 @@ export function MatchHeader({
             <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary">{t("THEM")}</span>
           </>
         )}
-        {view === 'report' ? (
+        {view === 'report' && (
           <span className="ml-2 whitespace-nowrap font-display text-[11px] font-semibold tracking-[0.12em] text-mute">
             {analysisSet === null ? t('Match points') : t('Set {n}', { n: analysisSet })}
-          </span>
-        ) : (
-          <span className="font-display text-[11px] font-semibold tracking-[0.12em] text-mute ml-2 hidden xl:inline whitespace-nowrap">
-            {`${t('SET')} ${matchOver ? '–' : setNum} · ${gameState.sets.own}–${gameState.sets.opponent}`}{view === 'track' && ` · ${t('TO {n}', { n: setLimit })}`}
           </span>
         )}
       </div>

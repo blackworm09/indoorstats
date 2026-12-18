@@ -1,6 +1,8 @@
 import type { courtState } from '../../court';
 import { inactiveCourtReference } from '../../matchRoster';
 import { oppCourt, rewindOpponentCapture } from '../../opp';
+import { currentSetHasPlay, withOpponentStart } from '../../matchPreparation';
+import { isRotation, lightRotationTrack, oppositeRotation } from '../../opponentRotation';
 import { validOpponentRosterEvent } from '../../opponentRoster';
 import { completeSet, currentSetNumber, getSetEndWinner, isMatchOver } from '../../scoring';
 import { legalSubsIn } from '../../substitutions';
@@ -11,7 +13,7 @@ import type { GameState, MatchEvent, PendingRally, Player, TeamSide, TimeoutEven
 type HistoryFailure = 'opponent-capture' | 'inactive-player';
 type HistoryResult = GameState | HistoryFailure;
 
-const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'rotate', 'timeout', 'oppSub', 'oppRotate', 'oppLibero'];
+const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'rotate', 'timeout', 'oppSub', 'oppRotate', 'oppLibero', 'oppLight'];
 
 function lastEventIndex(events: readonly MatchEvent[], set: number): number {
   for (let i = events.length - 1; i >= 0; i--) {
@@ -116,6 +118,22 @@ export function applyOpponentEvent(state: GameState, event: MatchEvent): GameSta
       : e)
     : state.events;
   return { ...state, events: [...events, event] };
+}
+
+// IDS-161: before the first rally this is the starting rotation. Later it only counts from now on.
+export function observeOpponentRotation(state: GameState, set: number, rotation: number | null, event: { id: string; timestamp: number }): GameState {
+  if (rotation !== null && !isRotation(rotation)) return state;
+  if (!currentSetHasPlay(state)) return withOpponentStart(state, set, rotation);
+  const { current } = lightRotationTrack(state, set);
+  if (current.rotation === rotation) return state;
+  return appendMatchEvent(state, { kind: 'oppLight', ...event, set, rotation, double: current.double });
+}
+
+// On and off are the same step: their setter moves to the opposite position.
+export function toggleOpponentDoubleSwitch(state: GameState, set: number, event: { id: string; timestamp: number }): GameState {
+  const { current } = lightRotationTrack(state, set);
+  if (current.rotation === null || !currentSetHasPlay(state)) return state;
+  return appendMatchEvent(state, { kind: 'oppLight', ...event, set, rotation: oppositeRotation(current.rotation), double: !current.double });
 }
 
 export function countTimeouts(events: readonly MatchEvent[], set: number, team: TeamSide): number {

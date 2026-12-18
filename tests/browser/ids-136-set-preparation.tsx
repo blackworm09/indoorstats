@@ -102,7 +102,7 @@ async function main() {
     await start(seed());
     expectNavigation('Start', 'Eigene Startaufstellung \u00b7 Own');
     await click('[data-preparation-team="own"]');
-    expectNavigation('Satzübersicht', 'Gegner-Startaufstellung \u00b7 Opponent');
+    expectNavigation('Satzübersicht', 'Aufstellung bestätigen');
     setLang('en');
     await start(seed());
     expectNavigation('Home', 'Own starting lineup \u00b7 Own');
@@ -130,7 +130,7 @@ async function main() {
     expect(stored().oppLineups?.[1]?.nums.join(',') === '1,2,3,4,5,6' && !stored().lineups[1],
       'Opponent-first confirmation did not preserve incomplete own state');
     expect(visible('[data-own-lineup]'), 'First confirmation did not open the missing own editor');
-    expectNavigation('Set overview', 'Start set');
+    expectNavigation('Set overview', 'Confirm lineup');
     await click('[data-pos="1"]');
     await selectPlayer('own', 1);
     await selectPlayer('own', 2);
@@ -149,12 +149,18 @@ async function main() {
     for (let n = 3; n <= 6; n++) await selectPlayer('own', n);
     await click('[data-lineup-go]');
     expect(stored().lineups[1]?.positions.join(',') === players.slice(0, 6).map(p => p.id).join(','), 'Own confirmation failed');
-    expect(!visible('[data-set-preparation]') && visible('[data-nav="track"]'), 'Last confirmation did not enter Live directly');
+    // IDS-162: the confirmed own lineup is shown as a sheet first. The set starts only from there.
+    expect(visible('[data-referee-sheet]') && !visible('[data-nav="track"]'), 'Own confirmation did not open the lineup sheet');
+    expect([...mount.querySelectorAll('[data-sheet-position]')].map(el => el.getAttribute('data-sheet-position') + ':' + el.children[1].textContent).join(',')
+      === '4:4,3:3,2:2,5:5,6:6,1:1', 'Lineup sheet shows wrong numbers');
+    await click('[data-preparation-next="start"]');
+    expect(!visible('[data-set-preparation]') && visible('[data-nav="track"]'), 'Start set did not enter Live');
     log('SET1_OPPONENT_FIRST', { own: stored().lineups[1], opponent: stored().oppLineups?.[1], paused });
     expect(!visible('[data-open-set-preparation]'), 'Redundant standalone overview button');
     await click('[data-open-team="own"]');
     expect(visible('[data-own-lineup]'), 'Own score button did not open own preparation');
     await click('[data-lineup-go]');
+    await click('[data-preparation-next="start"]');
     expect(!visible('[data-set-preparation]') && visible('[data-nav="track"]'), 'Reconfirmation failed');
     await click('[data-open-team="opponent"]');
     expect(visible('[data-opp-lineup]'), 'Opponent score button did not open opponent preparation');
@@ -167,19 +173,24 @@ async function main() {
     await start(before);
     await click('[data-set-end-confirm]');
     await click('[data-next-set]');
-    await click('[data-preparation-team="own"]');
+    expect(visible('[data-own-lineup] [data-set-tactics]'), 'Set break did not open the own lineup beside the statistics');
+    await click('[data-libero-open]');
     expect(!visible('[data-lineup-mode]'), 'Unexpected additional mode buttons');
     expect(visible('[data-libero-panel]'), 'Original libero panel missing after prefilled lineup');
     await click('[data-libero-reset]');
     await click('[data-pos="1"]');
     expect(visible('[data-lineup-player-card="own"]'), 'Starter selection unavailable after libero reset');
     await selectPlayer('own', 7);
-    expect(visible('[data-libero-panel]'), 'Libero panel did not follow completing the starting six');
+    expect(visible('[data-set-tactics]'), 'Statistics did not return after completing the starting six');
+    await click('[data-libero-open]');
+    expect(visible('[data-libero-panel]'), 'Libero panel unavailable after completing the starting six');
     await click('[data-libmode="All set"]');
     await click('[data-libero-pick="own-8"]');
     await click('[data-pos="1"]');
     await click('[data-lineup-go]');
-    expect(visible('[data-opp-lineup]'), 'Own-first confirmation did not open opponent editor');
+    expect(visible('[data-referee-sheet]') && !visible('[data-preparation-next="start"]'), 'Set could start without the opponent lineup');
+    await click('[data-preparation-next="opponent"]');
+    expect(visible('[data-opp-lineup]'), 'Opponent editor did not open from the lineup sheet');
     expect(stored().lineups[2]?.positions[0] === 'own-7' && !stored().oppLineups?.[2], 'Own change not saved or opponent automatically confirmed');
     await click('[data-opp-pos="1"]');
     await selectPlayer('opponent', 7);

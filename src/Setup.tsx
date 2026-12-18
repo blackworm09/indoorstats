@@ -103,7 +103,7 @@ export function Setup(props: SetupProps) {
     screen = <PreparedLineups key={state.matchId} state={state}
       initial={{ side: preparationSide, own: draftLineup && ownLineupEditor ? { lineup: draftLineup, editor: ownLineupEditor } : undefined,
         opponent: opponentEditor }}
-      onSaveOwn={props.onSaveOwn} onSaveOpponent={props.onSaveOpponent} onComplete={props.onCompletePreparation}
+      onSaveOwn={props.onSaveOwn} onSaveOpponent={props.onSaveOpponent} onSaveOpponentStart={props.onSaveOpponentStart} onComplete={props.onCompletePreparation}
       onPause={pausePreparation} onClose={props.onClose}
       backToRoster={!state.oppLineups?.[1] ? {
         label: scouting ? 'Opponent match roster' : 'Own match roster', onBack: backFromPreparation,

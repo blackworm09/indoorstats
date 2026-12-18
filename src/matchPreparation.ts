@@ -4,6 +4,7 @@ import { validOpponentLineup, validOpponentRoster } from './opponentRoster';
 import { validPreparedMatch } from './preparedMatch';
 import { currentSetNumber, isMatchOver } from './scoring';
 import { defaultLineup } from './court';
+import { isRotation } from './opponentRotation';
 
 // IDS-146: the new prepared-match flow must never overwrite a played set, pending rally,
 // or the first-serve decision of a match already entered through the live screen.
@@ -30,7 +31,8 @@ export function reconfirmPreparation(current: GameState, draft: GameState): Game
     || Object.keys(current.oppLineups ?? {}).length) return null;
   const own = current.lineups[1];
   const keep = current.teamId === draft.teamId && own && validLineup(own, activePlayers(draft));
-  return { ...draft, ...(keep ? { lineups: { 1: own }, templateLineup: own } : {}) };
+  return { ...draft, ...(keep ? { lineups: { 1: own }, templateLineup: own } : {}),
+    ...(current.oppStartRotations && !draft.oppScout ? { oppStartRotations: current.oppStartRotations } : {}) };
 }
 
 export function confirmOwnPreparation(state: GameState, id: string, lineup: SetLineup, scout: boolean): GameState | null {
@@ -94,6 +96,18 @@ export function confirmSetOpponentPreparation(state: GameState, id: string, line
   if (state.matchId !== id || !state.oppScout || !canEditSetPreparation(state) || !validSetOpponent(state, lineup)) return null;
   const set = currentSetNumber(state);
   return { ...state, oppLineups: { ...state.oppLineups, [set]: { ...lineup, capture: { kind: 'start' } } } };
+}
+
+// IDS-161: optional starting rotation of an opponent without individual scouting. null = unknown.
+export function withOpponentStart(state: GameState, set: number, rotation: number | null): GameState {
+  const { [set]: _previous, ...others } = state.oppStartRotations ?? {};
+  return { ...state, oppStartRotations: rotation === null ? others : { ...others, [set]: rotation } };
+}
+
+export function confirmOpponentStart(state: GameState, id: string, rotation: number | null): GameState | null {
+  if (state.matchId !== id || state.oppScout || !canEditSetPreparation(state)
+    || (rotation !== null && !isRotation(rotation))) return null;
+  return withOpponentStart(state, currentSetNumber(state), rotation);
 }
 
 // IDS-146 RV-B04: an enabled opponent scout requires a confirmed
