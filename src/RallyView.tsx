@@ -1,7 +1,6 @@
 import { t } from './i18n';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { RotateCcw, RotateCw } from 'lucide-react';
 import { currentSetNumber } from './scoring';
 import { legalSubsIn, subsUsed } from './substitutions';
 import { playerLabel } from './utils';
@@ -33,6 +32,8 @@ import { activePlayers } from './roster';
 import { OpponentChangeSheet } from './OpponentChangeSheet';
 import { opponentCourtRole, opponentLiberoSwap } from './opponentRoster';
 import { isExpectedReceiver } from './receptionGuidance';
+import { attackLayout } from './attackOrder';
+import { CourtBar, courtChipClass, courtTileClass, CourtTileText } from './LiveCourtParts';
 import { QuickSheet } from './OwnQuickSheet';
 import { LiveTeamSheet } from './LiveTeamSheet';
 import { freshRally as createRally, isEligible, transitionRally, type RallyAction, type RallyMessage } from './domain/rally/rallyEngine';
@@ -245,6 +246,11 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const pickAttacker = rally?.step === 'opp_attack' || rally?.step === 'our_serve'; // attacker, or their passer (optional)
   // Accent follows the court on screen: orange = ours, purple = theirs
   const own = rally ? rally.step !== 'opp_attack' && !showOpp : true;
+  // IDS-132: our attack shows our players in attack order by role; every other step keeps the rotation order
+  const ownAttack = rally?.step === 'our_attack';
+  const ownLayout = ownAttack
+    ? attackLayout(court.display.map(id => { const role = id ? roleOf(id) : undefined; return role ? ROLE_SHORT[role] : null; }))
+    : COURT_LAYOUT;
   const needsPick = !!rally && (rally.step === 'our_serve' || rally.step === 'opp_serve' || rally.step === 'our_attack');
 
   return (
@@ -257,16 +263,12 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
       <section className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 gap-3 p-4 lg:px-5 lg:py-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary'}`}>
         {showOpp ? (
           <>
-            <div className="flex items-center gap-1.5">
-              <button onClick={() => onOppEvent({ kind: 'oppRotate', id: uid('e'), set: setNum, delta: -1, timestamp: Date.now() })} aria-label="Their rotation back" data-opp-rot-minus className="h-9 px-2.5 rounded-md border border-secondary/50 text-secondary font-display font-bold text-xs flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" />−1</button>
-              <button onClick={() => onOppEvent({ kind: 'oppRotate', id: uid('e'), set: setNum, delta: 1, timestamp: Date.now() })} aria-label="Their rotation forward" data-opp-rot-plus className="h-9 px-2.5 rounded-md border border-secondary/50 text-secondary font-display font-bold text-xs flex items-center gap-1"><RotateCw className="w-3.5 h-3.5" />+1</button>
-              <div className="flex-1 flex justify-center">
-                <button onClick={onOpenOppLineup} data-opp-rotation className="h-9 px-3 rounded-md border border-secondary/50 font-display text-lg font-bold tracking-[0.08em] uppercase text-secondary">{t('Opponent')} R{oc.rotation ?? '?'}</button>
-              </div>
-              <button onClick={() => setOppLibOpen(true)} data-opp-libchip className="h-9 px-3 rounded-md border border-secondary/50 text-secondary font-display font-bold text-xs tracking-[0.08em] uppercase whitespace-nowrap">
+            <CourtBar team="opponent" label={t('Their team')} rotation={`R${oc.rotation ?? '?'}`} onLineup={onOpenOppLineup}
+              onRotate={delta => onOppEvent({ kind: 'oppRotate', id: uid('e'), set: setNum, delta, timestamp: Date.now() })}>
+              <button onClick={() => setOppLibOpen(true)} data-opp-libchip className={courtChipClass('opponent')}>
                 {oc.libero.mode === 'none' ? `L –` : oc.libero.mode === 'two' ? `L #${oc.libero.rec || '?'} · #${oc.libero.def || '?'}` : `L #${oc.libero.rec || '?'}`}
               </button>
-            </div>
+            </CourtBar>
             <OppCourtTiles receiving={rally?.step === "our_serve"} state={gameState} setNum={setNum} c={oc} selected={pickAttacker ? oppSel : null} onSelect={slot => pickAttacker && setOppPick(oppSel === slot ? null : {
               key: oppSelectionKey, slot, receiving,
               num: slot === 'libero' ? oc.liberoNum : oc.nums[slot]
@@ -277,18 +279,12 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
             <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">{rally?.step === 'our_serve' ? t('Tap the passer · hold for a sub') : t('Tap the attacker · hold for a sub')}</p>
           </>
         ) : (<>
-        <div className="flex items-center gap-1.5">
-          <button onClick={() => onRotate(-1)} aria-label="Rotate back" className="h-9 px-2.5 rounded-md border border-line text-mute font-display font-bold text-xs flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" />−1</button>
-          <button onClick={() => onRotate(1)} aria-label="Rotate forward" className="h-9 px-2.5 rounded-md border border-line text-mute font-display font-bold text-xs flex items-center gap-1"><RotateCw className="w-3.5 h-3.5" />+1</button>
-          <div className="flex-1 flex justify-center">
-            <button onClick={onOpenLineup} data-rotation className="h-9 px-3 rounded-md border border-line font-display text-lg font-bold tracking-[0.08em] uppercase text-ink">
-              {court.rotation ? `R${court.rotation}` : t('Lineup')}
-            </button>
-          </div>
-          <span data-subs className={`font-display font-bold tracking-[0.08em] uppercase text-[13px] whitespace-nowrap ${used >= gameState.subLimit ? 'text-bad' : 'text-mute'}`}>{t('Subs')} {used}/{gameState.subLimit}</span>
-        </div>
+        <CourtBar team="own" label={court.rotation ? t('Our team') : undefined} rotation={court.rotation ? `R${court.rotation}` : t('Lineup')}
+          onRotate={onRotate} onLineup={onOpenLineup}>
+          <span data-subs className={`font-display font-bold tracking-[0.08em] uppercase text-xs whitespace-nowrap ${used >= gameState.subLimit ? 'text-bad' : 'text-primary'}`}>{t('Subs')} {used}/{gameState.subLimit}</span>
+        </CourtBar>
         <div className="space-y-2.5">
-          {COURT_LAYOUT.map((row, r) => (
+          {ownLayout.map((row, r) => (
             <div key={r} className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}>
               {row.map(pos => {
                 const id = court.display[pos - 1];
@@ -296,7 +292,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
                 const p = i >= 0 ? gameState.players[i] : null;
                 const ok = !!(p && rally && isEligible(rally.step, p, court));
                 return (
-                  <CourtSlot key={pos} pos={pos} player={p} label={p ? (p.name.trim() || playerLabel(p, i)) : '–'} selected={!!p && selected === p.id}
+                  <CourtSlot key={pos} pos={ownAttack ? null : pos} player={p} label={p ? (p.name.trim() || playerLabel(p, i)) : '–'} selected={!!p && selected === p.id}
                     dimmed={needsPick && !ok} receiving={rally?.step === 'opp_serve'}
                     onTap={() => { if (!p) return; if (ok) setSelected(p.id); else setQuickFor(p.id); }}
                     onLong={() => p && setQuickFor(p.id)} />
@@ -449,7 +445,7 @@ function Scale<C extends RatingCode>({ items, cols, disabled, onPick }: { items:
 }
 
 function CourtSlot({ pos, player, label, selected, dimmed, receiving, onTap, onLong }: {
-  pos: number; player: Player | null; label: string; selected: boolean; dimmed: boolean; receiving: boolean; onTap: () => void; onLong: () => void;
+  pos: number | null; player: Player | null; label: string; selected: boolean; dimmed: boolean; receiving: boolean; onTap: () => void; onLong: () => void;
 }) {
   const timer = useRef<number | undefined>(undefined);
   const longFired = useRef(false);
@@ -474,13 +470,11 @@ function CourtSlot({ pos, player, label, selected, dimmed, receiving, onTap, onL
       onClick={() => { if (!longFired.current) onTap(); longFired.current = false; }}
       style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
       data-slot={label} data-expected-receiver={expected ? "1" : "0"} data-dim={dimmed ? '1' : '0'}
-      className={`h-[68px] xl:h-20 rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 transition-none select-none ${
-        selected ? 'border-[1.5px] border-primary' : libero ? 'border border-dashed border-mute' : 'border border-line'
-      } ${expected ? 'bg-primary/25' : selected && !receiving ? 'bg-primary/10' : ''} ${dimmed ? 'opacity-35' : ''}`}>
-      <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
+      className={courtTileClass({ team: 'own', selected, libero, expected, receiving, dimmed })}>
       {/* Our court shows jersey numbers only; the name is a fallback when no number is set */}
-      <span data-jersey className={`font-display ${player?.number.trim() ? 'text-[34px] xl:text-[40px]' : 'text-lg xl:text-xl uppercase'} font-bold leading-none truncate max-w-full ${selected ? 'text-primary' : ''}`}>{player ? (player.number.trim() || label) : label}</span>
-      {player && <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute whitespace-nowrap">{t(ROLE_SHORT[player.role])}</span>}{expected && <span className="sr-only">{t("Expected receiver")}</span>}
+      <CourtTileText team="own" pos={pos} main={player ? (player.number.trim() || label) : label} isNumber={!!player?.number.trim()}
+        role={player ? t(ROLE_SHORT[player.role]) : null} selected={selected} />
+      {expected && <span className="sr-only">{t("Expected receiver")}</span>}
     </button>
   );
 }
