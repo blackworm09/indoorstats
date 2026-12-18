@@ -5,7 +5,7 @@ import { confirmOpponentStart } from '../../src/matchPreparation';
 import { hasMatchShape } from '../../src/matchShape';
 import { lightRoles, lightRotationTrack, opponentStartRotation } from '../../src/opponentRotation';
 import { quickPoints } from '../../src/quickAnalysis';
-import { inOwnRotation, rotationMarks } from '../../src/setTactics';
+import { inOwnRotation, rotationMarks } from '../../src/ownRotationFilter';
 import type { GameState, MatchEvent, StatEvent, TeamSide } from '../../src/types';
 import { makeGame, point } from '../fixtures/game';
 

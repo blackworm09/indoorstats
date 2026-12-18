@@ -39,8 +39,8 @@ function verify(lang, own, opponent, teamButtons = false) {
   const ownLabel = teamButtons ? header.querySelector('[data-open-team="own"]') : label(lang === 'de' ? 'WIR' : 'US');
   const oppLabel = teamButtons ? header.querySelector('[data-open-team="opponent"]') : label(lang === 'de' ? 'GEGNER' : 'THEM');
   if (teamButtons) {
-    assert(ownLabel?.textContent === (lang === 'de' ? 'Wir' : 'Our team'), 'own button label changed');
-    assert(oppLabel?.textContent === (lang === 'de' ? 'Gegner' : 'Their team'), 'opponent button label changed');
+    assert(ownLabel?.textContent === (lang === 'de' ? 'Wir' : 'Us'), 'own button label changed');
+    assert(oppLabel?.textContent === (lang === 'de' ? 'Gegner' : 'Them'), 'opponent button label changed');
   }
   for (const [el, color] of [[ownLabel, 'text-primary'], [oppLabel, 'text-secondary']]) {
     assert(el, 'team label missing');

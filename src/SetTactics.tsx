@@ -4,7 +4,7 @@ import { t } from './i18n';
 import { opponentStartRotation, ROTATIONS } from './opponentRotation';
 import { quickPoints, type QuickRotation, type RotationPhase } from './quickAnalysis';
 import { PlayerTable, SetterEfficiency, groupHeading } from './QuickPlayerTable';
-import { inOwnRotation, rotationMarks } from './setTactics';
+import { inOwnRotation, rotationMarks } from './ownRotationFilter';
 import { formatPercent as pct } from './shared/ui/formatPercent';
 import type { GameState } from './types';
 
