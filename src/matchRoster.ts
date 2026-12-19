@@ -10,11 +10,13 @@ export function hasMatch(state: GameState): boolean {
     || !!Object.keys(state.oppLineups ?? {}).length;
 }
 
+function onCourtOrLibero(state: GameState) {
+  const court = courtState(state, currentSetNumber(state));
+  return [...court.positions, ...court.display, ...(court.liberoIds ?? []), ...court.liberoReplaces];
+}
+
 function courtReferences(state: GameState) {
-  const set = currentSetNumber(state);
-  const court = courtState(state, set);
-  return [...court.positions, ...court.display, ...(court.liberoIds ?? []), ...court.liberoReplaces,
-    ...requiredReturnIds(state, set)];
+  return [...onCourtOrLibero(state), ...requiredReturnIds(state, currentSetNumber(state))];
 }
 
 export function inactiveCourtReference(state: GameState): boolean {
@@ -28,8 +30,10 @@ export function removalProblem(state: GameState, id: string): string | null {
   return null;
 }
 
+// FIVB 19.3: a new libero may be anyone who is not on court, also a starter who was subbed out. Only the player the
+// libero stands in for is excepted: she keeps her place in court.positions and stays blocked here.
 export function liberoChangeProblem(state: GameState, previous: Player, updated: Player): string | null {
-  return (previous.role === 'libero') !== (updated.role === 'libero') && courtReferences(state).includes(previous.id)
+  return (previous.role === 'libero') !== (updated.role === 'libero') && onCourtOrLibero(state).includes(previous.id)
     ? 'She is on court or set as libero. Change that first.' : null;
 }
 

@@ -46,7 +46,8 @@ export function legalSubsIn(state: GameState, set: number, outId: string, courtI
   const status = subStatus(state, set);
   const roster = activePlayers(state);
   const me = status[outId] ?? { s: 'on' as const };
-  if (me.s === 'sub-on') return roster.some(p => p.id === me.tie) && me.tie ? [me.tie] : [];
+  // A starter who became libero while she was out cannot come back as a regular player.
+  if (me.s === 'sub-on') return me.tie && roster.some(p => p.id === me.tie && p.role !== 'libero') ? [me.tie] : [];
   if (me.s === 'back') return [];
   // Starter still on court: any bench player who hasn't played in this set
   return roster

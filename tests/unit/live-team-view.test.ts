@@ -10,6 +10,7 @@ import type { GameState, OpponentRosterPlayer, SubEvent } from '../../src/types'
 import { applyOpponentEvent, changeLibero, undo } from '../../src/domain/match/matchEngine';
 import { correctOpponentRoster } from '../../src/opponentRoster';
 import { hasPlayerReference } from '../../src/roster';
+import { correctRoster } from '../../src/matchRoster';
 import { subTone, SubLimitNotice } from '../../src/SubCount';
 import { legalSubsIn, returnFor, subsUsed } from '../../src/substitutions';
 import { MatchHeader } from '../../src/MatchHeader';
@@ -152,6 +153,41 @@ describe('sub count', () => {
     expect(options('B')).toEqual([]);   // G has already played
     g.players.push({ id: 'H', name: 'H', number: '12', role: 'outside' });
     expect(options('B')).toEqual(['H']);
+  });
+});
+
+// Refs: IDS-87. An injured libero: nominate another player in the match roster, then choose her in the team view.
+describe('new libero during a set', () => {
+  const nominate = (g: GameState, id: string) =>
+    correctRoster(g, g.players.map(p => (p.id === id ? { ...p, role: 'libero' as const } : p)));
+  const setLibero = (g: GameState, liberoId: string, libero2Id: string | null) =>
+    changeLibero(g, 1, g.players, courtState(g, 1), { liberoId, libero2Id, replaces: ['E'] }, { id: 'l1', timestamp: 1 });
+
+  it('takes a starter who was subbed out, and she cannot come back as a regular player', () => {
+    const g = game([point('p1', 'opponent'), sub('s1', 'G', 'A')]);
+    const next = nominate(g, 'A')!;
+    expect(next).not.toBeNull();
+    const played = setLibero(next, 'A', null)!;
+    const court = courtState(played, 1);
+    expect(court.liberoIds).toEqual(['A']);
+    expect(court.display).toContain('A');
+    expect(legalSubsIn(next, 1, 'G', court.positions)).toEqual([]);
+    expect(legalSubsIn(g, 1, 'G', courtState(g, 1).positions)).toEqual(['A']);
+  });
+
+  it('replaces either of two liberos', () => {
+    const g = game([point('p1', 'opponent')]);
+    g.players.push({ id: 'M', name: 'M', number: '11', role: 'libero' });
+    g.lineups![1] = { ...g.lineups![1], libero2Id: 'M' };
+    const next = nominate(g, 'G')!;
+    expect(courtState(setLibero(next, 'G', 'M')!, 1).liberoIds).toEqual(['G', 'M']);
+    expect(courtState(setLibero(next, 'L', 'G')!, 1).liberoIds).toEqual(['L', 'G']);
+  });
+
+  it('still refuses players on court and the one the libero stands in for', () => {
+    const g = game([point('p1', 'opponent'), sub('s1', 'G', 'A')]);
+    expect(nominate(g, 'G')).toBeNull();
+    expect(nominate(g, 'E')).toBeNull();
   });
 });
 
