@@ -78,6 +78,7 @@ export function validLineup(lineup: SetLineup, roster: Player[]): boolean {
 // IDS-82 AK82-05: identity attributes used by historical playback or rally undo stay fixed.
 export function hasPlayerReference(state: GameState, id: string): boolean {
   const uses = (e: MatchEvent) => (e.kind === 'stat' || e.kind === 'point') ? e.playerId === id
+    : e.kind === 'libero' ? [e.liberoId, e.libero2Id, ...e.replaces].includes(id)
     : e.kind === 'sub' && (e.inId === id || e.outId === id);
   return Object.values(state.lineups).some(l => lineupIds(l).includes(id))
     || state.events.some(uses) || !!state.pending?.actions.some(uses) || !!state.lastRally?.pending.actions.some(uses);

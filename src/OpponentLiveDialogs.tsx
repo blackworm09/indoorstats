@@ -6,7 +6,6 @@ import { Keypad, OppPlayerCards, RoleChips } from './OpponentEditorControls';
 import type { OppCourt } from './opp';
 import { validOpponentLibero } from './opponentRoster';
 import { compareJerseys } from './roster';
-import { MatchHomeButton } from './SetupActionBar';
 import type { OppLibero, OpponentRosterPlayer, OppRole } from './types';
 
 type OppLiberoDraft = { libero: OppLibero; field: 'rec' | 'def'; number: string };
@@ -75,9 +74,9 @@ function OppLiberoPanel({ libero, onChange, slots, roster, field, setField, draf
 }
 
 // ---------- Their sub (or a number that was unknown) ----------
-export function OppSubSheet({ c, slot, onDone, onClose, initial, onPause }: {
+export function OppSubSheet({ c, slot, onDone, onClose, initial }: {
   c: OppCourt; slot: number; onDone: (num: string, role: OppRole, fix: boolean) => void; onClose: () => void;
-  initial?: { number: string; role: OppRole }; onPause?: (number: string, role: OppRole) => void;
+  initial?: { number: string; role: OppRole };
 }) {
   const fix = c.nums[slot] === '?';
   const [role, setRole] = useState<OppRole>(initial?.role ?? c.roles[slot]);
@@ -92,7 +91,6 @@ export function OppSubSheet({ c, slot, onDone, onClose, initial, onPause }: {
           <div className="flex items-center justify-between">
             <span className="font-display text-2xl font-bold tracking-[0.04em] uppercase text-secondary">{fix ? t('Number') : t('Opponent sub')}</span>
             <div className="flex items-center gap-2">
-              {onPause && <MatchHomeButton onHome={() => onPause(num, role)} />}
               <button onClick={onClose} aria-label={t('Close')} className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
             </div>
           </div>
@@ -113,9 +111,9 @@ export function OppSubSheet({ c, slot, onDone, onClose, initial, onPause }: {
   );
 }
 
-export function OppLiberoSheet({ c, onDone, onClose, roster, initial, onPause }: {
+export function OppLiberoSheet({ c, onDone, onClose, roster, initial }: {
   c: OppCourt; onDone: (l: OppLibero) => void; onClose: () => void; roster?: OpponentRosterPlayer[];
-  initial?: OppLiberoDraft; onPause?: (draft: OppLiberoDraft) => void;
+  initial?: OppLiberoDraft;
 }) {
   const [lib, setLib] = useState<OppLibero>(initial?.libero ?? c.libero);
   const [field, setField] = useState<OppLiberoDraft['field']>(initial?.field ?? 'rec');
@@ -128,7 +126,6 @@ export function OppLiberoSheet({ c, onDone, onClose, roster, initial, onPause }:
         <div className="flex items-center justify-between">
           <span className="font-display text-2xl font-bold tracking-[0.04em] uppercase">{t('Libero')}</span>
           <div className="flex items-center gap-2">
-            {onPause && <MatchHomeButton onHome={() => onPause({ libero: lib, field, number: draft })} />}
             <button onClick={onClose} aria-label={t('Close')} className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
           </div>
         </div>

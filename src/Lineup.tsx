@@ -147,6 +147,7 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
     if (!phase) {
       if (rec === id) applyLibero(null, def);
       else if (def === id) applyLibero(rec, null);
+      else if (rec && def) setPendingLibero(id); // a third libero, e.g. after an injury: ask whose role she takes
       return;
     }
     const next = pickPhaseLibero(liberos.map(p => p.id), rec, def, phase, id);
@@ -328,7 +329,7 @@ export function LineupSheet({ players, setNum, initial, onSave, onClose, onBackT
                     <>
                       {label(libMode === 1 ? t('Which libero?') : phase ? t(phase === 'rec' ? 'Receive' : 'Defence') : lineup.liberoId && lineup.libero2Id ? t('Two liberos') : t('First libero'))}
                       <div className="flex flex-wrap gap-2">
-                        {liberos.filter(l => libMode === 1 || phase || pendingLibero || lineup.liberoId === l.id || lineup.libero2Id === l.id).map(l => {
+                        {liberos.filter(l => libMode === 1 || phase || pendingLibero || (lineup.liberoId && lineup.libero2Id) || lineup.liberoId === l.id || lineup.libero2Id === l.id).map(l => {
                           const on = lineup.liberoId === l.id || lineup.libero2Id === l.id || pendingLibero === l.id;
                           const tag = liberoTag(l.id);
                           return (

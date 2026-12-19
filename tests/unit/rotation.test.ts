@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { courtState, pointLog } from '../../src/court';
 import { emptyOppLineup, oppAtRotation, oppCourt } from '../../src/opp';
 import { rotateSlots } from '../../src/rotation';
+import { rotateOppLineup } from '../../src/opp';
 import { makeGame, point, attack } from '../fixtures/game';
 
 // IDS-41 T03: rotation on gaining service.
@@ -174,5 +175,22 @@ describe('IDS-173 C6b shared rotation contract', () => {
     expect(oppCourt(state, 1)).toMatchObject({ has: false, posSlot: [0, 1, 2, 3, 4, 5], rotation: null });
     state.oppLineups[1].capture = { kind: 'current', afterEventId: 'anchor', at: 1000, positionOffset: 6 };
     expect(oppCourt(state, 1)).toMatchObject({ has: false, posSlot: [0, 1, 2, 3, 4, 5], rotation: null });
+  });
+});
+
+describe('IDS-87 opponent starting rotation', () => {
+  const lineup = { nums: ['1', '2', '3', '4', '5', '6'], roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'] as ('S' | 'OH' | 'MB' | 'OPP')[],
+    libero: { mode: 'one' as const, rec: '10', def: '', replaces: [2, 5] } };
+
+  it('moves everyone one spot and keeps the libero with the same two players', () => {
+    const next = rotateOppLineup(lineup, 1);
+    expect(next.nums).toEqual(['2', '3', '4', '5', '6', '1']); // P2 → P1, P1 → P6
+    expect(next.roles.indexOf('S')).toBe(5);
+    expect(next.libero.replaces.map(i => next.nums[i])).toEqual(['3', '6']);
+  });
+
+  it('is undone by the opposite step and after six steps', () => {
+    expect(rotateOppLineup(rotateOppLineup(lineup, 1), -1)).toEqual(lineup);
+    expect([1, 1, 1, 1, 1, 1].reduce(rotateOppLineup, lineup)).toEqual(lineup);
   });
 });

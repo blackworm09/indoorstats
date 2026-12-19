@@ -1,5 +1,6 @@
 import { t } from './i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Users } from 'lucide-react';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import type { GameState, PreparedDraft, OwnLineupDraft, OppLineupDraft } from './types';
 import { setOwnReady, setOpponentReady } from './matchPreparation';
@@ -16,10 +17,11 @@ import type { PreparationSaves } from './setupContracts';
 import { OpponentStartCard } from './OpponentLightRotation';
 import { SetTactics, type TacticsFilter } from './SetTactics';
 
-export function PreparedLineups({ state, onSaveOwn, onSaveOpponent, onSaveOpponentStart, onClose, initial, onPause, onComplete, backToRoster }: {
+export function PreparedLineups({ state, onSaveOwn, onSaveOpponent, onSaveOpponentStart, onClose, initial, onPause, onComplete, backToRoster, onRoster }: {
   state: GameState; onClose: () => void; initial?: PreparedDraft; onPause?: (draft: PreparedDraft) => void;
   onComplete: () => void;
   backToRoster?: { label: string; onBack: (draft: PreparedDraft) => void };
+  onRoster?: () => void; // running match: own match roster, e.g. for a forgotten player
 } & PreparationSaves) {
   const [side, setSide] = useState<PreparedDraft['side']>(
     initial?.side ?? (state.setHistory.length && !setOwnReady(state) ? 'own' : 'overview'));
@@ -64,6 +66,9 @@ export function PreparedLineups({ state, onSaveOwn, onSaveOpponent, onSaveOppone
     <header className="border-b border-line px-4 py-3 flex items-center justify-between gap-3">
       <h1 ref={overviewHeading} tabIndex={-1} className="font-display text-2xl font-bold">{t('Set overview')} · {t('Set {n}', { n: setNum })}</h1>
       <div className="flex items-center gap-2">
+        {onRoster && <button type="button" data-team-roster onClick={onRoster}
+          className="min-h-11 inline-flex items-center gap-2 rounded-lg border border-line px-4 font-display font-bold text-primary">
+          <Users aria-hidden="true" className="w-4 h-4" /> {t('Team Roster')}</button>}
         {ownReady && stats && <button type="button" data-show-stats aria-pressed={showStats} onClick={() => setShowStats(value => !value)}
           className="min-h-11 rounded-lg border border-line px-4 font-display font-bold">{t(showStats ? 'Lineup sheet' : 'Statistics')}</button>}
         {backToRoster && <MatchHomeButton onHome={pause} />}

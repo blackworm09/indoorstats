@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog, SettingsDialog } from './AppDialogs';
 import { LiveMatchDialogs } from './LiveMatchDialogs';
+import { LiveMatchEditor } from './LiveMatchEditor';
 import { MatchAnalysis } from './MatchAnalysis';
 import { MatchHeader } from './MatchHeader';
 import type { GameState, Team, TeamSide } from './types';
@@ -18,6 +19,8 @@ import { getLang, Lang, setLang, t } from './i18n';
 import { Home } from './Home';
 import { matchIdentity } from './matchIdentity';
 import { Setup } from './Setup';
+import { oppCourt } from './opp';
+import { OpponentRosterSheet } from './OpponentRosterSheet';
 import { PreparedLineups } from './PreparedLineups';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { useBackdropCancel } from './useBackdropCancel';
@@ -45,6 +48,8 @@ export default function App({ local, testTeamInitialization }: {
   } = match;
   const [view, setView] = useState<MatchView>('home');
   const [teamView, setTeamView] = useState<TeamSide | null>(null); // IDS-87: live team view from the score
+  const [opponentRosterOpen, setOpponentRosterOpen] = useState(false); // opened from the opponent's team view
+  const [preparationRosterOpen, setPreparationRosterOpen] = useState(false); // own roster from the set overview
   // IDS-146 RV-B03: confirmations belong to one committed UI snapshot.
   const setCompletionScope = useMemo(() => ({}), [view, gameState]);
   const latestSetCompletionScope = useRef<object | null>(setCompletionScope);
@@ -89,7 +94,7 @@ export default function App({ local, testTeamInitialization }: {
     resetResume, clearRestoredSetup, clearRestoredLive, setRestoredPreparation,
     openMatch, selectReportMatch, restoreMatchLocation, resumeTracking, resumeCurrentMatch, openLiveAnalysis, showAnalysis,
     resumeCreation, newMatch, pauseHome, pauseSetup, pauseActive, pauseLive, dismissRestoredRallyEditor,
-    protectedRosterVisit, pauseRoster, closeRoster,
+    protectedRosterVisit, closeRoster,
   } = resume;
   const matchStarted = hasMatch(gameState);
   const matchTeam = teams.find(team => team.id === gameState.teamId);
@@ -118,8 +123,8 @@ export default function App({ local, testTeamInitialization }: {
     && !showLineup && !showConfig;
 
   const {
-    addOpponentPlayer, callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent, observeOpponent, toggleDoubleSwitch,
-    handleSub, handleUndo, manualEndSet, openOpponentLineup, openOwnLineup, openRoster,
+    callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent, observeOpponent, toggleDoubleSwitch,
+    handleSub, handleLibero, saveOpponentRoster, fixLineup, fixOpponentLineup, handleUndo, manualEndSet, openOpponentLineup, openOwnLineup, openRoster,
     reopenLastSet, resetShownAlerts, rotateCourt, saveLineup, saveOppLineup, setPending, timeoutsUsed,
   } = useLiveMatchActions(match, lifecycle, resume, {
     view, setLimit, score, currentSetEvents, court, roster, needsLineup, needsOpponentLineup,
@@ -143,6 +148,8 @@ export default function App({ local, testTeamInitialization }: {
     setShowSettings(false);
     setSetEndWinner(null);
     setTeamView(null);
+    setOpponentRosterOpen(false);
+    setPreparationRosterOpen(false);
   }
 
   const openSetPreparation = (side: TeamSide) => {
@@ -233,7 +240,10 @@ export default function App({ local, testTeamInitialization }: {
           onPrepare={prepareAndSaveMatch} onSaveOwn={confirmSetOwn} onSaveOpponent={confirmSetOpponent} onSaveOpponentStart={confirmOpponentStartRotation} onClose={() => setView('home')} />}
         {view === 'starting' && <PreparedLineups key={gameState.matchId + ':' + setNum} state={gameState} initial={restoredPreparation}
           onPause={draft => pauseActive({ page: 'starting', draft })}
-          onSaveOwn={confirmSetOwn} onSaveOpponent={confirmSetOpponent} onSaveOpponentStart={confirmOpponentStartRotation} onComplete={finishSetPreparation} onClose={() => setView('home')} />}
+          onSaveOwn={confirmSetOwn} onSaveOpponent={confirmSetOpponent} onSaveOpponentStart={confirmOpponentStartRotation} onComplete={finishSetPreparation} onClose={() => setView('home')} onRoster={() => setPreparationRosterOpen(true)} />}
+        {view === 'starting' && preparationRosterOpen && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []} teamName={matchTeam?.name}
+          compact keepOpenUntilSaved getSavedState={getSavedState} isStorageCurrent={local.isActiveCurrent}
+          onSave={saveRoster} onClose={() => setPreparationRosterOpen(false)} />}
         {view === 'teams' && <TeamManagement teams={teams} onClose={() => setView('home')}
           onSave={next => {
             if (!local.saveTeams(next)) { notify(storageMessage); return; }
@@ -257,9 +267,8 @@ export default function App({ local, testTeamInitialization }: {
     <div lang={lang} inert={!!confirmState} className="h-[100dvh] flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black">
       <MatchHeader view={view} gameState={gameState} headerScore={headerScore}
         analysisMode={analysisMode} analysisSet={analysisSet} matchExists={matchExists} matchOver={matchOver}
-        matchRosterAvailable={matchRosterAvailable} needsOpponentLineup={needsOpponentLineup} nextSetAvailable={nextSetAvailable}
+        needsOpponentLineup={needsOpponentLineup} nextSetAvailable={nextSetAvailable}
         pauseHome={pauseHome} resumeTracking={resumeTracking} showAnalysis={showAnalysis}
-        openRoster={openRoster}
         handleUndo={handleUndo} redoLast={redoLast} canRedo={canRedo} timeoutsUsed={timeoutsUsed}
         callTimeout={callTimeout} manualEndSet={manualEndSet}
         openTeam={view === 'track' && matchExists && !preparationStep && !needsOpponentLineup && !matchOver ? openLiveTeam : undefined} />
@@ -286,7 +295,6 @@ export default function App({ local, testTeamInitialization }: {
               key={rallyResumeVersion}
               gameState={gameState}
               initialSelection={restoredLive?.selection} onSelection={recordRallySelection}
-              onPause={selection => pauseLive(undefined, selection)}
               onDismissRestoredEditor={dismissRestoredRallyEditor}
               setPending={setPending}
               commitRally={commitRally}
@@ -301,8 +309,9 @@ export default function App({ local, testTeamInitialization }: {
               onOppEvent={handleOppEvent}
               onOpponentRotation={observeOpponent} onDoubleSwitch={toggleDoubleSwitch}
               onOpenOppLineup={() => gameState.oppScout && canEditSetPreparation(gameState) ? openSetPreparation('opponent') : openOpponentLineup()}
-              onAddOpponentPlayer={addOpponentPlayer}
-              teamView={view === 'track' ? teamView : null} onTeamView={setTeamView}
+              teamView={view === 'track' && !showConfig && !opponentRosterOpen ? teamView : null} onTeamView={setTeamView}
+              onTeamRoster={team => team === 'own' ? openRoster() : setOpponentRosterOpen(true)} onLibero={handleLibero}
+              onFixLineup={fixLineup} onFixOpponentLineup={fixOpponentLineup}
             />
             )}
           </div>}
@@ -319,10 +328,13 @@ export default function App({ local, testTeamInitialization }: {
         showOppLineup={showOppLineup} setShowOppLineup={setShowOppLineup} requiredOpponentEditor={requiredOpponentEditor}
         showConfig={showConfig} needsOpponentLineup={needsOpponentLineup} matchRosterAvailable={matchRosterAvailable}
         restoredLive={restoredLive} opponentDraft={opponentDraft} setOpponentDraft={setOpponentDraft}
-        protectedRosterVisit={protectedRosterVisit} pauseHome={pauseHome} pauseLive={pauseLive} pauseRoster={pauseRoster}
+        protectedRosterVisit={protectedRosterVisit} pauseHome={pauseHome} pauseLive={pauseLive}
         closeRoster={closeRoster} handleUndo={handleUndo} closeSet={closeSet} saveLineup={saveLineup}
         saveOppLineup={saveOppLineup} saveRoster={saveRoster} getSavedState={getSavedState}
-        isStorageCurrent={local.isActiveCurrent} />
+        isStorageCurrent={local.isActiveCurrent} rosterCompact={teamView === 'own'} />
+      {view === 'track' && opponentRosterOpen && !!gameState.oppRoster?.length && !matchOver && (
+        <OpponentRosterSheet state={gameState} court={oppCourt(gameState, setNum)} onSave={saveOpponentRoster} onClose={() => setOpponentRosterOpen(false)} />
+      )}
     </div>
     {confirmModal}
   </>;

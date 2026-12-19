@@ -119,7 +119,6 @@ describe('IDS-125 · live roster autosave transaction', () => {
     const draft = createRosterDraft(base, []);
     const save = vi.fn(() => true);
     expect(commitRosterDraft(base, remove(draft, 'A'), new Set(['A']), save).kind).toBe('invalid');
-    expect(commitRosterDraft(base, edit(draft, 'G', { name: 'Changed' }), empty, save).kind).toBe('invalid');
     expect(commitRosterDraft(base, remove(draft, 'G'), empty, save).kind).toBe('invalid');
     const pending: GameState = { ...base, pending: { id: 'r', set: 1, step: 'our_attack', servingTeam: 'own', actions: [], history: [] } };
     expect(commitRosterDraft(pending, remove(createRosterDraft(pending, []), 'H'), empty, save).kind).toBe('invalid');
@@ -170,6 +169,18 @@ describe('IDS-125 · live roster autosave transaction', () => {
 });
 
 
+describe('IDS-180 · match details without the Team button', () => {
+  it('keeps opponent name and match date editable in the roster opened from the team view', () => {
+    const state = makeGame();
+    const html = renderToStaticMarkup(createElement(LiveMatchEditor, {
+      state, teamPlayers: bench, compact: true, keepOpenUntilSaved: true,
+      onSave: () => false, onClose: () => {}, isStorageCurrent: () => true, getSavedState: () => state,
+    }));
+    expect(html).toContain('data-setup-opp');
+    expect(html).toContain(t('Subs per set'));
+  });
+});
+
 describe('IDS-125 · live roster presentation', () => {
   const render = (state: GameState, saved: GameState) => renderToStaticMarkup(createElement(LiveMatchEditor, {
     state, teamPlayers: bench, onSave: () => false, onClose: () => {}, isStorageCurrent: () => true, getSavedState: () => saved,
@@ -219,14 +230,14 @@ describe('IDS-125 A12–A14 · correction of referenced jersey numbers', () => {
     expect(base.players[0].number).toBe('1');
   });
 
-  it('allows atomic swaps of referenced numbers but not duplicate numbers, names or roles', () => {
+  it('allows corrected names and atomic number swaps after playing, but no duplicate numbers or a libero on court', () => {
     const base = makeGame([attack('a', 'kill')]);
     const draft = createRosterDraft(base, []);
     const save = vi.fn(() => true);
     expect(commitRosterDraft(base, edit(draft, 'A', { number: '02' }), empty, save).kind).toBe('invalid');
-    expect(commitRosterDraft(base, edit(draft, 'A', { name: 'Different' }), empty, save).kind).toBe('invalid');
     expect(commitRosterDraft(base, edit(draft, 'A', { role: 'libero' }), empty, save).kind).toBe('invalid');
     expect(save).not.toHaveBeenCalled();
+    expect(commitRosterDraft(base, edit(draft, 'A', { name: 'Different', role: 'outside' }), empty, save).kind).toBe('saved');
     const result = commitRosterDraft(base, edit(edit(draft, 'A', { number: '2' }), 'B', { number: '1' }), empty, save);
     expect(result.kind).toBe('saved');
     if (result.kind === 'saved') {
@@ -236,7 +247,7 @@ describe('IDS-125 A12–A14 · correction of referenced jersey numbers', () => {
     }
   });
 
-  it('keeps reference-only players without a statistics icon and allows their number field to be edited', () => {
+  it('keeps reference-only players without a statistics icon and allows every field to be edited', () => {
     const state = makeGame([attack('a', 'kill')]);
     const html = renderToStaticMarkup(createElement(LiveMatchEditor, {
       state, teamPlayers: bench, onSave: () => false, onClose: () => {}, isStorageCurrent: () => true, getSavedState: () => state,
@@ -247,7 +258,7 @@ describe('IDS-125 A12–A14 · correction of referenced jersey numbers', () => {
     expect(b).not.toContain('role="img"');
     expect(a.match(/<input[^>]*inputMode="numeric"[^>]*>/i)?.[0]).toBeDefined();
     expect(a.match(/<input[^>]*inputMode="numeric"[^>]*>/i)?.[0]).not.toMatch(/readonly/i);
-    expect(a.match(/<input[^>]*data-roster-name[^>]*>/i)?.[0]).toMatch(/readonly/i);
+    expect(a.match(/<input[^>]*data-roster-name[^>]*>/i)?.[0]).not.toMatch(/readonly/i);
     expect(a).not.toContain('<details');
     expect(b).not.toContain('<details');
   });

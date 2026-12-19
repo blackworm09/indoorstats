@@ -1,138 +1,265 @@
-import { X } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { Users, X } from 'lucide-react';
 import { t } from './i18n';
 import { useBackdropCancel } from './useBackdropCancel';
 import type { CourtState } from './court';
 import type { OppCourt } from './opp';
-import { ownBench, opponentBench, opponentTiles } from './liveTeamView';
-import { COURT_LAYOUT, ROLE_SHORT, type OpponentRosterPlayer, type Player, type TeamSide } from './types';
+import { LiberoPicker, liberoChoices, type LiberoTarget } from './LiberoPicker';
+import { toggleLiberoReplaceByRow, toggleReplacedSlotByRow } from './liberoSelection';
+import { Bench } from './Bench';
+import { RotationPicker } from './OpponentLightRotation';
+import { ownBench, ownSubOptions, opponentBench, opponentSubOptions, opponentTiles, type LegalOpponent } from './liveTeamView';
+import { Keypad, RoleChips } from './OpponentEditorControls';
+import { SubCount, SubLimitNotice } from './SubCount';
+import { COURT_LAYOUT, ROLE_SHORT, type LiberoEvent, type OppLibero, type OpponentRosterPlayer, type OppRole, type Player, type TeamSide } from './types';
 import { playerLabel } from './utils';
 
-// IDS-87: reach both teams' current lineup from any live scouting step.
-// Tapping a player opens the existing sub sheets, so no new event logic lives here.
-export function LiveTeamSheet({
-  team, onTeam, onClose,
-  court, players, roster, used, limit, rallyRunning, onOwnPlayer,
-  oppOn, oc, oppRoster, onOppTarget,
-}: {
+type Target = number | 'libero';
+type Picked<T> = { key: T; fix: boolean } | null;
+
+const byNumber = (targets: LiberoTarget[]) => [...targets].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+
+// IDS-87: one team's current lineup from any live scouting step, opened from that team's button beside the score.
+// Tap a court player, then a bench player: a sub. Hold a court player instead: a fix, so whoever comes next was really
+// there. It never counts and allows any player. Libero changes sit below. No further sheets open on top.
+export function LiveTeamSheet({ team, onClose, onRoster, ...props }: {
   team: TeamSide;
-  onTeam: (team: TeamSide) => void;
   onClose: () => void;
+  onRoster?: () => void;
+} & OwnTeamProps & OpponentTeamProps) {
+  const backdrop = useBackdropCancel(onClose);
+  const own = team === 'own';
+  return (
+    <div {...backdrop} className="fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-black/70" data-live-team={team}>
+      <div className="bg-surface border border-line p-5 rounded-t-2xl sm:rounded-2xl w-full max-w-xl shadow-2xl max-h-[94dvh] overflow-y-auto space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          {onRoster ? (
+            <button type="button" onClick={onRoster} data-team-roster
+              className={`min-h-11 px-4 rounded-lg border border-line inline-flex items-center gap-2 font-display font-bold uppercase tracking-[0.1em] text-sm ${own ? 'text-primary' : 'text-secondary'}`}>
+              <Users aria-hidden="true" className="w-4 h-4" /> {t('Team Roster')}
+            </button>
+          ) : <span />}
+          <button type="button" onClick={onClose} aria-label={t('Close')}
+            className="w-11 h-11 shrink-0 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
+        </div>
+        {own ? <OwnTeam {...props} /> : <OpponentTeam {...props} />}
+      </div>
+    </div>
+  );
+}
+
+interface OwnTeamProps {
   court: CourtState;
   players: Player[];          // all match players, for stable labels
   roster: Player[];           // active match roster
   used: number;
   limit: number;
   rallyRunning: boolean;
-  onOwnPlayer: (playerId: string) => void;
+  legalFor: (outId: string) => string[];
+  onSub: (inId: string, outId: string) => void;
+  onLibero: (next: Pick<LiberoEvent, 'liberoId' | 'libero2Id' | 'replaces'>) => void;
+  returnFor: (outId: string) => string | null; // the only player who may come back for her
+  usedLiberos: ReadonlySet<string>;
+  suggestLibero: boolean;     // false once a libero was set or removed in this set
+  onFix: (a: string, b: string) => void;
+}
+
+function OwnTeam({ court, players, roster, used, limit, rallyRunning, legalFor, onSub, onLibero, returnFor, usedLiberos, suggestLibero, onFix }: OwnTeamProps) {
+  const [picked, setPicked] = useState<Picked<string>>(null);
+  if (!court.hasLineup) return <p className="text-sm text-mute">{t('No lineup for this set yet.')}</p>;
+  // A player who left the court cannot stay selected.
+  const outId = !rallyRunning && picked && court.display.includes(picked.key) ? picked.key : null;
+  const fixing = !!outId && !!picked?.fix;
+  const labelOf = (p: Player) => playerLabel(p, players.findIndex(x => x.id === p.id));
+  const bench = ownBench(roster, court);
+  const options = ownSubOptions({ court, roster, outId, legalFor, returnFor });
+  const { subFor, onLibero: onLiberoTile } = options;
+  const covered = players.find(p => p.id === court.covered);
+  const eligible = fixing
+    ? bench.filter(p => (p.role === 'libero' ? onLiberoTile && !usedLiberos.has(p.id) : p.id !== court.covered || !onLiberoTile)).map(p => p.id)
+    : options.eligible;
+
+  const [rec = '', def = ''] = court.liberoIds ?? [];
+  // Keep whom the libero replaces. A first libero comes in for the middles, like in the starting lineup.
+  const replaced = court.liberoReplaces.length ? court.liberoReplaces
+    : court.positions.filter((id): id is string => !!id && players.find(p => p.id === id)?.role === 'middle').slice(0, 2);
+
+  return (
+    <>
+      <Line left={court.rotation ? `R${court.rotation}` : t('Lineup')}
+        right={<SubCount used={used} limit={limit} />} />
+      <SubLimitNotice used={used} limit={limit} />
+      <Court>
+        {pos => {
+          const p = players.find(x => x.id === court.display[pos - 1]) ?? null;
+          return <Tile key={pos} team="own" pos={pos} main={p ? p.number.trim() || labelOf(p) : '–'} isNumber={!!p?.number.trim()}
+            role={p ? `${t(ROLE_SHORT[p.role])}${p.role === 'libero' && covered ? ` · #${covered.number.trim() || '?'}` : ''}` : ''} libero={p?.role === 'libero'} selected={!!p && p.id === outId} fixing={fixing}
+            disabled={!p || rallyRunning} onHold={() => p && setPicked({ key: p.id, fix: true })} onTap={() => {
+              if (!p) return;
+              const other = p.role === 'libero' ? court.covered : p.id;
+              if (p.id === outId) setPicked(null);
+              else if (fixing && subFor && other) { onFix(subFor, other); setPicked(null); }
+              else setPicked({ key: p.id, fix: false });
+            }} />;
+        }}
+      </Court>
+      <Bench team="own" active={!!outId}
+        preselected={fixing ? null : options.returning}
+        note={rallyRunning ? t('Subs only between rallies') : !outId ? t('Hold a player to fix the lineup') : fixing ? t('Fix, not a sub')
+          : !eligible.length ? t('No legal sub.') : onLiberoTile && covered ? t('Sub for {player}', { player: `#${covered.number.trim() || '?'} ${covered.name.trim()}`.trim() }) : null}
+        items={bench.map(p => ({ key: p.id, text: `${p.number.trim() ? `#${p.number.trim()} ` : ''}${p.name.trim() || (p.number.trim() ? '' : labelOf(p))}`.trim(),
+          role: t(ROLE_SHORT[p.role]), eligible: eligible.includes(p.id) }))}
+        onPick={inId => {
+          const from = players.find(p => p.id === inId)?.role === 'libero' ? outId : subFor;
+          if (from) { (fixing ? onFix(from, inId) : onSub(inId, from)); setPicked(null); }
+        }} />
+      <LiberoPicker team="own" blocked={rallyRunning} choices={liberoChoices(roster, 'id')}
+        current={{ mode: def ? 'two' : rec ? 'one' : 'none', rec, def }} rests={court.liberoRests}
+        targets={byNumber(court.positions.flatMap(id => { const p = players.find(x => x.id === id); return p ? [{ key: p.id, label: `#${p.number.trim() || '?'}`, role: t(ROLE_SHORT[p.role]) }] : []; }))}
+        replaces={replaced} toggleTarget={(ids, id) => toggleLiberoReplaceByRow(ids, court.positions, id)}
+        suggest={suggestLibero} onApply={(next, replaces) => onLibero({ liberoId: next.rec || null, libero2Id: next.def || null, replaces: next.rec ? replaces : [] })} />
+    </>
+  );
+}
+
+interface OpponentTeamProps {
   oppOn: boolean;
   oc: OppCourt;
   oppRoster?: OpponentRosterPlayer[];
-  onOppTarget: (target: number | 'libero') => void;
-}) {
-  const backdrop = useBackdropCancel(onClose);
-  const own = team === 'own';
-  const labelOf = (p: Player) => playerLabel(p, players.findIndex(x => x.id === p.id));
-  const tab = (side: TeamSide, label: string) => {
-    const active = team === side;
-    const tone = side === 'own' ? 'border-primary text-primary bg-primary/10' : 'border-secondary text-secondary bg-secondary/10';
-    return (
-      <button type="button" onClick={() => onTeam(side)} aria-pressed={active} data-team-tab={side}
-        className={`flex-1 min-h-11 rounded-lg border-[1.5px] font-display font-bold uppercase tracking-[0.1em] text-sm ${active ? tone : 'border-line text-mute'}`}>
-        {t(label)}
-      </button>
-    );
-  };
+  legalOpp: LegalOpponent;
+  light: { rotation: number | null; onRotation: (rotation: number | null) => void; doubleSwitch: ReactNode }; // opponent without scouting
+  onOppPick: (player: OpponentRosterPlayer, target: Target) => void;
+  onOppNumber: (slot: number, num: string, role: OppRole, fix: boolean) => void;
+  onOppLibero: (libero: OppLibero) => void;
+  onOppLiberoNumber: () => void;  // opponents without a roster: type the numbers
+  oppUsedLiberos: ReadonlySet<string>;
+  suggestOppLibero: boolean;
+  onOppFix: (a: number | string, b: number | string) => void;
+}
 
+function OpponentTeam({ rallyRunning, legalOpp, light, oppOn, oc, oppRoster, onOppPick, onOppNumber, onOppLibero, onOppLiberoNumber, oppUsedLiberos, suggestOppLibero, onOppFix }: OpponentTeamProps & { rallyRunning: boolean }) {
+  const [picked, setPicked] = useState<Picked<Target>>(null);
+  // Without scouting only their rotation matters: set it, or enter a double switch.
+  if (!oppOn) return (
+    <div className="space-y-3" data-team-opp-off>
+      <span className="font-display text-xs font-bold uppercase tracking-[0.12em] text-mute">{t('Rotation')}</span>
+      <RotationPicker value={light.rotation} onPick={light.onRotation} label={t('Rotation')} />
+      {light.doubleSwitch && <div className="flex">{light.doubleSwitch}</div>}
+    </div>
+  );
+  const tiles = opponentTiles(oc);
+  const target = picked && tiles.some(tile => tile.target === picked.key) ? picked.key : null;
+  const fixing = target !== null && !!picked?.fix;
+  const fixSlot = target === 'libero' ? oc.covered ?? null : target; // who a court player is corrected for
+  const oppReplaces = oc.libero.replaces.length ? oc.libero.replaces : oc.roles.flatMap((role, slot) => (role === 'MB' ? [slot] : [])).slice(0, 2);
+  const bench = oppRoster ? opponentBench(oppRoster, oc) : [];
+  const options = opponentSubOptions(oc, oppRoster ?? [], target, legalOpp);
+  const eligible = !oppRoster || target === null ? []
+    : fixing ? bench.filter(p => (p.role === 'libero' ? target === 'libero' && !oppUsedLiberos.has(p.number) : target !== 'libero' || p.number !== oc.nums[fixSlot ?? -1])).map(p => p.id)
+    : options.eligible;
+  const covered = typeof oc.covered === 'number' ? `#${oc.nums[oc.covered]}` : '';
   return (
-    <div {...backdrop} className="fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-black/70" data-live-team={team}>
-      <div className="bg-surface border border-line p-5 rounded-t-2xl sm:rounded-2xl w-full max-w-lg shadow-2xl max-h-[90dvh] overflow-y-auto space-y-4">
-        <div className="flex items-center gap-2">
-          {tab('own', 'Us')}
-          {tab('opponent', 'Them')}
-          <button type="button" onClick={onClose} aria-label={t('Close')}
-            className="w-11 h-11 shrink-0 rounded-lg border border-line flex items-center justify-center"><X className="w-5 h-5" /></button>
-        </div>
+    <>
+      <Line left={`R${oc.rotation ?? '?'}`} />
+      <Court>
+        {pos => {
+          const tile = tiles.find(x => x.pos === pos)!;
+          const libero = tile.target === 'libero';
+          return <Tile key={pos} team="opponent" pos={pos} main={tile.num || (libero ? 'L' : '?')} isNumber role={libero ? `L${covered && ` · ${covered}`}` : t(tile.role)}
+            libero={libero} selected={tile.target === target} fixing={fixing} disabled={libero && !oppRoster}
+            onHold={() => !rallyRunning && oppRoster && setPicked({ key: tile.target, fix: true })} onTap={() => {
+              const other = libero ? oc.covered : tile.target;
+              if (tile.target === target) setPicked(null);
+              else if (fixing && typeof fixSlot === 'number' && typeof other === 'number') { onOppFix(fixSlot, other); setPicked(null); }
+              else setPicked({ key: tile.target, fix: false });
+            }} />;
+        }}
+      </Court>
+      {oppRoster ? (
+        <Bench team="opponent" active={target !== null} preselected={fixing ? null : options.returning} note={target === null ? t('Hold a player to fix the lineup') : fixing ? t('Fix, not a sub') : !eligible.length ? t('No eligible opponent player on the bench.') : target === 'libero' && covered ? t('Sub for {player}', { player: covered }) : null}
+          items={bench.map(p => ({ key: p.id, text: [p.number.trim() && `#${p.number.trim()}`, p.name.trim()].filter(Boolean).join(' ') || '–',
+            role: t(ROLE_SHORT[p.role]), eligible: eligible.includes(p.id) }))}
+          onPick={id => {
+            const player = bench.find(p => p.id === id);
+            if (!player || target === null) return;
+            const slot = target === 'libero' && player.role !== 'libero' && typeof oc.covered === 'number' ? oc.covered : target;
+            if (fixing) onOppFix(slot === 'libero' ? oc.liberoNum : slot, player.id); else onOppPick(player, slot);
+            setPicked(null);
+          }} />
+      ) : typeof target === 'number' && (
+        <NumberEntry key={target} role={oc.roles[target]} onDone={(num, role) => { onOppNumber(target, num, role, oc.nums[target] === '?'); setPicked(null); }} />
+      )}
+      {oppRoster ? (
+        <LiberoPicker team="opponent" choices={liberoChoices(oppRoster, 'number')}
+          current={{ mode: oc.libero.mode, rec: oc.libero.mode === 'none' ? '' : oc.libero.rec, def: oc.libero.mode === 'two' ? oc.libero.def : '' }}
+          rests={oc.liberoRests}
+          targets={byNumber(oc.nums.map((n, slot) => ({ key: String(slot), label: `#${n}`, role: t(oc.roles[slot]) })))} replaces={oppReplaces.map(String)}
+          toggleTarget={(slots, slot) => toggleReplacedSlotByRow(slots.map(s => oc.posSlot.indexOf(Number(s))), oc.posSlot.indexOf(Number(slot))).map(pos => String(oc.posSlot[pos]))}
+          suggest={suggestOppLibero} onApply={(next, replaces) => onOppLibero({ ...next, replaces: replaces.map(Number) })} />
+      ) : (
+        <button type="button" onClick={onOppLiberoNumber} data-team-libero
+          className="min-h-11 w-full rounded-lg border border-line px-3 text-left font-display font-bold uppercase">
+          {t('Libero')} <span className="text-mute">{oc.libero.mode === 'none' ? '–' : [oc.libero.rec, oc.libero.mode === 'two' && oc.libero.def].filter(Boolean).map(n => `#${n}`).join(' · ')}</span>
+        </button>
+      )}
+    </>
+  );
+}
 
-        {own ? (
-          <>
-            <div className="flex justify-between font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">
-              <span>{court.rotation ? `R${court.rotation}` : t('Lineup')}</span>
-              <span className={used >= limit ? 'text-bad' : ''}>{t('Subs')} {used}/{limit}</span>
-            </div>
-            {court.hasLineup ? (
-              <>
-                <div className="space-y-2.5">
-                  {COURT_LAYOUT.map((row, r) => (
-                    <div key={r} className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}>
-                      {row.map(pos => {
-                        const id = court.display[pos - 1];
-                        const p = players.find(x => x.id === id) ?? null;
-                        return (
-                          <button key={pos} type="button" disabled={!p} onClick={() => p && onOwnPlayer(p.id)} data-team-slot={pos}
-                            className={`h-[68px] rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 ${p?.role === 'libero' ? 'border border-dashed border-mute' : 'border border-line'}`}>
-                            <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
-                            <span className={`font-display font-bold leading-none truncate max-w-full ${p?.number.trim() ? 'text-[30px]' : 'text-lg uppercase'}`}>
-                              {p ? (p.number.trim() || labelOf(p)) : '–'}
-                            </span>
-                            {p && <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">{t(ROLE_SHORT[p.role])}</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-                <p className="font-display text-[11px] tracking-[0.08em] uppercase text-mute">
-                  {rallyRunning ? t('Subs only between rallies') : t('Tap a player for a sub or an error')}
-                </p>
-                <Bench title={t('Bench')} items={ownBench(roster, court).map(p => ({ key: p.id, text: `${labelOf(p)} · ${t(ROLE_SHORT[p.role])}` }))} />
-              </>
-            ) : (
-              <p className="text-sm text-mute">{t('No lineup for this set yet.')}</p>
-            )}
-          </>
-        ) : oppOn ? (
-          <>
-            <div className="flex justify-between font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">
-              <span>R{oc.rotation ?? '?'}</span>
-            </div>
-            <div className="space-y-2.5">
-              {COURT_LAYOUT.map((row, r) => (
-                <div key={r} className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}>
-                  {row.map(pos => {
-                    const tile = opponentTiles(oc).find(x => x.pos === pos)!;
-                    const libero = tile.target === 'libero';
-                    return (
-                      <button key={pos} type="button" onClick={() => onOppTarget(tile.target)} data-team-opp-slot={pos}
-                        className={`h-[68px] rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 ${libero ? 'border border-dashed border-mute' : 'border border-line'}`}>
-                        <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
-                        <span className="font-display text-[30px] font-bold leading-none">{tile.num || (libero ? 'L' : '?')}</span>
-                        <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">{libero ? 'L' : t(tile.role)}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-            <p className="font-display text-[11px] tracking-[0.08em] uppercase text-mute">{t('Tap a player for a sub')}</p>
-            {oppRoster && <Bench title={t('Bench')} items={opponentBench(oppRoster, oc).map(p => ({ key: p.id, text: [p.number.trim() && `#${p.number.trim()}`, p.name.trim()].filter(Boolean).join(' ') || '–' }))} />}
-          </>
-        ) : (
-          <p className="text-sm text-mute" data-team-opp-off>{t('Opponent scouting is not active in this set.')}</p>
-        )}
-      </div>
+// Opponents scouted by number only have no bench: type the number coming in.
+function NumberEntry({ role: initial, onDone }: { role: OppRole; onDone: (num: string, role: OppRole) => void }) {
+  const [role, setRole] = useState(initial);
+  const [num, setNum] = useState('');
+  return (
+    <div className="space-y-3" data-team-number>
+      <RoleChips value={role} onPick={setRole} />
+      <div className="max-w-[300px]"><Keypad value={num} onChange={setNum} okLabel="OK" onOk={() => onDone(num, role)} /></div>
     </div>
   );
 }
 
-function Bench({ title, items }: { title: string; items: { key: string; text: string }[] }) {
+function Line({ left, right }: { left: ReactNode; right?: ReactNode }) {
+  return <div className="flex items-center justify-between font-display text-xs font-bold tracking-[0.12em] uppercase text-mute"><span>{left}</span>{right}</div>;
+}
+
+function Court({ children }: { children: (pos: number) => ReactNode }) {
   return (
-    <div>
-      <div className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute mb-1.5">{title}</div>
-      {items.length === 0 ? <p className="text-sm text-mute">–</p> : (
-        <ul className="flex flex-wrap gap-1.5" data-team-bench>
-          {items.map(i => <li key={i.key} className="px-2.5 py-1 rounded-md border border-line text-sm">{i.text}</li>)}
-        </ul>
-      )}
+    <div className="space-y-2.5">
+      {COURT_LAYOUT.map((row, r) => (
+        <div key={r} className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}>{row.map(children)}</div>
+      ))}
     </div>
+  );
+}
+
+function Tile({ team, pos, main, isNumber, role, libero, selected, fixing, disabled, onTap, onHold }: {
+  team: TeamSide; pos: number; main: string; isNumber: boolean; role: string; libero: boolean; selected: boolean; fixing: boolean; disabled: boolean;
+  onTap: () => void; onHold: () => void;
+}) {
+  // Same hold as on the live court: touch browsers cancel the pointer during a hold, so only moving or lifting stops it.
+  const timer = useRef<number | undefined>(undefined);
+  const origin = useRef<{ x: number; y: number } | null>(null);
+  const held = useRef(false);
+  const stop = () => { window.clearTimeout(timer.current); origin.current = null; };
+  const hold = () => { if (held.current || disabled) return; held.current = true; window.clearTimeout(timer.current); onHold(); };
+  const own = team === 'own';
+  // Outline = selected for a sub. Filled = selected for a fix.
+  const look = selected && fixing ? (own ? 'border-2 border-primary bg-primary text-background' : 'border-2 border-secondary bg-secondary text-background')
+    : selected ? (own ? 'border-2 border-primary bg-primary/10' : 'border-2 border-secondary bg-secondary/10')
+    : libero ? 'border border-dashed border-mute' : 'border border-line';
+  const small = `font-display text-[11px] font-semibold tracking-[0.1em] ${selected && fixing ? '' : 'text-mute'}`;
+  return (
+    <button type="button" disabled={disabled} aria-pressed={selected}
+      onPointerDown={e => { held.current = false; origin.current = { x: e.clientX, y: e.clientY }; window.clearTimeout(timer.current); timer.current = window.setTimeout(hold, 450); }}
+      onPointerMove={e => { const o = origin.current; if (o && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 12) stop(); }}
+      onPointerUp={stop} onContextMenu={e => { e.preventDefault(); if (origin.current) hold(); }}
+      onClick={() => { if (!held.current) onTap(); held.current = false; }}
+      style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
+      {...(own ? { 'data-team-slot': pos } : { 'data-team-opp-slot': pos })} data-fixing={selected && fixing ? '1' : undefined}
+      className={`h-[68px] min-w-0 select-none rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 ${look}`}>
+      <span className={small}>P{pos}</span>
+      <span className={`font-display font-bold leading-none truncate max-w-full ${isNumber ? 'text-[30px]' : 'text-lg uppercase'}`}>{main}</span>
+      {role && <span className={small}>{role}</span>}
+    </button>
   );
 }

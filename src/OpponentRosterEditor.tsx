@@ -11,7 +11,6 @@ import { selectedOpponentRoster } from './opponentDraft';
 import { OppLineup, OpponentRosterPlayer, type OpponentDraft, type OppLineupDraft, type OpponentSetupResume } from './types';
 
 export { emptyOpponentDraft, newMatchOpponentDraft, selectedOpponentRoster } from './opponentDraft';
-export { OpponentChangeSheet } from './OpponentChangeSheet';
 
 export function OpponentSetupFlow({ setNum, current, draft, opponentName, onChange, onSave, onClose, initial, onPause }: {
   current?: boolean;

@@ -1,19 +1,19 @@
-import type { courtState } from '../../court';
+import { appendWithLiberoRest, type courtState } from '../../court';
 import { inactiveCourtReference } from '../../matchRoster';
-import { oppCourt, rewindOpponentCapture } from '../../opp';
+import { appendOpponentWithLiberoRest, oppCourt, rewindOpponentCapture } from '../../opp';
 import { currentSetHasPlay, withOpponentStart } from '../../matchPreparation';
 import { isRotation, lightRotationTrack, oppositeRotation } from '../../opponentRotation';
 import { validOpponentRosterEvent } from '../../opponentRoster';
 import { completeSet, currentSetNumber, getSetEndWinner, isMatchOver } from '../../scoring';
 import { legalSubsIn } from '../../substitutions';
 import { TIMEOUTS_PER_SET } from '../../types';
-import type { GameState, MatchEvent, PendingRally, Player, TeamSide, TimeoutEvent } from '../../types';
+import type { GameState, LiberoEvent, MatchEvent, PendingRally, Player, TeamSide, TimeoutEvent } from '../../types';
 
 // Refs: IDS-156. Preserve the existing match and history transitions.
 type HistoryFailure = 'opponent-capture' | 'inactive-player';
 type HistoryResult = GameState | HistoryFailure;
 
-const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'rotate', 'timeout', 'oppSub', 'oppRotate', 'oppLibero', 'oppLight'];
+const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'libero', 'rotate', 'timeout', 'oppSub', 'oppRotate', 'oppLibero', 'oppLight'];
 
 function lastEventIndex(events: readonly MatchEvent[], set: number): number {
   for (let i = events.length - 1; i >= 0; i--) {
@@ -109,6 +109,25 @@ export function appendMatchEvent(state: GameState, event: MatchEvent): GameState
   return { ...state, events: [...state.events, event] };
 }
 
+/** Libero change from now on. Returns null for a setup that could not be played, or during a rally. */
+export function changeLibero(
+  state: GameState,
+  set: number,
+  roster: readonly Player[],
+  court: Pick<ReturnType<typeof courtState>, 'positions'>,
+  next: Pick<LiberoEvent, 'liberoId' | 'libero2Id' | 'replaces'>,
+  event: { id: string; timestamp: number },
+): GameState | null {
+  if (state.pending?.set === set && (state.pending.actions.length > 0 || state.pending.history.length > 0)) return null;
+  const isLibero = (id: string) => roster.some(p => p.id === id && p.role === 'libero');
+  const { liberoId, libero2Id } = next;
+  if (liberoId ? !isLibero(liberoId) : libero2Id) return null;
+  if (libero2Id && (!isLibero(libero2Id) || libero2Id === liberoId)) return null;
+  const replaces = liberoId ? [...new Set(next.replaces)] : [];
+  if (liberoId && (replaces.length < 1 || replaces.length > 2 || replaces.some(id => !court.positions.includes(id)))) return null;
+  return appendWithLiberoRest(state, { kind: 'libero', ...event, set, liberoId, libero2Id, replaces });
+}
+
 export function applyOpponentEvent(state: GameState, event: MatchEvent): GameState {
   if (state.oppRoster?.length && !validOpponentRosterEvent(oppCourt(state, event.set), state.oppRoster, event)) return state;
   // Legacy number corrections also resolve unknown attacks for that slot in this set.
@@ -117,6 +136,7 @@ export function applyOpponentEvent(state: GameState, event: MatchEvent): GameSta
       ? { ...e, num: event.num }
       : e)
     : state.events;
+  if (event.kind === 'oppSub' || event.kind === 'oppLibero') return appendOpponentWithLiberoRest({ ...state, events }, event);
   return { ...state, events: [...events, event] };
 }
 
@@ -159,7 +179,8 @@ export function substitution(
   if (!inPlayer || !outPlayer || inId === outId) return null;
   const counts = inPlayer.role !== 'libero' && outPlayer.role !== 'libero';
   if (state.activeRosterIds !== undefined) {
-    if (!court.display.includes(outId)) return null;
+    // The player under the libero can be substituted too: she comes back and leaves in the same interruption.
+    if (!court.display.includes(outId) && !(counts && court.positions.includes(outId))) return null;
     if (counts && !legalSubsIn(state, set, outId, court.positions).includes(inId)) return null;
     if (!counts && (inPlayer.role !== 'libero' || outPlayer.role !== 'libero')) return null;
   }

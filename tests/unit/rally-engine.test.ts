@@ -190,6 +190,7 @@ describe('R3a rally compatibility characterization', () => {
     [{ kind: 'theirServiceError' }, 'own', 'opp_serve_error'],
     [{ kind: 'ourFault' }, 'opponent', 'other'],
     [{ kind: 'unforcedError', playerId: 'B' }, 'opponent', 'own_error'],
+    [{ kind: 'theirUnforcedError', num: '7' }, 'own', 'other'],
   ] as const)('commits %j with the original snapshot', (action, team, reason) => {
     const { result, calls } = run(attack, action);
     expect(result?.kind).toBe('commit');
@@ -197,6 +198,7 @@ describe('R3a rally compatibility characterization', () => {
     expect(events(result)).toStrictEqual([{
       kind: 'point', team, reason, rallyId: 'rally', set: 1, id: 'e-1', timestamp: 102,
       ...('playerId' in action ? { playerId: 'B' } : {}),
+      ...('num' in action ? { oppNum: '7' } : {}),
     }]);
     expect(calls).toEqual(['id', 'time']);
   });

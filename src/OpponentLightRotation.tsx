@@ -6,10 +6,10 @@ import { courtChipClass, courtTileClass, CourtTileText } from './LiveCourtParts'
 import { COURT_LAYOUT } from './types';
 import { lightRoles, ROTATIONS, type LightRotation } from './opponentRotation';
 
-// IDS-161: R1-R6 or unknown. Used in the set preparation.
+// IDS-161: R1-R6 or unknown. Used in the set preparation and in the opponent's team sheet without scouting.
 export function RotationPicker({ value, onPick, label }: { value: number | null; onPick: (rotation: number | null) => void; label: string }) {
   const chip = (on: boolean) => `h-11 min-w-11 rounded-lg px-3 font-display text-lg font-bold ${on
-    ? 'bg-secondary text-background' : 'border border-secondary/50 text-secondary'}`;
+    ? 'bg-secondary text-background' : 'border border-line'}`;
   return <div role="group" aria-label={label} className="flex flex-wrap gap-2" data-opponent-rotation-picker>
     {ROTATIONS.map(rotation => <button key={rotation} type="button" aria-pressed={value === rotation}
       onClick={() => onPick(rotation)} className={chip(value === rotation)}>R{rotation}</button>)}

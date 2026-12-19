@@ -1,9 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { MatchFields } from './MatchFields';
-import { MatchHomeButton } from './SetupActionBar';
 import { t } from './i18n';
-import { removalProblem } from './matchRoster';
+import { liberoChangeProblem, removalProblem } from './matchRoster';
 import { activePlayers, hasPlayerReference } from './roster';
 import { buttonClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
 import { useRosterDialogFocus } from './rosterDialogFocus';
@@ -23,14 +22,15 @@ type Decision = { kind: 'remove'; id: string; label: string }
   | { kind: 'discard' } | { kind: 'revert-inputs' };
 const saveError = 'Changes could not be saved on this device. Check available storage or reload if another tab changed the data.';
 
-export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose, getSavedState, isStorageCurrent, initialDraft, onPause, readOnly = false }: {
+export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose, getSavedState, isStorageCurrent, initialDraft, keepOpenUntilSaved = false, readOnly = false, compact = false }: {
   state: GameState;
   teamPlayers: Player[];
   teamName?: string;
   onSave: (expected: GameState, next: GameState) => boolean;
   initialDraft?: RosterDraft;
   readOnly?: boolean;
-  onPause?: (draft?: RosterDraft) => void;
+  compact?: boolean; // opened from the team sheet: only what matters during play
+  keepOpenUntilSaved?: boolean; // live match: no way out that silently drops entries
   onClose: () => void;
   getSavedState: () => GameState;
   isStorageCurrent: () => boolean;
@@ -52,7 +52,6 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
   const decisionBackdrop = useBackdropCancel(cancelDecision);
   const confirmationOpener = useRef<HTMLElement | null>(null);
   const backdrop = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
-  const locked = new Set(state.players.filter(p => hasPlayerReference(state, p.id)).map(p => p.id));
   const statisticIds = new Set(getSavedState().events.flatMap(e => e.kind === 'stat' ? [e.playerId] : []));
   const plan = planRosterSave(baseRef.current, draft, approvedRemovals.current);
   const saved = !saveFailed && plan.kind === 'unchanged' && getSavedState() === baseRef.current
@@ -168,6 +167,9 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
     if (!previous || !current.selected.includes(player.id)) return;
     const rendered = draft.players.find(p => p.id === player.id);
     if (!rendered) return;
+    const registered = baseRef.current.players.find(p => p.id === player.id);
+    const reason = registered && liberoChangeProblem(baseRef.current, registered, player);
+    if (reason) { setProblem(reason); return; }
     // Apply only the field(s) changed by this event, not a stale rendered row.
     const edited = { ...previous,
       ...(player.name !== rendered.name ? { name: player.name } : {}),
@@ -177,38 +179,22 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
     change({ players: current.players.map(p => p.id === player.id ? edited : p) }, previous.role !== edited.role);
   }
 
-  // IDS-146 B06.1: keep real drafts, not an already saved dialog.
-  // Never force another roster commit just to navigate Home.
-  function pauseRoster() {
-    if (!onPause || decisionRef.current) return;
-    if (readOnly) {
-      onPause();
-      return;
-    }
-
-    const current = draftRef.current;
-    const base = baseRef.current;
-
-    const clean = !saveFailed
-      && lastFailure.current === null
-      && latestState.current === base
-      && getSavedState() === base
-      && isStorageCurrent()
-      && isRosterDraftFullySaved(base, current, teamPlayers);
-
-    onPause(clean ? undefined : current);
-  }
-
   function requestClose() {
     if (decisionRef.current) return;
     if (readOnly) {
       onClose();
       return;
     }
+    // A row added by mistake and left empty never blocks Done.
+    let cleaned = draftRef.current;
+    for (const p of cleaned.players) {
+      if (!p.number.trim() && !p.name.trim()) cleaned = removeUnconfirmedRosterPlayer(baseRef.current, cleaned, teamPlayers, p.id) ?? cleaned;
+    }
+    if (cleaned !== draftRef.current) update(cleaned);
     if (tryCommit()) {
       // A loaded draft must not disappear merely because its save
       // plan ignores remaining raw input.
-      if (onPause && !isRosterDraftFullySaved(
+      if (keepOpenUntilSaved && !isRosterDraftFullySaved(
         baseRef.current, draftRef.current, teamPlayers,
       )) {
         // B08: a successful save plan can leave raw, unapplied input.
@@ -217,7 +203,7 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
         return;
       }
       onClose();
-    } else if (!onPause) ask({ kind: 'discard' });
+    } else if (!keepOpenUntilSaved) ask({ kind: 'discard' });
   }
 
   function acceptDecision() {
@@ -252,42 +238,44 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
       onPointerDown={e => { backdrop.current = e.target === e.currentTarget ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null; }}
       onPointerMove={e => { const p = backdrop.current; if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) p.moved = true; }}
       onPointerCancel={() => { backdrop.current = null; }}
-      onClick={e => { const p = backdrop.current; backdrop.current = null; if (!onPause && e.target === e.currentTarget && p && !p.moved) requestClose(); }}>
+      onClick={e => { const p = backdrop.current; backdrop.current = null; if (!keepOpenUntilSaved && e.target === e.currentTarget && p && !p.moved) requestClose(); }}>
       <div ref={dialog} role="dialog" aria-modal={!decision} aria-labelledby="live-roster-title" tabIndex={-1} inert={!!decision}
         className="bg-surface text-ink border border-line rounded-t-2xl sm:rounded-2xl max-h-[96dvh] w-full max-w-5xl flex flex-col overflow-hidden"
         onBlur={e => { if (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && !e.target.closest('dialog')) tryCommit(); }}
         onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement && e.target.type !== 'checkbox') { e.preventDefault(); e.target.blur(); } }}>
         <header className="flex shrink-0 items-center justify-between gap-3 p-4 border-b border-line">
           <h2 id="live-roster-title" className="min-w-0 break-words font-display text-3xl font-bold uppercase">
-            {t('Own match roster')} · <span className="text-primary">{state.teamName || teamName || t('Team')}</span>
+            {t(compact ? 'Match roster' : 'Own match roster')} · <span className="text-primary">{state.teamName || teamName || t('Team')}</span>
           </h2>
-          {onPause ? <MatchHomeButton onHome={pauseRoster} />
-            : <button type="button" className={`${buttonClass} shrink-0 !px-3`} aria-label={t('Close roster')} onClick={requestClose}><X aria-hidden="true" className="size-6" /></button>}
+          {!keepOpenUntilSaved && <button type="button" className={`${buttonClass} shrink-0 !px-3`} aria-label={t('Close roster')} onClick={requestClose}><X aria-hidden="true" className="size-6" /></button>}
         </header>
         {readOnly && <p role="status" className="shrink-0 px-4 pt-3 text-sm text-mute">
           {t('A paused draft is saved. Use Home and Resume to continue editing.')}
         </p>}
-        <fieldset disabled={readOnly} className="min-h-0 min-w-0 border-0 overflow-y-auto p-4 space-y-4">
-          <MatchFields opponent={draft.opponent} date={draft.date}
-            setOpponent={opponent => change({ opponent }, false)} setDate={(date, complete) => change({ date }, complete)} />
+        {/* Safari does not scroll a fieldset: the wrapper does, so the footer never covers players */}
+        <div className="min-h-0 flex-1 overflow-y-auto"><fieldset disabled={readOnly} className="min-w-0 border-0 p-4 space-y-4">
           <div className="flex items-center gap-2">
             <span>{t('Subs per set')}</span>
             <button onClick={() => change({ subLimit: Math.max(0, draftRef.current.subLimit - 1) }, true)} className={buttonClass} aria-label="−">−</button>
             <output>{draft.subLimit}</output>
             <button onClick={() => change({ subLimit: draftRef.current.subLimit + 1 }, true)} className={buttonClass} aria-label="+">+</button>
           </div>
-          <RosterEditor players={draft.players} selected={draft.selected} locked={locked} onToggle={toggle} onAdd={addPlayer}
+          {/* After the sub limit: the dialog focuses its first control, and a text field would open the tablet keyboard */}
+          <MatchFields opponent={draft.opponent} date={draft.date}
+            setOpponent={opponent => change({ opponent }, false)} setDate={(date, complete) => change({ date }, complete)} />
+          <RosterEditor players={draft.players} selected={draft.selected} onToggle={toggle} onAdd={addPlayer}
             onRemove={requestRemoveDraft} canRemove={canRemoveDraft} removeLabel="Remove unconfirmed player"
-            checkboxList statisticIds={statisticIds} allowReferencedNumberEdit onChange={editPlayer} />
-        </fieldset>
+            checkboxList statisticIds={statisticIds} compact={compact} onChange={editPlayer} />
+        </fieldset></div>
         <footer className="shrink-0 p-3 border-t border-line space-y-1">
           <MatchRosterLimitNotice count={draft.selected.length} own />
           <div className="flex items-center justify-between gap-2">
-            <p role="status" className={saved ? 'text-good text-sm' : 'text-mute text-sm'}>{t(saved ? 'Roster saved' : 'Roster not saved')}</p>
+            {/* Beside Done, so a message never moves the button away from the finger */}
+            {compact ? <p role="alert" className="min-w-0 flex-1 text-sm text-bad">{visibleProblem && t(visibleProblem)}</p> : <p role="status" className={saved ? 'text-good text-sm' : 'text-mute text-sm'}>{t(saved ? 'Roster saved' : 'Roster not saved')}</p>}
             {lastFailure.current === draft && <button className={buttonClass} onClick={() => tryCommit(true)}>{t('Retry')}</button>}
-            {onPause && <button className={buttonClass} onClick={requestClose}>{t('Done')}</button>}
+            {keepOpenUntilSaved && <button className={buttonClass} onClick={requestClose}>{t('Done')}</button>}
           </div>
-          {visibleProblem && <p role="alert" className="text-bad text-sm">{t(visibleProblem)}</p>}
+          {!compact && visibleProblem && <p role="alert" className="text-bad text-sm">{t(visibleProblem)}</p>}
         </footer>
       </div>
       {decision && <div {...decisionBackdrop} className="fixed inset-0 z-[110] bg-black/80 grid place-items-center p-5">

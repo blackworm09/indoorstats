@@ -1,19 +1,20 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { emptyOpponentDraft } from './opponentDraft';
 import { computeAlerts } from './alerts';
-import type { courtState } from './court';
+import { appendWithLiberoRest, type courtState } from './court';
 import {
-  appendMatchEvent, applyOpponentEvent, applyTimeout, back, chooseFirstServe,
+  appendMatchEvent, applyOpponentEvent, applyTimeout, back, changeLibero, chooseFirstServe,
   commitRally as commitMatchRally, countTimeouts, finishSet, observeOpponentRotation, reopenSet, toggleOpponentDoubleSwitch, substitution, updatePending,
 } from './domain/match/matchEngine';
+import { fixOpponentLineup as fixOpponent, fixOwnLineup } from './domain/match/lineupFix';
 import { t } from './i18n';
 import { uid } from './eventId';
-import { captureOpponentLineup } from './opp';
+import { captureOpponentLineup, oppCourt } from './opp';
 import { currentSetHasPlay } from './matchPreparation';
-import { validOpponentLineup, validOpponentRoster } from './opponentRoster';
+import { correctOpponentRoster, validOpponentLineup, validOpponentRoster } from './opponentRoster';
 import { lineupIds, validLineup } from './roster';
 import { getSetEndWinner, isMatchOver, scoreForSet } from './scoring';
-import { TIMEOUTS_PER_SET, type MatchEvent, type OppLineup, type OpponentRosterPlayer, type PendingRally, type Player, type RotateEvent, type SetLineup, type TeamSide, type TimeoutEvent } from './types';
+import { TIMEOUTS_PER_SET, type GameState, type LiberoEvent, type MatchEvent, type OppLineup, type OpponentRosterPlayer, type PendingRally, type Player, type RotateEvent, type SetLineup, type SubEvent, type TeamSide, type TimeoutEvent } from './types';
 import type { useMatchController } from './useMatchController';
 import type { MatchConfirmation, useMatchLifecycle } from './useMatchLifecycle';
 import type { MatchView, useMatchResume } from './useMatchResume';
@@ -121,11 +122,16 @@ export function useLiveMatchActions(
       setShowOppLineup(false);
     }
   };
-  const addOpponentPlayer = (player: OpponentRosterPlayer): boolean => {
-    if (!gameState.oppRoster?.length || matchOver) return false;
-    const next = [...gameState.oppRoster, { id: player.id, name: player.name.trim(), number: player.number.trim(), role: player.role }];
-    if (!validOpponentRoster(next)) return false;
-    return persistMatch({ ...gameState, oppRoster: next });
+  const saveOpponentRoster = (next: OpponentRosterPlayer[]): boolean => {
+    const state = matchOver ? null : correctOpponentRoster(gameState, next, oppCourt(gameState, setNum));
+    return !!state && persistMatch(state);
+  };
+  const applyFix = (state: GameState | null) => { if (state && !matchOver) persistMatch(state); };
+  const fixLineup = (a: string, b: string) => applyFix(fixOwnLineup(gameState, setNum, a, b, { id: uid('e'), timestamp: Date.now() }));
+  const fixOpponentLineup = (a: number | string, b: number | string) => applyFix(fixOpponent(gameState, setNum, a, b, { id: uid('e'), timestamp: Date.now() }));
+  const handleLibero = (next: Pick<LiberoEvent, 'liberoId' | 'libero2Id' | 'replaces'>) => {
+    const state = changeLibero(gameState, setNum, roster, court, next, { id: uid('e'), timestamp: Date.now() });
+    if (state) setGameState(state);
   };
   const handleOppEvent = (event: MatchEvent) => setGameState(prev => applyOpponentEvent(prev, event));
 
@@ -163,9 +169,8 @@ export function useLiveMatchActions(
   const handleSub = (inId: string, outId: string) => {
     const sub = substitution(gameState, setNum, roster, court, inId, outId);
     if (!sub) return;
-    setGameState(prev => appendMatchEvent(prev, {
-      kind: 'sub', id: uid('e'), set: setNum, inId, outId, counts: sub.counts, timestamp: Date.now(),
-    }));
+    const event: SubEvent = { kind: 'sub', id: uid('e'), set: setNum, inId, outId, counts: sub.counts, timestamp: Date.now() };
+    setGameState(prev => (sub.counts ? appendWithLiberoRest(prev, event) : appendMatchEvent(prev, event)));
     flash(`${playerLabel(sub.inPlayer)} in · ${playerLabel(sub.outPlayer)} out`);
   };
 
@@ -249,8 +254,8 @@ export function useLiveMatchActions(
   const resetShownAlerts = () => { shownAlerts.current = null; };
 
   return {
-    addOpponentPlayer, callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent, observeOpponent, toggleDoubleSwitch,
-    handleSub, handleUndo, manualEndSet, openOpponentLineup, openOwnLineup, openRoster,
+    callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent, observeOpponent, toggleDoubleSwitch,
+    handleSub, handleLibero, saveOpponentRoster, fixLineup, fixOpponentLineup, handleUndo, manualEndSet, openOpponentLineup, openOwnLineup, openRoster,
     reopenLastSet, resetShownAlerts, rotateCourt, saveLineup, saveOppLineup, setPending, timeoutsUsed,
   };
 }

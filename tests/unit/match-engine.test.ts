@@ -73,7 +73,9 @@ describe('Live match transitions', () => {
     const court = courtState(current, 1);
     expect(court.display).toEqual(['A', 'B', 'C', 'D', 'E', 'L']);
     expect(substitution(current, 1, roster, court, 'B', 'A')).toBeNull();
-    expect(substitution(current, 1, roster, court, 'G', 'F')).toBeNull();
+    // F is off court for the libero: she comes back and is substituted in the same interruption.
+    expect(substitution(current, 1, roster, court, 'G', 'F')).toEqual({ inPlayer: bench, outPlayer: base.players[5], counts: true });
+    expect(substitution(current, 1, roster, court, 'L', 'F')).toBeNull();
     expect(substitution(current, 1, roster, court, 'L', 'A')).toBeNull();
     expect(substitution(current, 1, roster, court, 'G', 'A')).toEqual({
       inPlayer: bench, outPlayer: base.players[0], counts: true,
