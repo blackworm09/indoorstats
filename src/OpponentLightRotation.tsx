@@ -31,18 +31,18 @@ export function DoubleSwitchButton({ on, onToggle }: { on: boolean; onToggle: ()
 }
 
 // Their court without scouting: the standard roles for the known rotation. The double switch swaps setter and opposite.
-export function OpponentLightCourt({ current, attacking, onRotate, doubleSwitch }: {
-  current: LightRotation & { rotation: number }; attacking: boolean; onRotate: (delta: 1 | -1) => void; doubleSwitch: ReactNode;
+export function OpponentLightCourt({ current, attacking, onRotate, doubleSwitch, hideControls = false }: {
+  current: LightRotation & { rotation: number }; attacking: boolean; onRotate: (delta: 1 | -1) => void; doubleSwitch: ReactNode; hideControls?: boolean;
 }) {
   const roles = lightRoles(current);
   const layout = attacking ? attackLayout(roles) : COURT_LAYOUT;
   return <div className="flex flex-col gap-3" data-opponent-light-court>
-    <div className="flex items-center gap-1.5">
+    {!hideControls && <div className="flex items-center gap-1.5">
       <button type="button" onClick={() => onRotate(-1)} aria-label="Their rotation back" className={`${courtChipClass('opponent')} flex items-center gap-1`}><RotateCcw className="size-3.5 shrink-0" />−1</button>
       <button type="button" onClick={() => onRotate(1)} aria-label="Their rotation forward" className={`${courtChipClass('opponent')} flex items-center gap-1`}><RotateCw className="size-3.5 shrink-0" />+1</button>
       <span data-light-rotation className="flex-1 text-center font-display text-lg font-bold tracking-[0.08em] text-secondary"><span className="sr-only">{t('Opponent')} </span>R{current.rotation}</span>
       {doubleSwitch}
-    </div>
+    </div>}
     <div className="space-y-2.5">
       {layout.map((row, r) => <div key={r} className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}>
         {row.map(position => {

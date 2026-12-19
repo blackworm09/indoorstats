@@ -11,22 +11,20 @@ const ACCENT = {
 
 const BUTTON = 'h-9 rounded-md font-display font-bold';
 
-export function CourtBar({ team, rotation, onRotate, onLineup, children }: {
-  team: TeamSide; rotation: string; onRotate: (delta: 1 | -1) => void; onLineup: () => void; children?: ReactNode;
+export function CourtBar({ team, rotation, onRotate, onLineup, children, canRotate = true, light = false }: {
+  team: TeamSide; rotation: string; onRotate: (delta: 1 | -1) => void; onLineup: () => void; children?: ReactNode; canRotate?: boolean; light?: boolean;
 }) {
   const { frame } = ACCENT[team];
   const own = team === 'own';
   return (
-    <div className="flex items-center gap-1.5" data-court-bar={team}>
-      <button onClick={() => onRotate(-1)} aria-label={own ? 'Rotate back' : 'Their rotation back'} data-opp-rot-minus={own ? undefined : true}
-        className={`${BUTTON} ${frame} px-2 sm:px-2.5 text-xs flex items-center gap-1 whitespace-nowrap`}><RotateCcw className="w-3.5 h-3.5 shrink-0" />−1</button>
-      <button onClick={() => onRotate(1)} aria-label={own ? 'Rotate forward' : 'Their rotation forward'} data-opp-rot-plus={own ? undefined : true}
-        className={`${BUTTON} ${frame} px-2 sm:px-2.5 text-xs flex items-center gap-1 whitespace-nowrap`}><RotateCw className="w-3.5 h-3.5 shrink-0" />+1</button>
-      <div className="flex-1 flex justify-center">
-        <button onClick={onLineup} aria-label={`${t(own ? 'Our team' : 'Their team')} ${rotation}`} data-opp-rotation={own ? undefined : true} className={`${BUTTON} ${frame} px-2 sm:px-3 text-sm sm:text-lg tracking-[0.04em] sm:tracking-[0.08em] uppercase whitespace-nowrap`}>
-          <span data-rotation={own ? true : undefined}>{rotation}</span>
-        </button>
-      </div>
+    <div className={`flex min-w-0 items-center gap-1 ${own ? 'justify-start' : 'justify-end'}`} data-court-bar={team}>
+      <button type="button" disabled={!canRotate} onClick={() => onRotate(-1)} aria-label={own ? 'Rotate back' : 'Their rotation back'} data-opp-rot-minus={own ? undefined : true}
+        className={`${BUTTON} ${frame} px-1.5 sm:px-2 text-xs flex items-center gap-0.5 whitespace-nowrap disabled:opacity-30`}><RotateCcw className="w-3.5 h-3.5 shrink-0" />−1</button>
+      <button type="button" onClick={onLineup} aria-label={`${t(own ? 'Our team' : 'Their team')} ${rotation}`} data-opp-rotation={own ? undefined : true} className={`${BUTTON} ${frame} px-1 sm:px-2 text-sm sm:text-lg tracking-[0.04em] sm:tracking-[0.08em] uppercase whitespace-nowrap`}>
+        <span data-rotation={own ? true : undefined} data-light-rotation={light ? true : undefined}>{rotation}</span>
+      </button>
+      <button type="button" disabled={!canRotate} onClick={() => onRotate(1)} aria-label={own ? 'Rotate forward' : 'Their rotation forward'} data-opp-rot-plus={own ? undefined : true}
+        className={`${BUTTON} ${frame} px-2 sm:px-2.5 text-xs flex items-center gap-1 whitespace-nowrap disabled:opacity-30`}><RotateCw className="w-3.5 h-3.5 shrink-0" />+1</button>
       {children}
     </div>
   );

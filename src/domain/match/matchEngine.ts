@@ -4,7 +4,7 @@ import { appendOpponentWithLiberoRest, oppCourt, rewindOpponentCapture } from '.
 import { currentSetHasPlay, withOpponentStart } from '../../matchPreparation';
 import { isRotation, lightRotationTrack, oppositeRotation } from '../../opponentRotation';
 import { validOpponentRosterEvent } from '../../opponentRoster';
-import { completeSet, currentSetNumber, getSetEndWinner, isMatchOver } from '../../scoring';
+import { completeSet, currentSetNumber, getSetEndWinner, isMatchOver, scoreForSet } from '../../scoring';
 import { legalSubsIn } from '../../substitutions';
 import { TIMEOUTS_PER_SET } from '../../types';
 import type { GameState, LiberoEvent, MatchEvent, PendingRally, Player, TeamSide, TimeoutEvent } from '../../types';
@@ -199,6 +199,17 @@ export function commitRally(
     pending: null,
     lastRally: snapshot && rallyId ? { set: currentSetNumber(state), rallyId, pending: snapshot } : null,
   };
+}
+
+export function correctScore(state: GameState, team: TeamSide, delta: 1 | -1, event: { id: string; timestamp: number }): GameState {
+  const set = currentSetNumber(state);
+  if (isMatchOver(state.sets) || !state.lineups[set]?.firstServe) return state;
+  const score = scoreForSet(state.events, set);
+  if (delta === -1 && score[team] === 0) return state;
+  if (getSetEndWinner(score, set, false)) return state;
+  // IDS-138: both corrections adjust only the score and discard the unfinished draft.
+  if (delta === 1) return commitRally(state, [{ kind: 'point', ...event, set, team, manual: true }], undefined);
+  return { ...state, events: [...state.events, { kind: 'scoreCorrection', ...event, set, team }], pending: null, lastRally: null };
 }
 
 export function updatePending(state: GameState, pending: PendingRally | null): GameState {

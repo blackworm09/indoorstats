@@ -91,7 +91,7 @@ export function createMatchCsv(gameState: GameState, context: MatchCsvContext) {
   }
   csv += `\nEVENT LOG (time = when the scout tapped)\nTime,Set,Score,Event\n`;
   context.history.forEach(h => {
-    const score = h.kind === 'point' || h.kind === 'alert' ? `${h.own}:${h.opponent}` : '';
+    const score = h.kind === 'point' || h.kind === 'correction' || h.kind === 'alert' ? `${h.own}:${h.opponent}` : '';
     const prefix = h.kind === 'alert' ? `${context.alertLabel}: ` : '';
     csv += csvRow(csvValue(context.formatEventTime(h.time)), csvValue(h.set), csvValue(score), csvText(`${prefix}${h.text}`));
   });

@@ -65,6 +65,7 @@ export function recentSetHistory(events: readonly MatchEvent[], set: number): (H
       continue;
     }
     if (event.kind !== 'point' && event.kind !== 'stat') continue;
+    if (event.kind === 'point' && event.manual) continue;
     const team = event.kind === 'point' ? event.team : event.point;
     if (!team) continue;
     if (pointCount === 10) break;

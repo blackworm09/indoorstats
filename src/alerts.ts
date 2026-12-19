@@ -55,6 +55,7 @@ export function attackInfo(state: GameState): AttackInfo[] {
       if (e.point) sc[e.point]++;
     }
     if (e.kind === 'point') sc[e.team]++;
+    if (e.kind === 'scoreCorrection') sc[e.team] = Math.max(0, sc[e.team] - 1);
   });
   return out;
 }

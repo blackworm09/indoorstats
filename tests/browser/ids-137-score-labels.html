@@ -39,6 +39,8 @@ function verify(lang, own, opponent, teamButtons = false) {
   const ownLabel = teamButtons ? header.querySelector('[data-open-team="own"]') : label(lang === 'de' ? 'WIR' : 'US');
   const oppLabel = teamButtons ? header.querySelector('[data-open-team="opponent"]') : label(lang === 'de' ? 'GEGNER' : 'THEM');
   if (teamButtons) {
+    assert(ownLabel?.getBoundingClientRect().width === oppLabel?.getBoundingClientRect().width, 'team button widths differ');
+    assert(ownLabel.scrollWidth <= ownLabel.clientWidth && oppLabel.scrollWidth <= oppLabel.clientWidth, 'team button text clipped');
     assert(ownLabel?.textContent === (lang === 'de' ? 'Wir' : 'Us'), 'own button label changed');
     assert(oppLabel?.textContent === (lang === 'de' ? 'Gegner' : 'Them'), 'opponent button label changed');
   }
@@ -49,8 +51,16 @@ function verify(lang, own, opponent, teamButtons = false) {
     assert(rect.left >= 0 && rect.right <= document.documentElement.clientWidth, 'team label clipped at width ' + innerWidth);
     assert(el.classList.contains(color), 'team color changed');
   }
-  assert(ownLabel.nextElementSibling?.textContent === String(own), 'own score misattributed');
-  assert(oppLabel.previousElementSibling?.textContent === String(opponent), 'opponent score misattributed');
+  const ownScore = teamButtons ? ownLabel.nextElementSibling?.nextElementSibling : ownLabel.nextElementSibling;
+  const opponentScore = teamButtons ? oppLabel.previousElementSibling?.previousElementSibling : oppLabel.previousElementSibling;
+  assert(ownScore?.textContent === String(own), 'own score misattributed');
+  assert(opponentScore?.textContent === String(opponent), 'opponent score misattributed');
+  if (teamButtons) {
+    assert(ownLabel.previousElementSibling?.getAttribute('data-score-change') === 'own:-1', 'own decrement position');
+    assert(ownLabel.nextElementSibling?.getAttribute('data-score-change') === 'own:1', 'own increment position');
+    assert(oppLabel.previousElementSibling?.getAttribute('data-score-change') === 'opponent:1', 'opponent increment position');
+    assert(oppLabel.nextElementSibling?.getAttribute('data-score-change') === 'opponent:-1', 'opponent decrement position');
+  }
   assert(ownLabel.getBoundingClientRect().right <= oppLabel.getBoundingClientRect().left, 'team labels out of order');
   if (teamButtons) {
     openedTeams.length = 0;

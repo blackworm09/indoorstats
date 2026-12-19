@@ -120,7 +120,7 @@ export function bestFirst<T>(rows: T[], line: (r: T) => EffLine): T[] {
 }
 
 // ---------- History: every point in order, plus subs and timeouts ----------
-export interface LogEntry { set: number; time: number; kind: 'point' | 'sub' | 'timeout' | 'alert'; winner?: 'own' | 'opponent'; own: number; opponent: number; text: string }
+export interface LogEntry { set: number; time: number; kind: 'point' | 'correction' | 'sub' | 'timeout' | 'alert'; winner?: 'own' | 'opponent'; own: number; opponent: number; text: string }
 
 const CODE_WORD: Record<string, string> = { '-': '−' };
 const passCtx = (c: string) => ` · ${t('pass')} ${CODE_WORD[c] ?? c}`;
@@ -141,7 +141,15 @@ export function historyLog(state: GameState, set: number | null): LogEntry[] {
       const text = e.skill === 'serve' ? (c === '#' ? t('{who} ace', { who }) : t('{who} serve error', { who }))
         : (c === 'kill' ? t('{who} kill', { who }) : c === 'blk' ? t('{who} blocked', { who }) : t('{who} attack error', { who })) + ctx(e.rallyId);
       push(e.point, text);
+    } else if (e.kind === 'scoreCorrection') {
+      sc[e.team] = Math.max(0, sc[e.team] - 1);
+      out.push({ set: e.set, time: e.timestamp, kind: 'correction', own: sc.own, opponent: sc.opponent, text: t('Manually removed point ({team})', { team: t(e.team === 'own' ? 'Us' : 'Them') }) });
     } else if (e.kind === 'point') {
+      if (e.manual) {
+        sc[e.team]++;
+        out.push({ set: e.set, time: e.timestamp, kind: 'correction', winner: e.team, own: sc.own, opponent: sc.opponent, text: t('Manually added point') });
+        return;
+      }
       const passer = e.rallyId && passOf[e.rallyId] ? nameOf(state, passOf[e.rallyId].playerId) : '';
       const text = ({
         opp_attack_point: t('Their kill') + ctx(e.rallyId),
@@ -206,6 +214,7 @@ export function impactReport(state: GameState, set: number | null): Impact {
     const done = state.setHistory[set - 1];
     const sc = done ?? s.events.reduce((a, e) => {
       if (e.kind === 'point') a[e.team]++;
+      if (e.kind === 'scoreCorrection') a[e.team] = Math.max(0, a[e.team] - 1);
       if (e.kind === 'stat' && e.point) a[e.point]++;
       return a;
     }, { own: 0, opponent: 0 });
@@ -217,7 +226,7 @@ export function impactReport(state: GameState, set: number | null): Impact {
   }
   // Point difference over rallies in scope
   let won = 0, lost = 0;
-  s.events.forEach(e => { if (e.kind === 'point') (e.team === 'own' ? won++ : lost++); if (e.kind === 'stat' && e.point) (e.point === 'own' ? won++ : lost++); });
+  s.events.forEach(e => { if (e.kind === 'point' && !e.manual) (e.team === 'own' ? won++ : lost++); if (e.kind === 'stat' && e.point) (e.point === 'own' ? won++ : lost++); });
 
   const attacks = st.filter(e => e.skill === 'attack');
   const team = effOf(attacks);
@@ -229,7 +238,7 @@ export function impactReport(state: GameState, set: number | null): Impact {
   const pressure = serves.filter(e => ['#', '+', '/'].includes(serveCode(e))).length;
   const oppKills = pts.filter(e => e.kind === 'point' && e.reason === 'opp_attack_point').length;
   const blocks = pts.filter(e => e.kind === 'point' && e.reason === 'opp_blocked').length;
-  const unforced = pts.filter(e => e.kind === 'point' && (e.reason === 'own_error' || (e.team === 'opponent' && (!e.reason || e.reason === 'other')))).length;
+  const unforced = pts.filter(e => e.kind === 'point' && (e.reason === 'own_error' || (e.team === 'opponent' && !e.manual && (!e.reason || e.reason === 'other')))).length;
 
   const figures: [string, string][] = [
     [t('Point difference'), `${won - lost > 0 ? '+' : won - lost < 0 ? '−' : ''}${Math.abs(won - lost)}`],
@@ -281,10 +290,11 @@ export function impactReport(state: GameState, set: number | null): Impact {
   const sc: Record<number, { own: number; opponent: number }> = {};
   s.events.forEach(e => {
     const winner = e.kind === 'point' ? e.team : e.kind === 'stat' ? e.point : null;
-    if (!winner) return;
     const x = (sc[e.set] ??= { own: 0, opponent: 0 });
+    if (e.kind === 'scoreCorrection') { x[e.team] = Math.max(0, x[e.team] - 1); return; }
+    if (!winner) return;
     const from = e.set === 5 ? 10 : 20;
-    if (Math.max(x.own, x.opponent) >= from && Math.abs(x.own - x.opponent) <= 2) (winner === 'own' ? cWon++ : cLost++);
+    if (!(e.kind === 'point' && e.manual) && Math.max(x.own, x.opponent) >= from && Math.abs(x.own - x.opponent) <= 2) (winner === 'own' ? cWon++ : cLost++);
     x[winner]++;
   });
   const cN = cWon + cLost;

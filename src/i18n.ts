@@ -13,6 +13,13 @@ export function t(s: string, vars?: Record<string, string | number>): string {
 }
 
 export const DE: Record<string, string> = {
+  'Add point to {team}': 'Punkt für {team} hinzufügen',
+  'Remove point from {team}': 'Punkt von {team} abziehen',
+  'Manually added point': 'Manuell hinzugefügter Punkt',
+  'Manually removed point ({team})': 'Manuell abgezogener Punkt ({team})',
+  'Rotation preview': 'Rotationsvorschau',
+  'Tap to close preview': 'Tippen zum Schließen',
+  'Close rotation preview': 'Rotationsvorschau schließen',
   "Set overview": "Satzübersicht",
   "Starting lineup": "Startaufstellung",
   "Start set": "Satz starten",

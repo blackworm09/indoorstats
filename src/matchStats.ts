@@ -87,6 +87,7 @@ export function calculateStats(state: GameState, set: number | null) {
   state.events.forEach(e => {
     if (set !== null && e.set !== set) return;
     if (e.kind === 'point') {
+      if (e.manual) return;
       if (e.reason && e.reason !== 'other') opponent[e.reason]++;
       else if (e.team === 'own') opponent.other_us++;
       else opponent.other_them++;

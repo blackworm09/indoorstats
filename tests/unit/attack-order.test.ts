@@ -148,7 +148,13 @@ describe('IDS-132 shared court design', () => {
   }));
 
   it('rotation bar: same buttons, frames and type sizes, own orange and opponent purple', () => {
-    expect(classes(bar('own'))).toEqual(classes(bar('opponent')));
+    const ownClasses = classes(bar('own'));
+    const opponentClasses = classes(bar('opponent'));
+    // IDS-138: the same compact controls are anchored to opposite edges.
+    expect(ownClasses[0]).toContain('justify-start');
+    expect(opponentClasses[0]).toContain('justify-end');
+    expect(ownClasses[0].replace('justify-start', 'justify-end')).toBe(opponentClasses[0]);
+    expect(ownClasses.slice(1)).toEqual(opponentClasses.slice(1));
     expect(bar('own')).toContain('border-primary/50');
     expect(bar('own')).not.toContain('secondary');
     expect(bar('opponent')).toContain('border-secondary/50');

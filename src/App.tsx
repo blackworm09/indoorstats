@@ -123,7 +123,7 @@ export default function App({ local, testTeamInitialization }: {
     && !showLineup && !showConfig;
 
   const {
-    callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent, observeOpponent, toggleDoubleSwitch,
+    adjustScore, callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent, observeOpponent, toggleDoubleSwitch,
     handleSub, handleLibero, saveOpponentRoster, fixLineup, fixOpponentLineup, handleUndo, manualEndSet, openOpponentLineup, openOwnLineup, openRoster,
     reopenLastSet, resetShownAlerts, rotateCourt, saveLineup, saveOppLineup, setPending, timeoutsUsed,
   } = useLiveMatchActions(match, lifecycle, resume, {
@@ -271,6 +271,7 @@ export default function App({ local, testTeamInitialization }: {
         pauseHome={pauseHome} resumeTracking={resumeTracking} showAnalysis={showAnalysis}
         handleUndo={handleUndo} redoLast={redoLast} canRedo={canRedo} timeoutsUsed={timeoutsUsed}
         callTimeout={callTimeout} manualEndSet={manualEndSet}
+        adjustScore={court.serving && !needsLineup && !showConfig && !teamView ? adjustScore : undefined}
         openTeam={view === 'track' && matchExists && !preparationStep && !needsOpponentLineup && !matchOver ? openLiveTeam : undefined} />
       {storageNotice}
       {lifecycleNotice}
