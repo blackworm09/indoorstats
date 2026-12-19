@@ -1,6 +1,7 @@
 import { t } from './i18n';
 import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { RotateCcw, RotateCw } from 'lucide-react';
 import { COURT_LAYOUT, type LiberoPhase, type OppLibero, type OppLineup, type OppLineupDraft, type OpponentRosterPlayer, type OppRole } from './types';
 import { compareJerseys } from './roster';
 import { opponentCourtRole, opponentStartingOrdinals, validOpponentLineup, placeOpponentStarter } from './opponentRoster';
@@ -10,6 +11,7 @@ import { LineupPlayerCard } from './LineupPlayerCard';
 import { pickPhaseLibero, nextLiberoPhase } from './liberoPhase';
 import { LineupHeader, MatchHomeButton, SetupActionBar, SetupLink } from './SetupActionBar';
 import { suggestStartingRoles } from './lineupSuggestions';
+import { rotateOppLineup } from './opp';
 import { Keypad, OppPlayerCards, RoleChips } from './OpponentEditorControls';
 
 export { Keypad, OppPlayerCards } from './OpponentEditorControls';
@@ -155,6 +157,7 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
       onPick={() => put(p.number, opponentCourtRole(p))} />;
   };
   const replaceMode = filled === 6 && slot === null && anyLibero && !pending;
+  const setterSpots = lu.roles.flatMap((role, i) => role === 'S' ? [i + 1] : []);
   const label = (text: string, accent = false) => (
     <span className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${accent ? 'text-secondary' : 'text-mute'}`}>{text}</span>
   );
@@ -183,6 +186,15 @@ export function OppLineupSheet({ setNum, initial, onSave, onClose, roster, onBac
             activeSlot={slot} positionAction={i => replaceMode
               ? () => setLib({ replaces: toggleReplacedSlotByRow(lib.replaces, i) })
               : () => { setSlot(i); setDraft(''); }} />
+          {/* Same as for our own lineup. During a set the current positions are entered instead. */}
+          {!current && filled === 6 && slot === null && (
+            <div className="flex items-center gap-2" data-opp-rotate>
+              <button type="button" onClick={() => setLu(rotateOppLineup(lu, -1))} aria-label={t('Rotate back')} className="h-11 px-3 rounded-lg border border-line font-display font-bold text-sm flex items-center gap-1.5"><RotateCcw className="w-4 h-4" /> −1</button>
+              <button type="button" onClick={() => setLu(rotateOppLineup(lu, 1))} aria-label={t('Rotate forward')} className="h-11 px-3 rounded-lg border border-line font-display font-bold text-sm flex items-center gap-1.5"><RotateCw className="w-4 h-4" /> +1</button>
+              {setterSpots.length === 1 ? <span data-opp-start-rotation className="font-display text-2xl font-bold leading-none text-secondary">R{setterSpots[0]}</span>
+                : label(t('Rotation'))}
+            </div>
+          )}
         </section>
         <section className="min-w-0 flex-none p-4 lg:p-6 flex flex-col gap-3 lg:flex-1 lg:overflow-y-auto">
           {slot !== null ? (

@@ -19,6 +19,17 @@ export function defaultOppLineup(state: GameState, set: number): OppLineup {
   return emptyOppLineup();
 }
 
+/** Same six, different starting rotation (+1 = everyone moves one spot, P2 → P1). Whom the libero replaces moves along. */
+export function rotateOppLineup(lineup: OppLineup, delta: number): OppLineup {
+  const from = rotateSlots([0, 1, 2, 3, 4, 5], delta); // new place → old place
+  return {
+    ...lineup,
+    nums: from.map(i => lineup.nums[i]),
+    roles: from.map(i => lineup.roles[i]),
+    libero: { ...lineup.libero, replaces: lineup.libero.replaces.map(i => from.indexOf(i)) },
+  };
+}
+
 export const oppActive = (state: GameState, set: number) => !!state.oppScout && !!state.oppLineups?.[set];
 
 export interface OppCourt {
