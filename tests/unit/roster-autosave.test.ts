@@ -169,6 +169,18 @@ describe('IDS-125 · live roster autosave transaction', () => {
 });
 
 
+describe('IDS-180 · match details without the Team button', () => {
+  it('keeps opponent name and match date editable in the roster opened from the team view', () => {
+    const state = makeGame();
+    const html = renderToStaticMarkup(createElement(LiveMatchEditor, {
+      state, teamPlayers: bench, compact: true, keepOpenUntilSaved: true,
+      onSave: () => false, onClose: () => {}, isStorageCurrent: () => true, getSavedState: () => state,
+    }));
+    expect(html).toContain('data-setup-opp');
+    expect(html).toContain(t('Subs per set'));
+  });
+});
+
 describe('IDS-125 · live roster presentation', () => {
   const render = (state: GameState, saved: GameState) => renderToStaticMarkup(createElement(LiveMatchEditor, {
     state, teamPlayers: bench, onSave: () => false, onClose: () => {}, isStorageCurrent: () => true, getSavedState: () => saved,

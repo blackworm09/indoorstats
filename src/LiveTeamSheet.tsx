@@ -10,7 +10,7 @@ import { Bench } from './Bench';
 import { RotationPicker } from './OpponentLightRotation';
 import { ownBench, ownSubOptions, opponentBench, opponentSubOptions, opponentTiles, type LegalOpponent } from './liveTeamView';
 import { Keypad, RoleChips } from './OpponentEditorControls';
-import { SubCount } from './SubCount';
+import { SubCount, SubLimitNotice } from './SubCount';
 import { COURT_LAYOUT, ROLE_SHORT, type LiberoEvent, type OppLibero, type OpponentRosterPlayer, type OppRole, type Player, type TeamSide } from './types';
 import { playerLabel } from './utils';
 
@@ -72,8 +72,7 @@ function OwnTeam({ court, players, roster, used, limit, rallyRunning, legalFor, 
   const fixing = !!outId && !!picked?.fix;
   const labelOf = (p: Player) => playerLabel(p, players.findIndex(x => x.id === p.id));
   const bench = ownBench(roster, court);
-  const full = used >= limit;
-  const options = ownSubOptions({ court, roster, outId, full, legalFor, returnFor });
+  const options = ownSubOptions({ court, roster, outId, legalFor, returnFor });
   const { subFor, onLibero: onLiberoTile } = options;
   const covered = players.find(p => p.id === court.covered);
   const eligible = fixing
@@ -89,6 +88,7 @@ function OwnTeam({ court, players, roster, used, limit, rallyRunning, legalFor, 
     <>
       <Line left={court.rotation ? `R${court.rotation}` : t('Lineup')}
         right={<SubCount used={used} limit={limit} />} />
+      <SubLimitNotice used={used} limit={limit} />
       <Court>
         {pos => {
           const p = players.find(x => x.id === court.display[pos - 1]) ?? null;
@@ -105,7 +105,7 @@ function OwnTeam({ court, players, roster, used, limit, rallyRunning, legalFor, 
       </Court>
       <Bench team="own" active={!!outId}
         preselected={fixing ? null : options.returning}
-        note={rallyRunning ? t('Subs only between rallies') : !outId ? t('Hold a player to fix the lineup') : fixing ? t('Fix, not a sub') : full ? t('Sub limit reached.')
+        note={rallyRunning ? t('Subs only between rallies') : !outId ? t('Hold a player to fix the lineup') : fixing ? t('Fix, not a sub')
           : !eligible.length ? t('No legal sub.') : onLiberoTile && covered ? t('Sub for {player}', { player: `#${covered.number.trim() || '?'} ${covered.name.trim()}`.trim() }) : null}
         items={bench.map(p => ({ key: p.id, text: `${p.number.trim() ? `#${p.number.trim()} ` : ''}${p.name.trim() || (p.number.trim() ? '' : labelOf(p))}`.trim(),
           role: t(ROLE_SHORT[p.role]), eligible: eligible.includes(p.id) }))}

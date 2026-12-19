@@ -9,8 +9,8 @@ type Resume = ReturnType<typeof useMatchResume>;
 
 export function MatchHeader({
   view, gameState, headerScore, analysisMode, analysisSet,
-  matchExists, matchOver, matchRosterAvailable, needsOpponentLineup, nextSetAvailable,
-  pauseHome, resumeTracking, showAnalysis, openRoster,
+  matchExists, matchOver, needsOpponentLineup, nextSetAvailable,
+  pauseHome, resumeTracking, showAnalysis,
   handleUndo, redoLast, canRedo, timeoutsUsed, callTimeout, manualEndSet, openTeam,
 }: Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | 'resumeTracking' | 'showAnalysis'> & {
   view: MatchView;
@@ -18,10 +18,8 @@ export function MatchHeader({
   headerScore: { own: number; opponent: number };
   matchExists: boolean;
   matchOver: boolean;
-  matchRosterAvailable: boolean;
   needsOpponentLineup: boolean;
   nextSetAvailable: boolean;
-  openRoster: () => void;
   handleUndo: () => void;
   redoLast: () => void;
   canRedo: boolean;
@@ -32,7 +30,7 @@ export function MatchHeader({
 }) {
   return (
     <header className="sticky top-0 z-50 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1 lg:px-4">
-      <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)_auto] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2">
+      <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2">
         <button onClick={pauseHome} data-nav="home" aria-label={t('Home')} className="w-11 min-h-11 rounded-lg border border-line flex items-center justify-center text-mute"><HomeIcon className="w-5 h-5" /></button>
         {([
           { id: 'track', label: 'Live', active: view === 'track', select: resumeTracking },
@@ -42,8 +40,6 @@ export function MatchHeader({
           <button key={id} onClick={select} data-nav={id} aria-current={active ? 'page' : undefined} disabled={id === 'track' && (!matchExists || matchOver)}
             className={`min-h-11 min-w-0 rounded-lg border px-1.5 sm:px-3 font-display font-bold uppercase leading-tight tracking-wide text-sm disabled:opacity-40 [overflow-wrap:anywhere] ${active ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
         ))}
-        <button onClick={openRoster} data-nav="team" aria-label={t('Own match roster')} disabled={!matchRosterAvailable}
-          className="min-h-11 rounded-lg border border-line px-2 sm:px-3 font-display font-bold tracking-wide uppercase text-sm text-mute disabled:opacity-40">{t('Team')}</button>
       </nav>
       <div className="flex flex-1 items-center justify-center gap-1 sm:gap-3">
         {openTeam ? (

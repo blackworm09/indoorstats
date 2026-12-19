@@ -254,14 +254,15 @@ export function LiveMatchEditor({ state, teamPlayers, teamName, onSave, onClose,
         </p>}
         {/* Safari does not scroll a fieldset: the wrapper does, so the footer never covers players */}
         <div className="min-h-0 flex-1 overflow-y-auto"><fieldset disabled={readOnly} className="min-w-0 border-0 p-4 space-y-4">
-          {!compact && <MatchFields opponent={draft.opponent} date={draft.date}
-            setOpponent={opponent => change({ opponent }, false)} setDate={(date, complete) => change({ date }, complete)} />}
           <div className="flex items-center gap-2">
             <span>{t('Subs per set')}</span>
             <button onClick={() => change({ subLimit: Math.max(0, draftRef.current.subLimit - 1) }, true)} className={buttonClass} aria-label="−">−</button>
             <output>{draft.subLimit}</output>
             <button onClick={() => change({ subLimit: draftRef.current.subLimit + 1 }, true)} className={buttonClass} aria-label="+">+</button>
           </div>
+          {/* After the sub limit: the dialog focuses its first control, and a text field would open the tablet keyboard */}
+          <MatchFields opponent={draft.opponent} date={draft.date}
+            setOpponent={opponent => change({ opponent }, false)} setDate={(date, complete) => change({ date }, complete)} />
           <RosterEditor players={draft.players} selected={draft.selected} onToggle={toggle} onAdd={addPlayer}
             onRemove={requestRemoveDraft} canRemove={canRemoveDraft} removeLabel="Remove unconfirmed player"
             checkboxList statisticIds={statisticIds} compact={compact} onChange={editPlayer} />

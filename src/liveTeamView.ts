@@ -39,15 +39,15 @@ export function opponentBench(roster: readonly OpponentRosterPlayer[], c: OppCou
 }
 
 /** Who may come in for a tapped court player. Tapping the libero offers another libero, or a sub for the player under her. */
-export function ownSubOptions({ court, roster, outId, full, legalFor, returnFor }: {
-  court: CourtState; roster: readonly Player[]; outId: string | null; full: boolean;
+export function ownSubOptions({ court, roster, outId, legalFor, returnFor }: {
+  court: CourtState; roster: readonly Player[]; outId: string | null;
   legalFor: (outId: string) => string[]; returnFor: (outId: string) => string | null;
 }) {
   const onLibero = roster.some(p => p.id === outId && p.role === 'libero');
   const subFor = onLibero ? court.covered ?? null : outId;
   const eligible = [
     ...(onLibero ? ownBench(roster, court).filter(p => p.role === 'libero').map(p => p.id) : []), // never counts as a sub
-    ...(subFor && !full ? legalFor(subFor) : []),
+    ...(subFor ? legalFor(subFor) : []),
   ];
   return { onLibero, subFor, eligible, returning: subFor ? returnFor(subFor) : null };
 }

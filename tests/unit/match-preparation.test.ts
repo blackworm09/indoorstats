@@ -132,6 +132,14 @@ describe('IDS-146 A2 prepared-match flow', () => {
     expect(render(ownConfirmed)).toContain('Not confirmed');
     expect(render(ownConfirmed)).toContain('Opponent starting lineup');
   });
+
+  it('IDS-180: opens the own roster from the set overview, only where a roster action is provided', () => {
+    const noop = () => {};
+    const render = (onRoster?: () => void) => renderToStaticMarkup(createElement(PreparedLineups,{state:draft('A',true),
+      onSaveOwn:()=>true,onSaveOpponent:()=>true,onClose:noop,onComplete:noop,onRoster}));
+    expect(render(noop)).toContain('data-team-roster');
+    expect(render()).not.toContain('data-team-roster');
+  });
 });
 
 describe('IDS-146 RV-B04 subsequent opponent preparation', () => {

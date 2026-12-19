@@ -4,14 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { appendWithLiberoRest, courtState } from '../../src/court';
 import { LiveTeamSheet } from '../../src/LiveTeamSheet';
 import { LiberoPicker, type LiberoSetup } from '../../src/LiberoPicker';
-import { ownBench, opponentBench, opponentTiles } from '../../src/liveTeamView';
+import { ownBench, ownSubOptions, opponentBench, opponentTiles } from '../../src/liveTeamView';
 import { oppCourt, type OppCourt } from '../../src/opp';
 import type { GameState, OpponentRosterPlayer, SubEvent } from '../../src/types';
 import { applyOpponentEvent, changeLibero, undo } from '../../src/domain/match/matchEngine';
 import { correctOpponentRoster } from '../../src/opponentRoster';
 import { hasPlayerReference } from '../../src/roster';
-import { subTone } from '../../src/SubCount';
-import { subsUsed } from '../../src/substitutions';
+import { subTone, SubLimitNotice } from '../../src/SubCount';
+import { legalSubsIn, returnFor, subsUsed } from '../../src/substitutions';
+import { MatchHeader } from '../../src/MatchHeader';
 import { attack, makeGame, point } from '../fixtures/game';
 
 // Synthetic match: six starters A–F, bench G, libero L replacing E (P5).
@@ -130,6 +131,42 @@ describe('sub count', () => {
   it('is yellow from two left and red when none is left', () => {
     expect([0, 5, 6, 7, 8, 9].map(used => subTone(used, 8))).toEqual(['normal', 'normal', 'low', 'low', 'full', 'full']);
     expect([7, 8, 9, 10].map(used => subTone(used, 10))).toEqual(['normal', 'low', 'low', 'full']);
+  });
+
+  // IDS-180 SUB-LIMIT-R1: the limit warns, it never stops recording what happened on court.
+  it('warns at and above the limit, not before', () => {
+    const notice = (used: number, limit = 8) => renderToStaticMarkup(createElement(SubLimitNotice, { used, limit }));
+    expect(notice(7)).toBe('');
+    expect(notice(8)).toContain('Sub limit reached.');
+    expect(notice(9)).toContain('9 of 8');
+    expect(notice(7, 6)).toContain('7 of 6');
+  });
+
+  it('still offers legal subs above the limit, and only legal ones', () => {
+    const g = { ...game([sub('s1', 'G', 'A'), point('p1', 'own'), sub('s2', 'A', 'G')]), subLimit: 1 };
+    const court = courtState(g, 1);
+    const options = (outId: string) => ownSubOptions({ court, roster: g.players, outId,
+      legalFor: id => legalSubsIn(g, 1, id, court.positions), returnFor: id => returnFor(g, 1, id) }).eligible;
+    expect(subsUsed(g.events, 1)).toBe(2);
+    expect(options('A')).toEqual([]);   // out and back once: finished for this set
+    expect(options('B')).toEqual([]);   // G has already played
+    g.players.push({ id: 'H', name: 'H', number: '12', role: 'outside' });
+    expect(options('B')).toEqual(['H']);
+  });
+});
+
+describe('IDS-180 header', () => {
+  it('has no separate Team button, both teams open beside the score', () => {
+    const noop = () => {};
+    const html = renderToStaticMarkup(createElement(MatchHeader, {
+      view: 'track', gameState: game(), headerScore: { own: 0, opponent: 0 }, analysisMode: 'quick', analysisSet: null,
+      matchExists: true, matchOver: false, needsOpponentLineup: false, nextSetAvailable: false,
+      pauseHome: noop, resumeTracking: noop, showAnalysis: noop, handleUndo: noop, redoLast: noop, canRedo: false,
+      timeoutsUsed: () => 0, callTimeout: noop, manualEndSet: noop, openTeam: noop,
+    }));
+    expect(html).not.toContain('data-nav="team"');
+    expect(html).toContain('data-open-team="own"');
+    expect(html).toContain('data-open-team="opponent"');
   });
 });
 

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog, SettingsDialog } from './AppDialogs';
 import { LiveMatchDialogs } from './LiveMatchDialogs';
+import { LiveMatchEditor } from './LiveMatchEditor';
 import { MatchAnalysis } from './MatchAnalysis';
 import { MatchHeader } from './MatchHeader';
 import type { GameState, Team, TeamSide } from './types';
@@ -48,6 +49,7 @@ export default function App({ local, testTeamInitialization }: {
   const [view, setView] = useState<MatchView>('home');
   const [teamView, setTeamView] = useState<TeamSide | null>(null); // IDS-87: live team view from the score
   const [opponentRosterOpen, setOpponentRosterOpen] = useState(false); // opened from the opponent's team view
+  const [preparationRosterOpen, setPreparationRosterOpen] = useState(false); // own roster from the set overview
   // IDS-146 RV-B03: confirmations belong to one committed UI snapshot.
   const setCompletionScope = useMemo(() => ({}), [view, gameState]);
   const latestSetCompletionScope = useRef<object | null>(setCompletionScope);
@@ -147,6 +149,7 @@ export default function App({ local, testTeamInitialization }: {
     setSetEndWinner(null);
     setTeamView(null);
     setOpponentRosterOpen(false);
+    setPreparationRosterOpen(false);
   }
 
   const openSetPreparation = (side: TeamSide) => {
@@ -237,7 +240,10 @@ export default function App({ local, testTeamInitialization }: {
           onPrepare={prepareAndSaveMatch} onSaveOwn={confirmSetOwn} onSaveOpponent={confirmSetOpponent} onSaveOpponentStart={confirmOpponentStartRotation} onClose={() => setView('home')} />}
         {view === 'starting' && <PreparedLineups key={gameState.matchId + ':' + setNum} state={gameState} initial={restoredPreparation}
           onPause={draft => pauseActive({ page: 'starting', draft })}
-          onSaveOwn={confirmSetOwn} onSaveOpponent={confirmSetOpponent} onSaveOpponentStart={confirmOpponentStartRotation} onComplete={finishSetPreparation} onClose={() => setView('home')} />}
+          onSaveOwn={confirmSetOwn} onSaveOpponent={confirmSetOpponent} onSaveOpponentStart={confirmOpponentStartRotation} onComplete={finishSetPreparation} onClose={() => setView('home')} onRoster={() => setPreparationRosterOpen(true)} />}
+        {view === 'starting' && preparationRosterOpen && <LiveMatchEditor state={gameState} teamPlayers={matchTeam?.players ?? []} teamName={matchTeam?.name}
+          compact keepOpenUntilSaved getSavedState={getSavedState} isStorageCurrent={local.isActiveCurrent}
+          onSave={saveRoster} onClose={() => setPreparationRosterOpen(false)} />}
         {view === 'teams' && <TeamManagement teams={teams} onClose={() => setView('home')}
           onSave={next => {
             if (!local.saveTeams(next)) { notify(storageMessage); return; }
@@ -261,9 +267,8 @@ export default function App({ local, testTeamInitialization }: {
     <div lang={lang} inert={!!confirmState} className="h-[100dvh] flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black">
       <MatchHeader view={view} gameState={gameState} headerScore={headerScore}
         analysisMode={analysisMode} analysisSet={analysisSet} matchExists={matchExists} matchOver={matchOver}
-        matchRosterAvailable={matchRosterAvailable} needsOpponentLineup={needsOpponentLineup} nextSetAvailable={nextSetAvailable}
+        needsOpponentLineup={needsOpponentLineup} nextSetAvailable={nextSetAvailable}
         pauseHome={pauseHome} resumeTracking={resumeTracking} showAnalysis={showAnalysis}
-        openRoster={openRoster}
         handleUndo={handleUndo} redoLast={redoLast} canRedo={canRedo} timeoutsUsed={timeoutsUsed}
         callTimeout={callTimeout} manualEndSet={manualEndSet}
         openTeam={view === 'track' && matchExists && !preparationStep && !needsOpponentLineup && !matchOver ? openLiveTeam : undefined} />
