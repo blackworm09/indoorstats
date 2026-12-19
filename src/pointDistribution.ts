@@ -80,8 +80,14 @@ export function pointDistribution(state: GameState, set: number | null) {
     score.own += value.own;
     score.opponent += value.opponent;
   }
+  const corrections = { own: 0, opponent: 0 };
+  for (const event of state.events) {
+    if (set !== null && event.set !== set) continue;
+    if (event.kind === 'point' && event.manual) corrections[event.team]++;
+    if (event.kind === 'scoreCorrection') corrections[event.team]--;
+  }
   return {
     rows: Array.from(counts, ([label, { own, opponent }]): [string, number, number] => [label, own, opponent]),
-    totals, unknown, conflicts, scoreMatches: totals.own === score.own && totals.opponent === score.opponent,
+    totals, unknown, conflicts, scoreMatches: totals.own + corrections.own === score.own && totals.opponent + corrections.opponent === score.opponent,
   };
 }

@@ -11,7 +11,7 @@ export function MatchHeader({
   view, gameState, headerScore, analysisMode, analysisSet,
   matchExists, matchOver, needsOpponentLineup, nextSetAvailable,
   pauseHome, resumeTracking, showAnalysis,
-  handleUndo, redoLast, canRedo, timeoutsUsed, callTimeout, manualEndSet, openTeam,
+  handleUndo, redoLast, canRedo, timeoutsUsed, callTimeout, manualEndSet, openTeam, adjustScore,
 }: Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | 'resumeTracking' | 'showAnalysis'> & {
   view: MatchView;
   gameState: GameState;
@@ -26,8 +26,17 @@ export function MatchHeader({
   timeoutsUsed: (team: TeamSide) => number;
   callTimeout: (team: TeamSide) => void;
   manualEndSet: () => void;
+  adjustScore?: (team: TeamSide, delta: 1 | -1) => void;
   openTeam?: (team: TeamSide) => void; // IDS-87: only during live scouting
 }) {
+  const scoreButton = (team: TeamSide, delta: 1 | -1) => (
+    <button type="button" disabled={!adjustScore || (delta === -1 && headerScore[team] === 0)}
+      onClick={() => adjustScore?.(team, delta)} data-score-change={team + ':' + delta}
+      aria-label={t(delta === 1 ? 'Add point to {team}' : 'Remove point from {team}', { team: t(team === 'own' ? 'Us' : 'Them') })}
+      className={`min-h-11 w-8 sm:w-11 shrink-0 rounded-lg border font-display text-xl font-bold disabled:opacity-30 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}>
+      {delta === 1 ? '+' : '−'}
+    </button>
+  );
   return (
     <header className="sticky top-0 z-50 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1 lg:px-4">
       <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2">
@@ -41,17 +50,21 @@ export function MatchHeader({
             className={`min-h-11 min-w-0 rounded-lg border px-1.5 sm:px-3 font-display font-bold uppercase leading-tight tracking-wide text-sm disabled:opacity-40 [overflow-wrap:anywhere] ${active ? 'border-ink text-ink' : 'border-line text-mute'}`}>{t(label)}</button>
         ))}
       </nav>
-      <div className="flex flex-1 items-center justify-center gap-1 sm:gap-3">
+      <div className="flex flex-1 items-center justify-center gap-1 sm:gap-2">
         {openTeam ? (
           /* IDS-87: team buttons beside the score open each team's lineup and subs */
           <>
+            {scoreButton('own', -1)}
             <button type="button" onClick={() => openTeam('own')} data-open-team="own"
-              className="min-h-11 rounded-lg border border-primary/50 px-2 font-display font-bold tracking-[0.08em] uppercase text-xs text-primary">{t('Us')}</button>
+              className="min-h-11 w-[4.25rem] sm:w-20 shrink-0 rounded-lg border border-primary/50 px-1 font-display font-bold tracking-[0.08em] uppercase text-xs text-primary whitespace-nowrap">{t('Us')}</button>
+            {scoreButton('own', 1)}
             <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.own}</span>
             <span className="font-display text-2xl text-mute leading-none">:</span>
             <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">{headerScore.opponent}</span>
+            {scoreButton('opponent', 1)}
             <button type="button" onClick={() => openTeam('opponent')} data-open-team="opponent"
-              className="min-h-11 rounded-lg border border-secondary/50 px-2 font-display font-bold tracking-[0.08em] uppercase text-xs text-secondary">{t('Them')}</button>
+              className="min-h-11 w-[4.25rem] sm:w-20 shrink-0 rounded-lg border border-secondary/50 px-1 font-display font-bold tracking-[0.08em] uppercase text-xs text-secondary whitespace-nowrap">{t('Them')}</button>
+            {scoreButton('opponent', -1)}
           </>
         ) : (
           <>

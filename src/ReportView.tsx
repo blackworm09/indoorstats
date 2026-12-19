@@ -291,7 +291,7 @@ export default function ReportView({ gameState, onExport, onReset, resetDisabled
                   {h.kind === 'alert'
                     ? <AlertTriangle className="w-3.5 h-3.5 -mx-[3px] text-bad/80 shrink-0" />
                     : <span className={`w-2 h-2 rounded-full shrink-0 ${h.winner === 'own' ? 'bg-primary' : h.winner === 'opponent' ? 'bg-secondary' : 'bg-transparent'}`} />}
-                  <span className={`font-display tabular-nums w-16 shrink-0 ${h.kind === 'point' ? 'text-xl font-bold' : 'text-base'}`}>{h.kind === 'point' || h.kind === 'alert' ? `${h.own}:${h.opponent}` : ''}</span>
+                  <span className={`font-display tabular-nums w-16 shrink-0 ${h.kind === 'point' || h.kind === 'correction' ? 'text-xl font-bold' : 'text-base'}`}>{h.kind === 'point' || h.kind === 'correction' || h.kind === 'alert' ? `${h.own}:${h.opponent}` : ''}</span>
                   <span className={h.kind === 'alert' ? 'text-ink/80' : 'truncate'} data-kind={h.kind}>{h.text}</span>
                 </div>
               ))}

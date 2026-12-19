@@ -180,6 +180,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const oc: OppCourt = useMemo(() => oppCourt(gameState, setNum), [gameState, setNum]);
 
   const light = useMemo(() => lightRotationTrack(gameState, setNum).current, [gameState, setNum]);
+  const [rotationPreview, setRotationPreview] = useState<TeamSide | null>(null);
 
   const serverSuggestion = rally?.step === 'our_serve' ? court.display[0] : null;
   // Timeouts and opponent rotation notes do not start a new rally or clear a selection before its first action.
@@ -299,6 +300,16 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
   const ownLayout = ownAttack
     ? attackLayout(court.display.map(id => { const role = id ? roleOf(id) : undefined; return role ? ROLE_SHORT[role] : null; }))
     : COURT_LAYOUT;
+  const displayedTeam: TeamSide = showOpp || lightRotation !== null ? 'opponent' : 'own';
+  const rotateOpponent = (delta: 1 | -1) => {
+    if (oppOn) onOppEvent({ kind: 'oppRotate', id: uid('e'), set: setNum, delta, timestamp: Date.now() });
+    else if (light.rotation !== null) onOpponentRotation((light.rotation - 1 - delta + 6) % 6 + 1);
+  };
+  const rotateTeam = (team: TeamSide, delta: 1 | -1) => {
+    if (team === 'own') onRotate(delta);
+    else rotateOpponent(delta);
+    setRotationPreview(team === displayedTeam ? null : team);
+  };
   const needsPick = !!rally && (rally.step === 'our_serve' || rally.step === 'opp_serve' || rally.step === 'our_attack');
 
   return (
@@ -308,11 +319,52 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
         display={court.display} opp={oppOn ? oc : null} />
 
       {/* RIGHT: court, step, rating buttons */}
-      <section className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 gap-3 p-4 lg:px-5 lg:py-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary'}`}>
+      <section data-live-court onClick={event => {
+        if (rotationPreview && !(event.target as Element).closest('[data-rotation-controls]')) setRotationPreview(null);
+      }} className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 gap-3 p-4 lg:px-5 lg:py-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary'}`}>
+        <div data-rotation-controls className="grid grid-cols-2 gap-2 sm:gap-4">
+          <CourtBar team="own" rotation={court.rotation ? `R${court.rotation}` : t('Lineup')} onLineup={onOpenLineup}
+            canRotate={court.hasLineup} onRotate={delta => rotateTeam('own', delta)} />
+          <CourtBar team="opponent" rotation={`R${(oppOn ? oc.rotation : light.rotation) ?? '?'}`}
+            onLineup={oppOn ? onOpenOppLineup : () => onTeamView?.('opponent')} canRotate={oppOn || light.rotation !== null}
+            light={!oppOn} onRotate={delta => rotateTeam('opponent', delta)} />
+        </div>
+        {rotationPreview ? (
+          <div role="button" tabIndex={0} aria-label={t('Close rotation preview')}
+            data-rotation-preview={rotationPreview}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); setRotationPreview(null); } }}
+            className={`min-h-[360px] flex-1 flex flex-col gap-3 p-3 rounded-xl border-2 border-dashed cursor-pointer ${rotationPreview === 'own' ? 'border-primary text-primary' : 'border-secondary text-secondary'}`}>
+            <div className="font-display font-bold text-sm uppercase tracking-wide">{t(rotationPreview === 'own' ? 'Us' : 'Them')} · {t('Rotation preview')}</div>
+            {rotationPreview === 'opponent' && !oppOn && light.rotation !== null ? (
+              <OpponentLightCourt current={{ ...light, rotation: light.rotation }} attacking={false} onRotate={rotateOpponent} doubleSwitch={null} hideControls />
+            ) : (
+              <div className="space-y-2.5">
+                {COURT_LAYOUT.map((row, r) => (
+                  <div key={r} className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}>
+                    {row.map(pos => {
+                      const player = rotationPreview === 'own' ? gameState.players.find(p => p.id === court.display[pos - 1]) : undefined;
+                      const opponentSlot = oc.posSlot[pos - 1];
+                      const libero = rotationPreview === 'own' ? player?.role === 'libero' : oc.liberoPos === pos;
+                      const label = rotationPreview === 'own' ? player?.number || player?.name || '–'
+                        : libero ? oc.liberoNum || 'L' : oc.nums[opponentSlot] || '–';
+                      const role = rotationPreview === 'own' ? player && t(ROLE_SHORT[player.role]) : libero ? 'L' : oc.roles[opponentSlot] && t(oc.roles[opponentSlot]);
+                      return <div key={pos} className={courtTileClass({ team: rotationPreview, selected: false, libero, expected: false, receiving: false, dimmed: false })}>
+                        <CourtTileText team={rotationPreview} pos={pos} main={label} isNumber={Boolean(rotationPreview === 'opponent' || player?.number)} role={role || null} selected={false} />
+                      </div>;
+                    })}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex-1 flex items-center justify-center text-mute text-sm">{t('Tap to close preview')}</div>
+          </div>
+        ) : <>
+        <div className="flex items-center justify-end gap-2">
+          {doubleSwitch}
+          <SubCount used={used} limit={gameState.subLimit} />
+        </div>
         {showOpp ? (
           <>
-            <CourtBar team="opponent" rotation={`R${oc.rotation ?? '?'}`} onLineup={onOpenOppLineup}
-              onRotate={delta => onOppEvent({ kind: 'oppRotate', id: uid('e'), set: setNum, delta, timestamp: Date.now() })} />
             <OppCourtTiles receiving={rally?.step === "our_serve"} state={gameState} setNum={setNum} c={oc} selected={pickAttacker ? oppSel : null} onSelect={slot => pickAttacker && setOppPick(oppSel === slot ? null : {
               key: oppSelectionKey, slot, receiving,
               num: slot === 'libero' ? oc.liberoNum : oc.nums[slot]
@@ -321,13 +373,8 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
           </>
         ) : lightRotation !== null ? (
           <OpponentLightCourt attacking={rally?.step === 'opp_attack'} current={{ ...light, rotation: lightRotation }}
-            onRotate={delta => onOpponentRotation((lightRotation - 1 - delta + 6) % 6 + 1)} doubleSwitch={doubleSwitch} />
+            onRotate={rotateOpponent} doubleSwitch={null} hideControls />
         ) : (<>
-        <CourtBar team="own" rotation={court.rotation ? `R${court.rotation}` : t('Lineup')}
-          onRotate={onRotate} onLineup={onOpenLineup}>
-          {doubleSwitch}
-          <SubCount used={used} limit={gameState.subLimit} />
-        </CourtBar>
         <div className="space-y-2.5">
           {ownLayout.map((row, r) => (
             <div key={r} className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}>
@@ -402,6 +449,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
             </div>
           </>
         )}
+        </>}
       </section>
 
       {teamView && onTeamView && (

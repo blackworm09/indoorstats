@@ -70,15 +70,22 @@ export function currentSetNumber(state: GameState): number {
 }
 
 export function pointWinner(event: MatchEvent): TeamSide | null {
-  return event.kind === 'point' ? event.team : event.kind === 'stat' ? event.point : null;
+  // IDS-138: score-only corrections never determine service or court rotation.
+  return event.kind === 'point' ? (event.manual ? null : event.team) : event.kind === 'stat' ? event.point : null;
+}
+
+export function applyScoreEvent(score: { own: number; opponent: number }, event: MatchEvent): void {
+  const winner = pointWinner(event);
+  if (winner) score[winner]++;
+  if (event.kind === 'point' && event.manual) score[event.team]++;
+  if (event.kind === 'scoreCorrection') score[event.team] = Math.max(0, score[event.team] - 1);
 }
 
 export function scoreForSet(events: MatchEvent[], set: number) {
   const score = { own: 0, opponent: 0 };
   for (const e of events) {
     if (e.set !== set) continue;
-    if (e.kind === 'point') score[e.team]++;
-    if (e.kind === 'stat' && e.point) score[e.point]++;
+    applyScoreEvent(score, e);
   }
   return score;
 }
@@ -97,8 +104,8 @@ export function lastPointWinner(events: MatchEvent[], set: number): TeamSide | n
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i];
     if (e.set !== set) continue;
-    if (e.kind === 'point') return e.team;
-    if (e.kind === 'stat' && e.point) return e.point;
+    const winner = pointWinner(e);
+    if (winner) return winner;
   }
   return null;
 }
@@ -109,7 +116,7 @@ export function suggestedServer(events: MatchEvent[], set: number): string | nul
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i];
     if (e.set !== set) continue;
-    if (e.kind === 'point' || (e.kind === 'stat' && e.point)) { lastRallyId = e.rallyId; break; }
+    if (pointWinner(e)) { lastRallyId = e.rallyId; break; }
   }
   if (!lastRallyId) return null;
   const rally = events.filter(e => e.rallyId === lastRallyId);

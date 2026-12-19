@@ -4,7 +4,7 @@ import { computeAlerts } from './alerts';
 import { appendWithLiberoRest, type courtState } from './court';
 import {
   appendMatchEvent, applyOpponentEvent, applyTimeout, back, changeLibero, chooseFirstServe,
-  commitRally as commitMatchRally, countTimeouts, finishSet, observeOpponentRotation, reopenSet, toggleOpponentDoubleSwitch, substitution, updatePending,
+  commitRally as commitMatchRally, countTimeouts, correctScore, finishSet, observeOpponentRotation, reopenSet, toggleOpponentDoubleSwitch, substitution, updatePending,
 } from './domain/match/matchEngine';
 import { fixOpponentLineup as fixOpponent, fixOwnLineup } from './domain/match/lineupFix';
 import { t } from './i18n';
@@ -191,6 +191,12 @@ export function useLiveMatchActions(
     flash(message);
   };
 
+  const adjustScore = (team: TeamSide, delta: 1 | -1) => {
+    if (view !== 'track' || preparationStep || needsLineup || needsOpponentLineup || matchOver) return;
+    const event = { id: uid('e'), timestamp: Date.now() };
+    setGameState(prev => correctScore(prev, team, delta, event));
+  };
+
   const setPending = (pending: PendingRally | null) => setGameState(prev => updatePending(prev, pending));
 
   const closeSet = (winner: TeamSide, manual = false) => {
@@ -254,7 +260,7 @@ export function useLiveMatchActions(
   const resetShownAlerts = () => { shownAlerts.current = null; };
 
   return {
-    callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent, observeOpponent, toggleDoubleSwitch,
+    adjustScore, callTimeout, closeSet, commitRally, firstServe, handleBack, handleOppEvent, observeOpponent, toggleDoubleSwitch,
     handleSub, handleLibero, saveOpponentRoster, fixLineup, fixOpponentLineup, handleUndo, manualEndSet, openOpponentLineup, openOwnLineup, openRoster,
     reopenLastSet, resetShownAlerts, rotateCourt, saveLineup, saveOppLineup, setPending, timeoutsUsed,
   };

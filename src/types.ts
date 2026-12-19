@@ -46,8 +46,18 @@ export interface PointEvent {
   set: number;
   team: TeamSide;
   reason?: PointReason;
+  manual?: boolean; // IDS-138: score-only addition, no rally winner
   playerId?: string; // own_error: who made the unforced error
   oppNum?: string;   // their fault: jersey number of the opponent who made it, if known
+  timestamp: number;
+}
+
+export interface ScoreCorrectionEvent {
+  kind: 'scoreCorrection';
+  id: string;
+  rallyId?: never;
+  set: number;
+  team: TeamSide;
   timestamp: number;
 }
 
@@ -141,7 +151,7 @@ export interface OppLiberoEvent { kind: 'oppLibero'; id: string; rallyId?: strin
 // rotation = position of their setter now, double = their double switch is on.
 export interface OppLightEvent { kind: 'oppLight'; id: string; rallyId?: string; set: number; rotation: number | null; double: boolean; timestamp: number }
 
-export type MatchEvent = StatEvent | PointEvent | SubEvent | LiberoEvent | RotateEvent | TimeoutEvent | OppAttackEvent | OppSubEvent | OppRotateEvent | OppLiberoEvent | OppLightEvent;
+export type MatchEvent = StatEvent | PointEvent | ScoreCorrectionEvent | SubEvent | LiberoEvent | RotateEvent | TimeoutEvent | OppAttackEvent | OppSubEvent | OppRotateEvent | OppLiberoEvent | OppLightEvent;
 
 // Starting lineup for one set. positions[0] = P1 ... positions[5] = P6
 export interface SetLineup {
