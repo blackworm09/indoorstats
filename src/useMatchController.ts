@@ -24,7 +24,7 @@ export function useMatchController(readInitialState: () => GameState, local: Mat
   // Redo remains valid only at the snapshot produced by Undo or Redo.
   useEffect(() => {
     if (gameState !== undoResult.current && redoStack.length) setRedoStack([]);
-  }, [gameState]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gameState]);
 
   const getSavedState = () => lastSaved.current;
   const getLatestState = () => latestGame.current;

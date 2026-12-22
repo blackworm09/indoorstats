@@ -10,10 +10,28 @@ The R5b2 regression baseline was validated with the existing Node.js 26.13.1, np
 | --- | --- |
 | `npm test` | Run the configured Vitest suite once. |
 | `npm run test:watch` | Run Vitest in watch mode. |
-| `npm run lint` | TypeScript check (`tsc --noEmit`). |
+| `npm run typecheck` | TypeScript check (`tsc --noEmit`). |
+| `npm run lint` | ESLint static checks (zero unsuppressed warnings or errors). |
 | `npm run build` | Vite production build. |
 
 Run only authorized checks in the verified repository and environment. The watch command is available but is not independently validated by the R6 documentation change.
+
+## ESLint quality gate (IDS-197)
+
+The Flat Config in `eslint.config.js` covers JavaScript, TypeScript (including TSX), React, Hooks and JSX accessibility. ESLint 10.17.0, @eslint/js 10.0.1, typescript-eslint 8.77.0, @eslint-react/eslint-plugin 5.30.9, eslint-plugin-react-hooks 7.1.1 and eslint-plugin-jsx-a11y-x 0.2.1 are pinned development dependencies. The traditional React and jsx-a11y plugins did not declare ESLint 10 support at integration time. The maintained ESLint 10 alternatives avoid incompatible peer overrides. The official Hooks plugin owns overlapping lifecycle rules. Pure naming conventions are outside this initial gate.
+
+`npm run lint` is a blocking, deterministic local check. Inline configuration is disabled; three obsolete inline disable comments were removed. The baseline is the ESLint-native `eslint-suppressions.json`, with an exact count for each affected file and rule. New rules, increased counts, unsuppressed warnings and unused suppressions cause a failing check. The baseline must only decrease during ordinary cleanup and must be reviewed when edited. The count mechanism cannot distinguish a replacement of an existing violation by a different violation of the same rule in the same file.
+
+The initial inventory at base `a7ebdc37a73afd4dcccff6a6e49dbeb54a142855` covers 163 linted files, with 143 existing findings in 47 files. The file/rule breakdown is in [eslint-suppressions.json](../eslint-suppressions.json). IDS-205 owns validation and staged resolution of these candidates.
+
+| Category | Candidates | Initial review priority |
+| --- | ---: | --- |
+| Hooks lifecycle, dependency arrays, refs, purity, immutability and memoization | 18 | High for correctness-sensitive paths; confirm each finding. |
+| React reconciliation and rendering (16 index keys, 48 flushSync, 1 children prop) | 65 | Medium; inspect intentional flushSync behavior and key stability. |
+| JSX accessibility interactions, roles and tab order | 19 | Medium; prioritize critical live interactions. |
+| TypeScript and JavaScript unused values, expressions, assignments, regex and whitespace | 41 | Low to medium, depending on behavior. |
+
+For detailed suppressed diagnostics, run the local ESLint executable with `--format json` and inspect `suppressedMessages`. After correcting a finding, explicitly run `npm run lint -- --prune-suppressions` and review the resulting baseline reduction. Do not regenerate the baseline to accept new findings. Static JSX checks do not prove accessibility of rendered UI; browser checks remain a separate scope.
 
 ## Unit-test scope
 
@@ -41,12 +59,13 @@ Browser fixture availability does not mean that all fixtures run through `npm te
 
 ## CI
 
-`.github/workflows/ci.yml` runs for pull requests targeting `main` on opened, synchronize and reopened events. The workflow at the R5b2 baseline uses Ubuntu 24.04, Node.js 26.13.1 and:
+`.github/workflows/ci.yml` runs for pull requests targeting `main` on opened, synchronize and reopened events. The workflow uses Ubuntu 24.04, Node.js 26.13.1 and:
 
 1. `npm ci --no-audit --no-fund`
 2. `npm test`
-3. `npm run lint`
-4. `npm run build`
+3. `npm run typecheck`
+4. `npm run lint`
+5. `npm run build`
 
 Verify the current workflow and actual check results for each delivery. CI is not evidence of physical tablet, touch, focus, production deployment or field effectiveness.
 

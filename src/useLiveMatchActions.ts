@@ -74,7 +74,6 @@ export function useLiveMatchActions(
       ...prev,
       alertLog: [...(prev.alertLog ?? []), ...fresh.map(a => ({ id: a.id, set: setNum, time: Date.now(), own: sc.own, opponent: sc.opponent, text: a.text }))],
     }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState.events, court.rotation]);
 
   // New set without a lineup: open the lineup screen (after the roster is closed)

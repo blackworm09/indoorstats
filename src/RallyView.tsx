@@ -211,7 +211,7 @@ export default function RallyView({ gameState, setPending, commitRally, onSub, o
     || onDismissRestoredEditor?.(candidate, { own: pick, opponent: currentOppPick }) !== false;
 
   // A sub paused in an older version has no sheet any more: release it, so the roster stays editable.
-  useEffect(() => { if (editor?.kind === 'quick' || editor?.kind === 'opponent-change') dismissRestored(editor); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (editor?.kind === 'quick' || editor?.kind === 'opponent-change') dismissRestored(editor); }, []);
 
   const roleOf = (id: string) => gameState.players.find(p => p.id === id)?.role;
   const nameOf = (id: string) => {
