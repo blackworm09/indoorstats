@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "analyze": "node scripts/fallow.mjs",
-    "analyze:ci": "node scripts/fallow.mjs audit"
+    "analyze:ci": "node scripts/fallow.mjs audit",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",
@@ -29,6 +30,7 @@
     "@types/node": "^22.14.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
     "eslint-plugin-jsx-a11y-x": "0.2.1",
     "eslint-plugin-react-hooks": "7.1.1",

@@ -50,6 +50,7 @@ The development script uses Vite. Consult `package.json` for the current command
 ## Checks
 
     npm test
+    npm run test:coverage
     npm run typecheck
     npm run lint
     npm run analyze

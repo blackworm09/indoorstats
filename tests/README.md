@@ -9,6 +9,7 @@ The R5b2 regression baseline was validated with the existing Node.js 26.13.1, np
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Run the configured Vitest suite once. |
+| `npm run test:coverage` | Run the same suite once with V8 coverage and global thresholds. |
 | `npm run test:watch` | Run Vitest in watch mode. |
 | `npm run typecheck` | TypeScript check (`tsc --noEmit`). |
 | `npm run lint` | ESLint static checks (zero unsuppressed warnings or errors). |
@@ -47,6 +48,12 @@ Initial baseline (main `d39222f6796f0fccf9c34e1201ba4e2ef04a1f24`): [Fallow inve
 
 All candidate details use source paths/locations and tool metrics, without copied source fragments or dynamic data. The PR audit uses the current base rather than the historical inventory, so no suppression file needs to be maintained. The inventory is a starting point for IDS-205.
 
+## Vitest coverage gate (IDS-198)
+
+The project uses the version-matched @vitest/coverage-v8 5.1.2 provider. `npm run test:coverage` runs the existing Node Vitest suite once and produces text, JSON (full and summary) and HTML reports in the ignored `coverage/` directory. Open `coverage/index.html` locally. CI runs this command in place of its previous plain unit-test command, with the same tests and no external upload or extra AI services.
+
+Coverage includes executable JavaScript/TypeScript under `src/`, including never-imported files. Type declarations and non-executable assets are outside instrumentation, and no executable product files are excluded. The initial [coverage baseline](coverage-baseline.md) documents all four metrics and per-file gaps. Global minimum thresholds are derived by rounding the measured baseline down to one decimal place: statements 56.9%, branches 54.2%, functions 49.5%, lines 60.7%. Thresholds are reviewed with the baseline and should increase as meaningful tests are added. A failing threshold fails the command and CI. The initial thresholds guard aggregate regression; per-file or risk-specific coverage targets require separate evidence and agreement. Coverage alone cannot establish correctness or browser/device behavior.
+
 ## Unit-test scope
 
 `vitest.config.ts` selects `tests/unit/**/*.test.ts` in the Node environment.
@@ -76,7 +83,7 @@ Browser fixture availability does not mean that all fixtures run through `npm te
 `.github/workflows/ci.yml` runs for pull requests targeting `main` on opened, synchronize and reopened events. The workflow uses Ubuntu 24.04, Node.js 26.13.1 and:
 
 1. `npm ci --no-audit --no-fund`
-2. `npm test`
+2. `npm run test:coverage` (one unit-suite execution)
 3. `npm run typecheck`
 4. `npm run lint`
 5. `npm run analyze:ci` (PR base from event)
