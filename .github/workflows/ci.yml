@@ -41,7 +41,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Tests
-        run: npm test
+        run: npm run test:coverage
 
       - name: TypeScript check
         run: npm run typecheck
