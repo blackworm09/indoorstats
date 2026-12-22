@@ -70,6 +70,21 @@ Use synthetic fixtures and independently established expected results. Preserve 
 
 Historical foundation: [IDS-41](https://indoorstats.atlassian.net/browse/IDS-41), including confirmed oracle cases T01-T04, T06 and MC01-MC13 (RF02). MC14 characterizes an existing transition and does not by itself establish a normative rule.
 
+## Risk-based regression extension (IDS-114)
+
+The R04 baseline on main `1d384ec976358c019a0e6054560d5bea62f0ccfe` had 645 tests in 45 files. The [IDS-198 coverage baseline](coverage-baseline.md) identified gaps without deciding the intended sport-science definitions. The R04 review builds on QAT-02 and the individually approved domain decisions (Domain Model V10); historical draft metrics and numeric alert thresholds remain proposals.
+
+| Risk area | Existing coverage retained | R04 targeted extension / remaining boundary |
+| --- | --- | --- |
+| Point and set scoring, rotations | scoring, match-completion, rotation, rotation-capture-regression | Whole six-side-out sequence for each team; pre-point rotation and counts must agree. |
+| Rally actions, identity and Undo/Redo | rally-engine, match-engine, match-history, event-id, point-distribution | Integrated reception/recycle/kill, one point, first-attack setter credit, Back/Undo/Redo plus saved snapshot. |
+| Statistics, ratings and opponent separation | statistics, ratings-boundaries, quick-analysis, point-history, csv-export | Empty denominators, actual zero, legacy grade, weighted set/player totals, opponent event and manual point exclusion. Negative efficiency is current behavior, meaning remains IDS-89. |
+| Libero, substitution and opponent lineup | libero-phase, libero-selection, lineup-fix, live-team-view, opponent-roster, opponent-libero-pass, ids-161-162-set-tactics | Existing focused cases cover phase changes, roster and capture boundaries; no duplicated assertions. |
+| Setup, persistence and failure paths | match-preparation, match-lifecycle, resume-context, storage, roster-autosave | Integrated saved rally and undo/redo; preserve existing invalid input/Quota/stale/archive tests. Browser interaction and physical device checks remain IDS-42. |
+| Alerts and attack board | statistics (efficiency only) | Current catalog characterization: minimum samples, inclusive difference, per-set reset, rolling window, on-court filter, side-out, first-attack phase, crunch, ranking and board denominators. Confirm thresholds separately under IDS-10. |
+
+The new tests use synthetic IDs and hand-derived scores/counts, with no product source changes. The alert suite is an explicitly marked characterization of existing behavior, including unapproved threshold constants. Do not treat those assertions as a normative sport-science decision. No quantified coverage target increase or new threshold agreement is implied by these additions.
+
 ## Browser regression fixtures
 
 `tests/browser/` contains synthetic browser fixtures for IDS-146 and IDS-156. These complement the Node suite with selected application and interaction checks.
