@@ -23,6 +23,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
@@ -47,6 +48,11 @@ jobs:
 
       - name: ESLint
         run: npm run lint
+
+      - name: Fallow PR audit
+        env:
+          FALLOW_AUDIT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: npm run analyze:ci
 
       - name: Build
         run: npm run build

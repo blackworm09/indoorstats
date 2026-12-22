@@ -1,0 +1,4723 @@
+{
+  "sourceBase": "d39222f6796f0fccf9c34e1201ba4e2ef04a1f24",
+  "toolVersion": "3.59.1",
+  "scope": "Initial IDS-196 candidate inventory; review and disposition in IDS-205. PR audit compares the live base, not this inventory.",
+  "deadCode": {
+    "summary": {
+      "total_issues": 57,
+      "unused_files": 0,
+      "unused_exports": 31,
+      "unused_types": 24,
+      "private_type_leaks": 0,
+      "deprecated_exports_in_use": 0,
+      "unused_dependencies": 0,
+      "unused_enum_members": 0,
+      "unused_class_members": 0,
+      "unused_namespace_members": 0,
+      "unused_store_members": 0,
+      "unprovided_injects": 0,
+      "unrendered_components": 0,
+      "unused_component_props": 0,
+      "absent_component_props": 0,
+      "unused_component_emits": 0,
+      "unused_component_inputs": 0,
+      "unused_component_outputs": 0,
+      "unused_svelte_events": 0,
+      "unused_effect_layers": 0,
+      "unused_tagged_errors": 0,
+      "unproduced_catch_tags": 0,
+      "unused_server_actions": 0,
+      "unused_load_data_keys": 0,
+      "unresolved_imports": 0,
+      "unlisted_dependencies": 0,
+      "unlisted_binaries": 0,
+      "duplicate_exports": 2,
+      "duplicate_export_aliases": 0,
+      "type_only_dependencies": 0,
+      "test_only_dependencies": 0,
+      "dev_dependencies_in_production": 0,
+      "circular_dependencies": 0,
+      "re_export_cycles": 0,
+      "package_cycles": 0,
+      "boundary_violations": 0,
+      "boundary_coverage_violations": 0,
+      "boundary_call_violations": 0,
+      "policy_violations": 0,
+      "stale_suppressions": 0,
+      "unused_catalog_entries": 0,
+      "empty_catalog_groups": 0,
+      "unresolved_catalog_references": 0,
+      "unused_dependency_overrides": 0,
+      "misconfigured_dependency_overrides": 0,
+      "invalid_client_exports": 0,
+      "mixed_client_server_barrels": 0,
+      "misplaced_directives": 0,
+      "route_collisions": 0,
+      "dynamic_segment_name_conflicts": 0
+    },
+    "findings": {
+      "unused_exports": [
+        {
+          "path": "src/Home.tsx",
+          "export_name": "matchIdentity",
+          "line": 10,
+          "col": 9,
+          "finding_id": "dc1:unused-export:9f1b2e68171bd1be",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/LiveScoutingSidebar.tsx",
+          "export_name": "WL",
+          "line": 109,
+          "col": 16,
+          "finding_id": "dc1:unused-export:d0a1ad58d47e5ce3",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/OppViews.tsx",
+          "export_name": "Keypad",
+          "line": 17,
+          "col": 9,
+          "finding_id": "dc1:unused-export:43e27f496898fd51",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/OppViews.tsx",
+          "export_name": "OppPlayerCards",
+          "line": 17,
+          "col": 17,
+          "finding_id": "dc1:unused-export:5d15e13665f087fc",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/OppViews.tsx",
+          "export_name": "OppLiberoSheet",
+          "line": 18,
+          "col": 9,
+          "finding_id": "dc1:unused-export:9f16e894f85d698c",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/OppViews.tsx",
+          "export_name": "OppSubSheet",
+          "line": 18,
+          "col": 25,
+          "finding_id": "dc1:unused-export:b469007b8cd910a9",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/OppViews.tsx",
+          "export_name": "OppCourtTiles",
+          "line": 19,
+          "col": 15,
+          "finding_id": "dc1:unused-export:5cfe91d7a471c6da",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/OppViews.tsx",
+          "export_name": "OppPanel",
+          "line": 19,
+          "col": 30,
+          "finding_id": "dc1:unused-export:132636cdad50dc52",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/OppViews.tsx",
+          "export_name": "heat",
+          "line": 19,
+          "col": 9,
+          "finding_id": "dc1:unused-export:51a19832c7fed19b",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/OpponentLiveViews.tsx",
+          "export_name": "heat",
+          "line": 13,
+          "col": 13,
+          "finding_id": "dc1:unused-export:56f05e9e892f3d7f",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/RallyView.tsx",
+          "export_name": "WL",
+          "line": 49,
+          "col": 9,
+          "finding_id": "dc1:unused-export:7e102c5f02befa6a",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/RosterEditor.tsx",
+          "export_name": "newRosterPlayer",
+          "line": 10,
+          "col": 16,
+          "finding_id": "dc1:unused-export:10044e8087799368",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/alerts.ts",
+          "export_name": "WINDOW",
+          "line": 10,
+          "col": 13,
+          "finding_id": "dc1:unused-export:144aa2c39300ca81",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/alerts.ts",
+          "export_name": "STREAK",
+          "line": 11,
+          "col": 13,
+          "finding_id": "dc1:unused-export:58bec6183de658bf",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/alerts.ts",
+          "export_name": "DELTA",
+          "line": 12,
+          "col": 13,
+          "finding_id": "dc1:unused-export:524e1a7139639cb3",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/alerts.ts",
+          "export_name": "attackBoard",
+          "line": 66,
+          "col": 16,
+          "finding_id": "dc1:unused-export:4663bccd55d5afa9",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/analysis.ts",
+          "export_name": "inSet",
+          "line": 8,
+          "col": 13,
+          "finding_id": "dc1:unused-export:d6f4ae827cce765f",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/analysis.ts",
+          "export_name": "IMPACT_RULES",
+          "line": 182,
+          "col": 13,
+          "finding_id": "dc1:unused-export:7dced31d6a4805c4",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/i18n.ts",
+          "export_name": "DE",
+          "line": 15,
+          "col": 13,
+          "finding_id": "dc1:unused-export:1a0e2f00fd0400a5",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/opp.ts",
+          "export_name": "FRONT",
+          "line": 347,
+          "col": 13,
+          "finding_id": "dc1:unused-export:b0316e952e562418",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/roster.ts",
+          "export_name": "jerseyKey",
+          "line": 19,
+          "col": 16,
+          "finding_id": "dc1:unused-export:a80b098c785e345c",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/scoring.ts",
+          "export_name": "applyScoreEvent",
+          "line": 77,
+          "col": 16,
+          "finding_id": "dc1:unused-export:d51074c92118d1f3",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/scoring.ts",
+          "export_name": "autoPointFor",
+          "line": 94,
+          "col": 16,
+          "finding_id": "dc1:unused-export:c08a29b4e6cc83eb",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/scoring.ts",
+          "export_name": "lastPointWinner",
+          "line": 103,
+          "col": 16,
+          "finding_id": "dc1:unused-export:9cb278efe6c6ed32",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/storage.ts",
+          "export_name": "hasData",
+          "line": 35,
+          "col": 13,
+          "finding_id": "dc1:unused-export:60c0d707218f8fa9",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "POINT_REASONS",
+          "line": 64,
+          "col": 13,
+          "finding_id": "dc1:unused-export:7eb93c5fe5d05ccd",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "SKILLS_BY_ROLE",
+          "line": 209,
+          "col": 13,
+          "finding_id": "dc1:unused-export:0dd22b6f1c0d0e70",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "REPORT_SKILLS_BY_ROLE",
+          "line": 218,
+          "col": 13,
+          "finding_id": "dc1:unused-export:42eeaf4a2493cab1",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "SKILL_LABEL",
+          "line": 226,
+          "col": 13,
+          "finding_id": "dc1:unused-export:e927360c7e19934d",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "SKILL_SHORT",
+          "line": 227,
+          "col": 13,
+          "finding_id": "dc1:unused-export:d4d3fbfc16cfa329",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "GRADE_LABEL",
+          "line": 228,
+          "col": 13,
+          "finding_id": "dc1:unused-export:22d9dbf577f80b47",
+          "effective_severity": "error"
+        }
+      ],
+      "unused_types": [
+        {
+          "path": "src/Bench.tsx",
+          "export_name": "BenchItem",
+          "line": 4,
+          "col": 17,
+          "finding_id": "dc1:unused-type:be02eae74a9b9c97",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/LiberoPicker.tsx",
+          "export_name": "LiberoChoice",
+          "line": 7,
+          "col": 17,
+          "finding_id": "dc1:unused-type:affc9edfb53b193f",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/alerts.ts",
+          "export_name": "AttackInfo",
+          "line": 33,
+          "col": 17,
+          "finding_id": "dc1:unused-type:04764b313e53cf4f",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/alerts.ts",
+          "export_name": "BoardRow",
+          "line": 64,
+          "col": 17,
+          "finding_id": "dc1:unused-type:caf577e8db213e57",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/alerts.ts",
+          "export_name": "Alert",
+          "line": 83,
+          "col": 17,
+          "finding_id": "dc1:unused-type:253e8d54efa38cf1",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/analysis.ts",
+          "export_name": "HeatRow",
+          "line": 23,
+          "col": 17,
+          "finding_id": "dc1:unused-type:df6d09d61ef64948",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/analysis.ts",
+          "export_name": "ImpactFactor",
+          "line": 192,
+          "col": 17,
+          "finding_id": "dc1:unused-type:aef0d749be9586e7",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/analysis.ts",
+          "export_name": "ImpactPlayer",
+          "line": 193,
+          "col": 17,
+          "finding_id": "dc1:unused-type:efe98ead69d765c1",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/analysis.ts",
+          "export_name": "Impact",
+          "line": 194,
+          "col": 17,
+          "finding_id": "dc1:unused-type:2fe0388a0ce42832",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/attackReportSort.ts",
+          "export_name": "AttackDisplayRow",
+          "line": 7,
+          "col": 17,
+          "finding_id": "dc1:unused-type:7ae5737c5e1962e2",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/court.ts",
+          "export_name": "PointLog",
+          "line": 112,
+          "col": 17,
+          "finding_id": "dc1:unused-type:8fd2bd479d92c36d",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/domain/rally/rallyEngine.ts",
+          "export_name": "RallyValues",
+          "line": 36,
+          "col": 17,
+          "finding_id": "dc1:unused-type:c335ffc92d59bdfc",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/domain/rally/rallyEngine.ts",
+          "export_name": "RallyTransition",
+          "line": 41,
+          "col": 12,
+          "finding_id": "dc1:unused-type:ab3b406630f9a237",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/liveTeamView.ts",
+          "export_name": "OpponentTile",
+          "line": 19,
+          "col": 17,
+          "finding_id": "dc1:unused-type:692ef64a624a55a7",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/matchStats.ts",
+          "export_name": "SkillLine",
+          "line": 5,
+          "col": 17,
+          "finding_id": "dc1:unused-type:109097d11bb23bdd",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/matchStats.ts",
+          "export_name": "PlayerStats",
+          "line": 24,
+          "col": 17,
+          "finding_id": "dc1:unused-type:6ea83f50a8f0baf0",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/matchStats.ts",
+          "export_name": "RotationRow",
+          "line": 125,
+          "col": 17,
+          "finding_id": "dc1:unused-type:6e4b85799b4d9d3a",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/opp.ts",
+          "export_name": "OppPassRow",
+          "line": 414,
+          "col": 17,
+          "finding_id": "dc1:unused-type:7b1c137aedfb78cf",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/storage.ts",
+          "export_name": "ResumeMatchResult",
+          "line": 44,
+          "col": 12,
+          "finding_id": "dc1:unused-type:e55f37f0323e85dc",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "ScoreCorrectionEvent",
+          "line": 55,
+          "col": 17,
+          "finding_id": "dc1:unused-type:9635492a9bcd6725",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "OppRotateEvent",
+          "line": 147,
+          "col": 17,
+          "finding_id": "dc1:unused-type:7af206fe6a80a3d9",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "OppLightEvent",
+          "line": 152,
+          "col": 17,
+          "finding_id": "dc1:unused-type:5094468e5db80e4c",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "TrackMode",
+          "line": 178,
+          "col": 12,
+          "finding_id": "dc1:unused-type:2a74370df2975fbb",
+          "effective_severity": "error"
+        },
+        {
+          "path": "src/types.ts",
+          "export_name": "AlertLogEntry",
+          "line": 206,
+          "col": 17,
+          "finding_id": "dc1:unused-type:dd0442b878f39db7",
+          "effective_severity": "error"
+        }
+      ],
+      "duplicate_exports": [
+        {
+          "export_name": "effOf",
+          "locations": [
+            {
+              "path": "src/alerts.ts",
+              "line": 22,
+              "col": 16
+            },
+            {
+              "path": "src/opp.ts",
+              "line": 371,
+              "col": 13
+            }
+          ],
+          "finding_id": "dc1:duplicate-export:b697736e9cb195e3",
+          "effective_severity": "error"
+        },
+        {
+          "export_name": "freshRally",
+          "locations": [
+            {
+              "path": "src/RallyView.tsx",
+              "line": 488,
+              "col": 16
+            },
+            {
+              "path": "src/domain/rally/rallyEngine.ts",
+              "line": 45,
+              "col": 16
+            }
+          ],
+          "finding_id": "dc1:duplicate-export:8912fd860808dac6",
+          "effective_severity": "error"
+        }
+      ]
+    }
+  },
+  "duplication": {
+    "stats": {
+      "total_files": 114,
+      "files_with_clones": 19,
+      "total_lines": 18448,
+      "duplicated_lines": 1954,
+      "total_tokens": 166437,
+      "duplicated_tokens": 14423,
+      "clone_groups": 38,
+      "clone_families": 23,
+      "clone_instances": 128,
+      "duplication_percentage": 10.591934084995664
+    },
+    "cloneGroups": [
+      {
+        "fingerprint": "dup:395f69e1",
+        "token_count": 1290,
+        "line_count": 233,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 31,
+            "end_line": 263,
+            "start_col": 30,
+            "end_col": 49
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 32,
+            "end_line": 264,
+            "start_col": 26,
+            "end_col": 49
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 26,
+            "end_line": 258,
+            "start_col": 26,
+            "end_col": 49
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 30,
+            "end_line": 262,
+            "start_col": 26,
+            "end_col": 49
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:a687bd3c",
+        "token_count": 1470,
+        "line_count": 255,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 14,
+            "end_line": 268,
+            "start_col": 4,
+            "end_col": 7
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 18,
+            "end_line": 272,
+            "start_col": 4,
+            "end_col": 7
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:da1a7709",
+        "token_count": 787,
+        "line_count": 159,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 263,
+            "end_line": 421,
+            "start_col": 65,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 264,
+            "end_line": 422,
+            "start_col": 61,
+            "end_col": 8
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:502e1650",
+        "token_count": 421,
+        "line_count": 79,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 263,
+            "end_line": 341,
+            "start_col": 65,
+            "end_col": 38
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 264,
+            "end_line": 342,
+            "start_col": 61,
+            "end_col": 38
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 262,
+            "end_line": 340,
+            "start_col": 61,
+            "end_col": 38
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:c7adb863",
+        "token_count": 174,
+        "line_count": 22,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 42,
+            "end_line": 63,
+            "start_col": 0,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 43,
+            "end_line": 64,
+            "start_col": 0,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 32,
+            "end_line": 53,
+            "start_col": 0,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 37,
+            "end_line": 58,
+            "start_col": 0,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 41,
+            "end_line": 62,
+            "start_col": 0,
+            "end_col": 8
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:088f1abc",
+        "token_count": 109,
+        "line_count": 24,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 168,
+            "end_line": 191,
+            "start_col": 0,
+            "end_col": 9
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 169,
+            "end_line": 192,
+            "start_col": 0,
+            "end_col": 9
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 142,
+            "end_line": 165,
+            "start_col": 0,
+            "end_col": 9
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-swap.tsx",
+            "start_line": 74,
+            "end_line": 96,
+            "start_col": 0,
+            "end_col": 9
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 163,
+            "end_line": 186,
+            "start_col": 0,
+            "end_col": 9
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 167,
+            "end_line": 190,
+            "start_col": 0,
+            "end_col": 9
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:b9ad9d39",
+        "token_count": 205,
+        "line_count": 25,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 6,
+            "end_line": 30,
+            "start_col": 0,
+            "end_col": 31
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 6,
+            "end_line": 30,
+            "start_col": 0,
+            "end_col": 31
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 6,
+            "end_line": 30,
+            "start_col": 0,
+            "end_col": 31
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:69a13942",
+        "token_count": 117,
+        "line_count": 11,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 94,
+            "end_line": 104,
+            "start_col": 24,
+            "end_col": 10
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 95,
+            "end_line": 105,
+            "start_col": 24,
+            "end_col": 10
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 89,
+            "end_line": 99,
+            "start_col": 24,
+            "end_col": 10
+          },
+          {
+            "file": "tests/browser/ids-146-set-end.tsx",
+            "start_line": 73,
+            "end_line": 83,
+            "start_col": 23,
+            "end_col": 10
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 93,
+            "end_line": 103,
+            "start_col": 24,
+            "end_col": 10
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:54e2d5e1",
+        "token_count": 115,
+        "line_count": 27,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 168,
+            "end_line": 194,
+            "start_col": 0,
+            "end_col": 15
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 169,
+            "end_line": 195,
+            "start_col": 0,
+            "end_col": 15
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 142,
+            "end_line": 168,
+            "start_col": 0,
+            "end_col": 15
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 163,
+            "end_line": 189,
+            "start_col": 0,
+            "end_col": 15
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 167,
+            "end_line": 193,
+            "start_col": 0,
+            "end_col": 15
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:cd24cfba",
+        "token_count": 105,
+        "line_count": 9,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 92,
+            "end_line": 99,
+            "start_col": 2,
+            "end_col": 4
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 93,
+            "end_line": 100,
+            "start_col": 2,
+            "end_col": 4
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 58,
+            "end_line": 66,
+            "start_col": 32,
+            "end_col": 4
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 87,
+            "end_line": 94,
+            "start_col": 2,
+            "end_col": 4
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 91,
+            "end_line": 98,
+            "start_col": 2,
+            "end_col": 4
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:57b75b34",
+        "token_count": 102,
+        "line_count": 19,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 245,
+            "end_line": 263,
+            "start_col": 4,
+            "end_col": 49
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 246,
+            "end_line": 264,
+            "start_col": 4,
+            "end_col": 49
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 283,
+            "end_line": 301,
+            "start_col": 4,
+            "end_col": 49
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 240,
+            "end_line": 258,
+            "start_col": 4,
+            "end_col": 49
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 244,
+            "end_line": 262,
+            "start_col": 4,
+            "end_col": 49
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:e0347dc1",
+        "token_count": 65,
+        "line_count": 11,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 168,
+            "end_line": 178,
+            "start_col": 0,
+            "end_col": 28
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 169,
+            "end_line": 179,
+            "start_col": 0,
+            "end_col": 28
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 142,
+            "end_line": 152,
+            "start_col": 0,
+            "end_col": 28
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-swap.tsx",
+            "start_line": 74,
+            "end_line": 84,
+            "start_col": 0,
+            "end_col": 28
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 163,
+            "end_line": 173,
+            "start_col": 0,
+            "end_col": 28
+          },
+          {
+            "file": "tests/browser/ids-146-set-end.tsx",
+            "start_line": 131,
+            "end_line": 141,
+            "start_col": 0,
+            "end_col": 28
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 167,
+            "end_line": 177,
+            "start_col": 0,
+            "end_col": 28
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:5d90a06a",
+        "token_count": 61,
+        "line_count": 13,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 758,
+            "end_line": 770,
+            "start_col": 12,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 718,
+            "end_line": 730,
+            "start_col": 12,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 384,
+            "end_line": 396,
+            "start_col": 12,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-swap.tsx",
+            "start_line": 255,
+            "end_line": 267,
+            "start_col": 12,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 493,
+            "end_line": 505,
+            "start_col": 12,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-set-end.tsx",
+            "start_line": 326,
+            "end_line": 337,
+            "start_col": 45,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 510,
+            "end_line": 522,
+            "start_col": 12,
+            "end_col": 3
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:e0a18a4a",
+        "token_count": 210,
+        "line_count": 26,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 6,
+            "end_line": 31,
+            "start_col": 0,
+            "end_col": 35
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 6,
+            "end_line": 31,
+            "start_col": 0,
+            "end_col": 35
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:7258a7ec",
+        "token_count": 65,
+        "line_count": 14,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 757,
+            "end_line": 770,
+            "start_col": 2,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 717,
+            "end_line": 730,
+            "start_col": 2,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 383,
+            "end_line": 396,
+            "start_col": 2,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-swap.tsx",
+            "start_line": 254,
+            "end_line": 267,
+            "start_col": 2,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 492,
+            "end_line": 505,
+            "start_col": 2,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 509,
+            "end_line": 522,
+            "start_col": 2,
+            "end_col": 3
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:283242b7",
+        "token_count": 122,
+        "line_count": 14,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 9,
+            "end_line": 22,
+            "start_col": 0,
+            "end_col": 5
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-swap.tsx",
+            "start_line": 7,
+            "end_line": 20,
+            "start_col": 0,
+            "end_col": 5
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 9,
+            "end_line": 22,
+            "start_col": 0,
+            "end_col": 5
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:86c8d8db",
+        "token_count": 73,
+        "line_count": 16,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 755,
+            "end_line": 770,
+            "start_col": 24,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 715,
+            "end_line": 730,
+            "start_col": 23,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 381,
+            "end_line": 396,
+            "start_col": 24,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 490,
+            "end_line": 505,
+            "start_col": 24,
+            "end_col": 3
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 507,
+            "end_line": 522,
+            "start_col": 26,
+            "end_col": 3
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:64733b1e",
+        "token_count": 169,
+        "line_count": 19,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 8,
+            "end_line": 26,
+            "start_col": 0,
+            "end_col": 5
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 8,
+            "end_line": 26,
+            "start_col": 0,
+            "end_col": 5
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:7b9a9fbf",
+        "token_count": 55,
+        "line_count": 8,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 52,
+            "end_line": 59,
+            "start_col": 2,
+            "end_col": 5
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 53,
+            "end_line": 60,
+            "start_col": 2,
+            "end_col": 5
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 42,
+            "end_line": 49,
+            "start_col": 2,
+            "end_col": 5
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 47,
+            "end_line": 54,
+            "start_col": 2,
+            "end_col": 5
+          },
+          {
+            "file": "tests/browser/ids-146-resume.tsx",
+            "start_line": 31,
+            "end_line": 34,
+            "start_col": 2,
+            "end_col": 5
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 51,
+            "end_line": 58,
+            "start_col": 2,
+            "end_col": 5
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:4232ae7c",
+        "token_count": 61,
+        "line_count": 12,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 204,
+            "end_line": 215,
+            "start_col": 14,
+            "end_col": 19
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 205,
+            "end_line": 216,
+            "start_col": 14,
+            "end_col": 19
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 199,
+            "end_line": 210,
+            "start_col": 14,
+            "end_col": 19
+          },
+          {
+            "file": "tests/browser/ids-146-set-end.tsx",
+            "start_line": 162,
+            "end_line": 173,
+            "start_col": 8,
+            "end_col": 19
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 203,
+            "end_line": 214,
+            "start_col": 14,
+            "end_col": 19
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:2e691b2e",
+        "token_count": 61,
+        "line_count": 9,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 34,
+            "end_line": 42,
+            "start_col": 12,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-final-fix.tsx",
+            "start_line": 35,
+            "end_line": 43,
+            "start_col": 12,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-opponent-swap.tsx",
+            "start_line": 43,
+            "end_line": 51,
+            "start_col": 16,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 29,
+            "end_line": 37,
+            "start_col": 12,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 33,
+            "end_line": 41,
+            "start_col": 12,
+            "end_col": 8
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:e7a1693d",
+        "token_count": 95,
+        "line_count": 11,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 8,
+            "end_line": 18,
+            "start_col": 0,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 8,
+            "end_line": 18,
+            "start_col": 0,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-resume.tsx",
+            "start_line": 10,
+            "end_line": 17,
+            "start_col": 0,
+            "end_col": 8
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:f4452856",
+        "token_count": 116,
+        "line_count": 14,
+        "instances": [
+          {
+            "file": "tests/browser/ids-136-set-preparation.tsx",
+            "start_line": 17,
+            "end_line": 28,
+            "start_col": 0,
+            "end_col": 5
+          },
+          {
+            "file": "tests/browser/ids-139-investigation.tsx",
+            "start_line": 17,
+            "end_line": 30,
+            "start_col": 0,
+            "end_col": 5
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:9c22f6d6",
+        "token_count": 87,
+        "line_count": 7,
+        "instances": [
+          {
+            "file": "tests/browser/ids-136-set-preparation.tsx",
+            "start_line": 63,
+            "end_line": 67,
+            "start_col": 126,
+            "end_col": 88
+          },
+          {
+            "file": "tests/browser/ids-139-investigation.tsx",
+            "start_line": 49,
+            "end_line": 55,
+            "start_col": 25,
+            "end_col": 88
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:e48b1e98",
+        "token_count": 80,
+        "line_count": 13,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 42,
+            "end_line": 53,
+            "start_col": 18,
+            "end_col": 17
+          },
+          {
+            "file": "tests/browser/ids-146-set-end.tsx",
+            "start_line": 59,
+            "end_line": 71,
+            "start_col": 4,
+            "end_col": 17
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:b8d84cb8",
+        "token_count": 78,
+        "line_count": 11,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 29,
+            "end_line": 39,
+            "start_col": 29,
+            "end_col": 30
+          },
+          {
+            "file": "tests/browser/ids-146-resume.tsx",
+            "start_line": 22,
+            "end_line": 29,
+            "start_col": 44,
+            "end_col": 30
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:442caa75",
+        "token_count": 76,
+        "line_count": 15,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 301,
+            "end_line": 315,
+            "start_col": 61,
+            "end_col": 16
+          },
+          {
+            "file": "tests/browser/ids-146-resume-live.tsx",
+            "start_line": 258,
+            "end_line": 272,
+            "start_col": 61,
+            "end_col": 16
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:ce1a20f0",
+        "token_count": 70,
+        "line_count": 13,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 178,
+            "end_line": 190,
+            "start_col": 6,
+            "end_col": 19
+          },
+          {
+            "file": "tests/browser/ids-146-set-end.tsx",
+            "start_line": 164,
+            "end_line": 175,
+            "start_col": 6,
+            "end_col": 19
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:d51b7050",
+        "token_count": 63,
+        "line_count": 5,
+        "instances": [
+          {
+            "file": "src/domain/match/lineupFix.ts",
+            "start_line": 74,
+            "end_line": 78,
+            "start_col": 119,
+            "end_col": 25
+          },
+          {
+            "file": "src/domain/match/lineupFix.ts",
+            "start_line": 151,
+            "end_line": 155,
+            "start_col": 94,
+            "end_col": 25
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:eae300f6",
+        "token_count": 64,
+        "line_count": 10,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 29,
+            "end_line": 38,
+            "start_col": 12,
+            "end_col": 8
+          },
+          {
+            "file": "tests/browser/ids-146-set-end.tsx",
+            "start_line": 35,
+            "end_line": 44,
+            "start_col": 16,
+            "end_col": 8
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:a3749af9",
+        "token_count": 61,
+        "line_count": 6,
+        "instances": [
+          {
+            "file": "src/Setup.tsx",
+            "start_line": 49,
+            "end_line": 53,
+            "start_col": 4,
+            "end_col": 41
+          },
+          {
+            "file": "src/useSetupController.ts",
+            "start_line": 313,
+            "end_line": 318,
+            "start_col": 4,
+            "end_col": 17
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:5953cf51",
+        "token_count": 60,
+        "line_count": 10,
+        "instances": [
+          {
+            "file": "src/App.tsx",
+            "start_line": 326,
+            "end_line": 335,
+            "start_col": 7,
+            "end_col": 24
+          },
+          {
+            "file": "src/LiveMatchDialogs.tsx",
+            "start_line": 20,
+            "end_line": 26,
+            "start_col": 16,
+            "end_col": 72
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:1f31463f",
+        "token_count": 60,
+        "line_count": 7,
+        "instances": [
+          {
+            "file": "src/Lineup.tsx",
+            "start_line": 315,
+            "end_line": 321,
+            "start_col": 51,
+            "end_col": 152
+          },
+          {
+            "file": "src/OppViews.tsx",
+            "start_line": 240,
+            "end_line": 246,
+            "start_col": 60,
+            "end_col": 148
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:d463e80b",
+        "token_count": 60,
+        "line_count": 5,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-resume.tsx",
+            "start_line": 15,
+            "end_line": 19,
+            "start_col": 2,
+            "end_col": 1
+          },
+          {
+            "file": "tests/browser/ids-146-set-end.tsx",
+            "start_line": 22,
+            "end_line": 26,
+            "start_col": 2,
+            "end_col": 1
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:07b5aeba",
+        "token_count": 59,
+        "line_count": 14,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-draft-protection.tsx",
+            "start_line": 699,
+            "end_line": 712,
+            "start_col": 33,
+            "end_col": 48
+          },
+          {
+            "file": "tests/browser/ids-146-team-resume.tsx",
+            "start_line": 482,
+            "end_line": 494,
+            "start_col": 22,
+            "end_col": 48
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:4a5473cf",
+        "token_count": 58,
+        "line_count": 6,
+        "instances": [
+          {
+            "file": "tests/browser/ids-146-opponent-next-set.tsx",
+            "start_line": 118,
+            "end_line": 123,
+            "start_col": 4,
+            "end_col": 5
+          },
+          {
+            "file": "tests/browser/ids-146-set-end.tsx",
+            "start_line": 95,
+            "end_line": 100,
+            "start_col": 4,
+            "end_col": 5
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:98e63072",
+        "token_count": 54,
+        "line_count": 8,
+        "instances": [
+          {
+            "file": "tests/browser/ids-136-set-preparation.tsx",
+            "start_line": 56,
+            "end_line": 63,
+            "start_col": 93,
+            "end_col": 18
+          },
+          {
+            "file": "tests/browser/ids-139-investigation.tsx",
+            "start_line": 43,
+            "end_line": 49,
+            "start_col": 17,
+            "end_col": 18
+          }
+        ]
+      },
+      {
+        "fingerprint": "dup:90988d82",
+        "token_count": 52,
+        "line_count": 8,
+        "instances": [
+          {
+            "file": "src/court.ts",
+            "start_line": 53,
+            "end_line": 60,
+            "start_col": 40,
+            "end_col": 8
+          },
+          {
+            "file": "src/opp.ts",
+            "start_line": 311,
+            "end_line": 317,
+            "start_col": 33,
+            "end_col": 8
+          }
+        ]
+      }
+    ]
+  },
+  "complexity": {
+    "summary": {
+      "files_analyzed": 180,
+      "functions_analyzed": 3774,
+      "functions_above_threshold": 146,
+      "max_cyclomatic_threshold": 20,
+      "max_cognitive_threshold": 15,
+      "max_crap_threshold": 30,
+      "max_unit_size_threshold": 60,
+      "files_scored": 157,
+      "average_maintainability": 83,
+      "coverage_model": "static_estimated",
+      "coverage_source_consistency": "uniform",
+      "severity_critical_count": 43,
+      "severity_high_count": 38,
+      "severity_moderate_count": 65
+    },
+    "findings": [
+      {
+        "path": "src/RallyView.tsx",
+        "name": "RallyView",
+        "line": 160,
+        "col": 15,
+        "cyclomatic": 114,
+        "cognitive": 113,
+        "line_count": 327,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 2921.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/Lineup.tsx",
+        "name": "LineupSheet",
+        "line": 62,
+        "col": 7,
+        "cyclomatic": 99,
+        "cognitive": 82,
+        "line_count": 339,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 132.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/OppViews.tsx",
+        "name": "OppLineupSheet",
+        "line": 27,
+        "col": 7,
+        "cyclomatic": 98,
+        "cognitive": 100,
+        "line_count": 300,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 130.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/App.tsx",
+        "name": "App",
+        "line": 40,
+        "col": 15,
+        "cyclomatic": 66,
+        "cognitive": 41,
+        "line_count": 303,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 1006.9,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/useSetupController.ts",
+        "name": "useSetupController",
+        "line": 29,
+        "col": 7,
+        "cyclomatic": 63,
+        "cognitive": 32,
+        "line_count": 303,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 76.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/PreparedLineups.tsx",
+        "name": "PreparedLineups",
+        "line": 20,
+        "col": 7,
+        "cyclomatic": 61,
+        "cognitive": 67,
+        "line_count": 109,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 73.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/useMatchResume.ts",
+        "name": "restoreMatchLocation",
+        "line": 90,
+        "col": 2,
+        "cyclomatic": 61,
+        "cognitive": 49,
+        "line_count": 75,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 864.7,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/Setup.tsx",
+        "name": "Setup",
+        "line": 46,
+        "col": 7,
+        "cyclomatic": 51,
+        "cognitive": 58,
+        "line_count": 160,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 59.8,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/domain/rally/rallyEngine.ts",
+        "name": "transitionRally",
+        "line": 57,
+        "col": 7,
+        "cyclomatic": 43,
+        "cognitive": 59,
+        "line_count": 102,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 49.2,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/opp.ts",
+        "name": "rewindOpponentCapture",
+        "line": 176,
+        "col": 7,
+        "cyclomatic": 40,
+        "cognitive": 65,
+        "line_count": 67,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 45.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/RosterEditor.tsx",
+        "name": "<arrow>",
+        "line": 166,
+        "col": 23,
+        "cyclomatic": 38,
+        "cognitive": 35,
+        "line_count": 70,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 349.9,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/opp.ts",
+        "name": "oppCourt",
+        "line": 301,
+        "col": 7,
+        "cyclomatic": 38,
+        "cognitive": 46,
+        "line_count": 45,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 42.9,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/quickAnalysis.ts",
+        "name": "<arrow>",
+        "line": 73,
+        "col": 23,
+        "cyclomatic": 38,
+        "cognitive": 37,
+        "line_count": 60,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 349.9,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveMatchDialogs.tsx",
+        "name": "LiveMatchDialogs",
+        "line": 20,
+        "col": 7,
+        "cyclomatic": 34,
+        "cognitive": 23,
+        "line_count": 105,
+        "exceeded": "all",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 37.9,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/analysis.ts",
+        "name": "impactReport",
+        "line": 202,
+        "col": 7,
+        "cyclomatic": 34,
+        "cognitive": 52,
+        "line_count": 130,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 37.9,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/matchShape.ts",
+        "name": "hasMatchShape",
+        "line": 25,
+        "col": 7,
+        "cyclomatic": 34,
+        "cognitive": 19,
+        "line_count": 16,
+        "exceeded": "all",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 37.9,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/analysis.ts",
+        "name": "<arrow>",
+        "line": 131,
+        "col": 23,
+        "cyclomatic": 32,
+        "cognitive": 53,
+        "line_count": 38,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 253.2,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/RallyView.tsx",
+        "name": "<arrow>",
+        "line": 130,
+        "col": 19,
+        "cyclomatic": 31,
+        "cognitive": 24,
+        "line_count": 24,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 238.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveMatchEditor.tsx",
+        "name": "LiveMatchEditor",
+        "line": 25,
+        "col": 7,
+        "cyclomatic": 30,
+        "cognitive": 31,
+        "line_count": 274,
+        "exceeded": "all",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 33,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveTeamSheet.tsx",
+        "name": "OpponentTeam",
+        "line": 140,
+        "col": 0,
+        "cyclomatic": 30,
+        "cognitive": 43,
+        "line_count": 68,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 224.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/preparedMatch.ts",
+        "name": "validPreparedMatch",
+        "line": 7,
+        "col": 7,
+        "cyclomatic": 30,
+        "cognitive": 9,
+        "line_count": 14,
+        "exceeded": "cyclomatic_crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 33,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/useMatchResume.ts",
+        "name": "dismissRestoredRallyEditor",
+        "line": 225,
+        "col": 37,
+        "cyclomatic": 30,
+        "cognitive": 24,
+        "line_count": 41,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 224.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveScoutingSidebar.tsx",
+        "name": "row",
+        "line": 140,
+        "col": 14,
+        "cyclomatic": 28,
+        "cognitive": 31,
+        "line_count": 26,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 197.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/QuickAnalysisView.tsx",
+        "name": "QuickAnalysisView",
+        "line": 159,
+        "col": 15,
+        "cyclomatic": 28,
+        "cognitive": 17,
+        "line_count": 111,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 197.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-139-investigation.tsx",
+        "name": "main",
+        "line": 45,
+        "col": 0,
+        "cyclomatic": 28,
+        "cognitive": 7,
+        "line_count": 90,
+        "exceeded": "cyclomatic_crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 812,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/QuickPlayerTable.tsx",
+        "name": "<arrow>",
+        "line": 126,
+        "col": 29,
+        "cyclomatic": 26,
+        "cognitive": 21,
+        "line_count": 32,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 172,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/RosterEditor.tsx",
+        "name": "RosterEditor",
+        "line": 48,
+        "col": 7,
+        "cyclomatic": 26,
+        "cognitive": 24,
+        "line_count": 203,
+        "exceeded": "both",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/domain/match/lineupFix.ts",
+        "name": "fixOwnLineup",
+        "line": 35,
+        "col": 7,
+        "cyclomatic": 26,
+        "cognitive": 31,
+        "line_count": 56,
+        "exceeded": "both",
+        "severity": "high",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/matchStats.ts",
+        "name": "countedSetIds",
+        "line": 58,
+        "col": 7,
+        "cyclomatic": 26,
+        "cognitive": 19,
+        "line_count": 18,
+        "exceeded": "both",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/rosterAutosave.ts",
+        "name": "planRosterSave",
+        "line": 24,
+        "col": 7,
+        "cyclomatic": 26,
+        "cognitive": 31,
+        "line_count": 41,
+        "exceeded": "both",
+        "severity": "high",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/OpponentLiveViews.tsx",
+        "name": "<arrow>",
+        "line": 26,
+        "col": 19,
+        "cyclomatic": 25,
+        "cognitive": 20,
+        "line_count": 32,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 160,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-136-set-preparation.tsx",
+        "name": "main",
+        "line": 59,
+        "col": 0,
+        "cyclomatic": 25,
+        "cognitive": 14,
+        "line_count": 158,
+        "exceeded": "cyclomatic_crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 650,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/RallyView.tsx",
+        "name": "rallyMessage",
+        "line": 81,
+        "col": 7,
+        "cyclomatic": 24,
+        "cognitive": 25,
+        "line_count": 39,
+        "exceeded": "both",
+        "severity": "high",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/ReportView.tsx",
+        "name": "ReportView",
+        "line": 86,
+        "col": 15,
+        "cyclomatic": 24,
+        "cognitive": 30,
+        "line_count": 294,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 148.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/domain/match/lineupFix.ts",
+        "name": "fixOpponentLineup",
+        "line": 109,
+        "col": 7,
+        "cyclomatic": 24,
+        "cognitive": 32,
+        "line_count": 58,
+        "exceeded": "both",
+        "severity": "high",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/resumeContext.ts",
+        "name": "isSetupDraft",
+        "line": 83,
+        "col": 7,
+        "cyclomatic": 24,
+        "cognitive": 3,
+        "line_count": 9,
+        "exceeded": "cyclomatic",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/resumeContext.ts",
+        "name": "isResumeLocation",
+        "line": 93,
+        "col": 7,
+        "cyclomatic": 24,
+        "cognitive": 16,
+        "line_count": 22,
+        "exceeded": "both",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/RosterEditor.tsx",
+        "name": "handleEntryKey",
+        "line": 108,
+        "col": 2,
+        "cyclomatic": 23,
+        "cognitive": 15,
+        "line_count": 36,
+        "exceeded": "cyclomatic_crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 137.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/court.ts",
+        "name": "courtState",
+        "line": 44,
+        "col": 7,
+        "cyclomatic": 23,
+        "cognitive": 40,
+        "line_count": 44,
+        "exceeded": "both",
+        "severity": "critical",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/storage.ts",
+        "name": "saveActive",
+        "line": 356,
+        "col": 16,
+        "cyclomatic": 22,
+        "cognitive": 13,
+        "line_count": 18,
+        "exceeded": "cyclomatic_crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 126.5,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveTeamSheet.tsx",
+        "name": "OwnTeam",
+        "line": 67,
+        "col": 0,
+        "cyclomatic": 21,
+        "cognitive": 29,
+        "line_count": 57,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 116.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/PointHistory.tsx",
+        "name": "<arrow>",
+        "line": 26,
+        "col": 23,
+        "cyclomatic": 21,
+        "cognitive": 23,
+        "line_count": 46,
+        "exceeded": "all",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 116.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/OppViews.tsx",
+        "name": "tapNumber",
+        "line": 115,
+        "col": 20,
+        "cyclomatic": 20,
+        "cognitive": 24,
+        "line_count": 22,
+        "exceeded": "cognitive_crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 106.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/alerts.ts",
+        "name": "computeAlerts",
+        "line": 88,
+        "col": 7,
+        "cyclomatic": 20,
+        "cognitive": 24,
+        "line_count": 106,
+        "exceeded": "cognitive",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/storage.ts",
+        "name": "pauseActive",
+        "line": 243,
+        "col": 17,
+        "cyclomatic": 20,
+        "cognitive": 15,
+        "line_count": 27,
+        "exceeded": "crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 106.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/RallyView.tsx",
+        "name": "<arrow>",
+        "line": 344,
+        "col": 29,
+        "cyclomatic": 19,
+        "cognitive": 15,
+        "line_count": 11,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 97,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-resume.tsx",
+        "name": "main",
+        "line": 64,
+        "col": 0,
+        "cyclomatic": 19,
+        "cognitive": 26,
+        "line_count": 75,
+        "exceeded": "cognitive_crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 380,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-156-rally.cjs",
+        "name": "check",
+        "line": 110,
+        "col": 0,
+        "cyclomatic": 19,
+        "cognitive": 49,
+        "line_count": 576,
+        "exceeded": "cognitive_crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 380,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/OppViews.tsx",
+        "name": "<arrow>",
+        "line": 341,
+        "col": 17,
+        "cyclomatic": 18,
+        "cognitive": 23,
+        "line_count": 17,
+        "exceeded": "cognitive_crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 88,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/alerts.ts",
+        "name": "<arrow>",
+        "line": 40,
+        "col": 23,
+        "cyclomatic": 18,
+        "cognitive": 34,
+        "line_count": 20,
+        "exceeded": "cognitive_crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 88,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/opponentRoster.ts",
+        "name": "correctOpponentRoster",
+        "line": 100,
+        "col": 7,
+        "cyclomatic": 18,
+        "cognitive": 19,
+        "line_count": 34,
+        "exceeded": "cognitive",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/useMatchResume.ts",
+        "name": "closeRoster",
+        "line": 299,
+        "col": 22,
+        "cyclomatic": 18,
+        "cognitive": 12,
+        "line_count": 30,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 88,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/MatchDateField.tsx",
+        "name": "MatchDateField",
+        "line": 27,
+        "col": 7,
+        "cyclomatic": 17,
+        "cognitive": 17,
+        "line_count": 42,
+        "exceeded": "cognitive",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/ReportView.tsx",
+        "name": "<arrow>",
+        "line": 147,
+        "col": 41,
+        "cyclomatic": 17,
+        "cognitive": 13,
+        "line_count": 22,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 79.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/matchStats.ts",
+        "name": "<arrow>",
+        "line": 37,
+        "col": 17,
+        "cyclomatic": 17,
+        "cognitive": 17,
+        "line_count": 16,
+        "exceeded": "cognitive_crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 79.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/recentSetHistory.ts",
+        "name": "pointCause",
+        "line": 30,
+        "col": 7,
+        "cyclomatic": 17,
+        "cognitive": 18,
+        "line_count": 24,
+        "exceeded": "cognitive",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/useMatchResume.ts",
+        "name": "openMatch",
+        "line": 190,
+        "col": 20,
+        "cyclomatic": 17,
+        "cognitive": 10,
+        "line_count": 12,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 79.4,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveMatchEditor.tsx",
+        "name": "acceptDecision",
+        "line": 209,
+        "col": 2,
+        "cyclomatic": 16,
+        "cognitive": 15,
+        "line_count": 26,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 71.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/liberoSelection.ts",
+        "name": "reconcileLiberoReplaces",
+        "line": 52,
+        "col": 7,
+        "cyclomatic": 16,
+        "cognitive": 22,
+        "line_count": 43,
+        "exceeded": "cognitive",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/pointDistribution.ts",
+        "name": "terminalCause",
+        "line": 11,
+        "col": 0,
+        "cyclomatic": 16,
+        "cognitive": 17,
+        "line_count": 16,
+        "exceeded": "cognitive_crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 71.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/resumeContext.ts",
+        "name": "own",
+        "line": 46,
+        "col": 12,
+        "cyclomatic": 16,
+        "cognitive": 2,
+        "line_count": 8,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 71.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/MatchDateField.tsx",
+        "name": "dayKey",
+        "line": 108,
+        "col": 2,
+        "cyclomatic": 15,
+        "cognitive": 11,
+        "line_count": 18,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 63.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/domain/match/matchEngine.ts",
+        "name": "undoCandidate",
+        "line": 70,
+        "col": 0,
+        "cyclomatic": 15,
+        "cognitive": 13,
+        "line_count": 24,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 63.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/opp.ts",
+        "name": "oppPassRows",
+        "line": 415,
+        "col": 7,
+        "cyclomatic": 15,
+        "cognitive": 18,
+        "line_count": 20,
+        "exceeded": "cognitive",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "tests/browser/ids-146-final-fix.tsx",
+        "name": "main",
+        "line": 169,
+        "col": 0,
+        "cyclomatic": 15,
+        "cognitive": 18,
+        "line_count": 558,
+        "exceeded": "cognitive_crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 240,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveScoutingSidebar.tsx",
+        "name": "toneOfStat",
+        "line": 97,
+        "col": 19,
+        "cyclomatic": 14,
+        "cognitive": 25,
+        "line_count": 10,
+        "exceeded": "cognitive_crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveTeamSheet.tsx",
+        "name": "Tile",
+        "line": 235,
+        "col": 0,
+        "cyclomatic": 14,
+        "cognitive": 19,
+        "line_count": 31,
+        "exceeded": "cognitive_crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/PointsDistribution.tsx",
+        "name": "<arrow>",
+        "line": 16,
+        "col": 16,
+        "cyclomatic": 14,
+        "cognitive": 14,
+        "line_count": 20,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/ReportView.tsx",
+        "name": "history",
+        "line": 287,
+        "col": 27,
+        "cyclomatic": 14,
+        "cognitive": 15,
+        "line_count": 11,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/storage.ts",
+        "name": "initializeTestTeams",
+        "line": 323,
+        "col": 25,
+        "cyclomatic": 14,
+        "cognitive": 9,
+        "line_count": 8,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/storage.ts",
+        "name": "addSetupTeam",
+        "line": 338,
+        "col": 18,
+        "cyclomatic": 14,
+        "cognitive": 6,
+        "line_count": 8,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/useSetupController.ts",
+        "name": "requestLineupClose",
+        "line": 158,
+        "col": 2,
+        "cyclomatic": 14,
+        "cognitive": 4,
+        "line_count": 10,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56.3,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/Lineup.tsx",
+        "name": "<arrow>",
+        "line": 413,
+        "col": 17,
+        "cyclomatic": 13,
+        "cognitive": 16,
+        "line_count": 21,
+        "exceeded": "cognitive_crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 49.5,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/analysis.ts",
+        "name": "<arrow>",
+        "line": 89,
+        "col": 19,
+        "cyclomatic": 13,
+        "cognitive": 17,
+        "line_count": 9,
+        "exceeded": "cognitive_crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 49.5,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/court.ts",
+        "name": "pointLog",
+        "line": 114,
+        "col": 7,
+        "cyclomatic": 13,
+        "cognitive": 28,
+        "line_count": 27,
+        "exceeded": "cognitive",
+        "severity": "high",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/domain/match/lineupFix.ts",
+        "name": "events",
+        "line": 80,
+        "col": 26,
+        "cyclomatic": 13,
+        "cognitive": 10,
+        "line_count": 9,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 49.5,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/domain/ratings/ratings.ts",
+        "name": "gradeFor",
+        "line": 7,
+        "col": 7,
+        "cyclomatic": 13,
+        "cognitive": 19,
+        "line_count": 5,
+        "exceeded": "cognitive",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/matchStats.ts",
+        "name": "<arrow>",
+        "line": 87,
+        "col": 23,
+        "cyclomatic": 13,
+        "cognitive": 15,
+        "line_count": 17,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 49.5,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/opp.ts",
+        "name": "<arrow>",
+        "line": 226,
+        "col": 31,
+        "cyclomatic": 13,
+        "cognitive": 8,
+        "line_count": 13,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 49.5,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/pointDistribution.ts",
+        "name": "pointDistribution",
+        "line": 65,
+        "col": 7,
+        "cyclomatic": 13,
+        "cognitive": 16,
+        "line_count": 29,
+        "exceeded": "cognitive",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/resumeContext.ts",
+        "name": "rallyEditor",
+        "line": 68,
+        "col": 20,
+        "cyclomatic": 13,
+        "cognitive": 7,
+        "line_count": 10,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 49.5,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-opponent-next-set.tsx",
+        "name": "main",
+        "line": 142,
+        "col": 0,
+        "cyclomatic": 13,
+        "cognitive": 13,
+        "line_count": 251,
+        "exceeded": "crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 182,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-resume-live.tsx",
+        "name": "main",
+        "line": 163,
+        "col": 0,
+        "cyclomatic": 13,
+        "cognitive": 13,
+        "line_count": 339,
+        "exceeded": "crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 182,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/Lineup.tsx",
+        "name": "tapLibero",
+        "line": 142,
+        "col": 20,
+        "cyclomatic": 12,
+        "cognitive": 13,
+        "line_count": 16,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveMatchEditor.tsx",
+        "name": "requestClose",
+        "line": 182,
+        "col": 2,
+        "cyclomatic": 12,
+        "cognitive": 13,
+        "line_count": 26,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveScoutingSidebar.tsx",
+        "name": "AlertsPanel",
+        "line": 36,
+        "col": 0,
+        "cyclomatic": 12,
+        "cognitive": 10,
+        "line_count": 55,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/SetTactics.tsx",
+        "name": "<arrow>",
+        "line": 51,
+        "col": 23,
+        "cyclomatic": 12,
+        "cognitive": 10,
+        "line_count": 17,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/analysis.ts",
+        "name": "players",
+        "line": 253,
+        "col": 42,
+        "cyclomatic": 12,
+        "cognitive": 20,
+        "line_count": 19,
+        "exceeded": "cognitive_crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/analysis.ts",
+        "name": "<arrow>",
+        "line": 291,
+        "col": 19,
+        "cyclomatic": 12,
+        "cognitive": 10,
+        "line_count": 9,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/opponentRotation.ts",
+        "name": "<arrow>",
+        "line": 36,
+        "col": 23,
+        "cyclomatic": 12,
+        "cognitive": 11,
+        "line_count": 21,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/resumeContext.ts",
+        "name": "selection",
+        "line": 78,
+        "col": 18,
+        "cyclomatic": 12,
+        "cognitive": 4,
+        "line_count": 3,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/rosterDialogFocus.ts",
+        "name": "wrapTab",
+        "line": 27,
+        "col": 20,
+        "cyclomatic": 12,
+        "cognitive": 8,
+        "line_count": 10,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/rosterSort.ts",
+        "name": "<arrow>",
+        "line": 154,
+        "col": 18,
+        "cyclomatic": 12,
+        "cognitive": 9,
+        "line_count": 21,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/storage.ts",
+        "name": "lifecycleMeta",
+        "line": 160,
+        "col": 24,
+        "cyclomatic": 12,
+        "cognitive": 6,
+        "line_count": 7,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/useSetupController.ts",
+        "name": "pauseSetup",
+        "line": 128,
+        "col": 2,
+        "cyclomatic": 12,
+        "cognitive": 14,
+        "line_count": 12,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-draft-protection.tsx",
+        "name": "main",
+        "line": 168,
+        "col": 0,
+        "cyclomatic": 12,
+        "cognitive": 11,
+        "line_count": 599,
+        "exceeded": "crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 156,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-team-resume.tsx",
+        "name": "main",
+        "line": 167,
+        "col": 0,
+        "cyclomatic": 12,
+        "cognitive": 11,
+        "line_count": 352,
+        "exceeded": "crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 156,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-156-rally.cjs",
+        "name": "on(\"data\")",
+        "line": 82,
+        "col": 28,
+        "cyclomatic": 12,
+        "cognitive": 18,
+        "line_count": 27,
+        "exceeded": "cognitive_crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 156,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-156-rally.cjs",
+        "name": "run",
+        "line": 908,
+        "col": 0,
+        "cyclomatic": 12,
+        "cognitive": 10,
+        "line_count": 41,
+        "exceeded": "crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 156,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/unit/rally-engine.test.ts",
+        "name": "<arrow>",
+        "line": 123,
+        "col": 69,
+        "cyclomatic": 12,
+        "cognitive": 19,
+        "line_count": 19,
+        "exceeded": "cognitive_crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 43.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/Home.tsx",
+        "name": "<arrow>",
+        "line": 86,
+        "col": 26,
+        "cyclomatic": 11,
+        "cognitive": 7,
+        "line_count": 23,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveScoutingSidebar.tsx",
+        "name": "StatsTable",
+        "line": 125,
+        "col": 0,
+        "cyclomatic": 11,
+        "cognitive": 12,
+        "line_count": 114,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiveTeamSheet.tsx",
+        "name": "<arrow>",
+        "line": 93,
+        "col": 9,
+        "cyclomatic": 11,
+        "cognitive": 10,
+        "line_count": 12,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/OppViews.tsx",
+        "name": "<arrow>",
+        "line": 258,
+        "col": 154,
+        "cyclomatic": 11,
+        "cognitive": 6,
+        "line_count": 12,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/alerts.ts",
+        "name": "<arrow>",
+        "line": 105,
+        "col": 36,
+        "cyclomatic": 11,
+        "cognitive": 12,
+        "line_count": 29,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/domain/match/lineupFix.ts",
+        "name": "<arrow>",
+        "line": 146,
+        "col": 10,
+        "cyclomatic": 11,
+        "cognitive": 28,
+        "line_count": 6,
+        "exceeded": "cognitive_crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/domain/match/lineupFix.ts",
+        "name": "events",
+        "line": 157,
+        "col": 26,
+        "cyclomatic": 11,
+        "cognitive": 7,
+        "line_count": 8,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/features/export/matchCsv.ts",
+        "name": "<arrow>",
+        "line": 71,
+        "col": 19,
+        "cyclomatic": 11,
+        "cognitive": 11,
+        "line_count": 6,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/matchPreparation.ts",
+        "name": "validSetOpponent",
+        "line": 72,
+        "col": 0,
+        "cyclomatic": 11,
+        "cognitive": 7,
+        "line_count": 9,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/pointDistribution.ts",
+        "name": "<arrow>",
+        "line": 31,
+        "col": 17,
+        "cyclomatic": 11,
+        "cognitive": 14,
+        "line_count": 16,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/recentSetHistory.ts",
+        "name": "recentSetHistory",
+        "line": 57,
+        "col": 7,
+        "cyclomatic": 11,
+        "cognitive": 17,
+        "line_count": 20,
+        "exceeded": "cognitive",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "src/rosterSort.ts",
+        "name": "flushPending",
+        "line": 46,
+        "col": 2,
+        "cyclomatic": 11,
+        "cognitive": 8,
+        "line_count": 42,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/storage.ts",
+        "name": "archiveCurrent",
+        "line": 188,
+        "col": 25,
+        "cyclomatic": 11,
+        "cognitive": 8,
+        "line_count": 13,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/storage.ts",
+        "name": "resumeArchivedMatch",
+        "line": 298,
+        "col": 25,
+        "cyclomatic": 11,
+        "cognitive": 9,
+        "line_count": 16,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/useLiveMatchActions.ts",
+        "name": "saveOppLineup",
+        "line": 109,
+        "col": 24,
+        "cyclomatic": 11,
+        "cognitive": 8,
+        "line_count": 15,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/useMatchLifecycle.ts",
+        "name": "requestDeleteMatch",
+        "line": 91,
+        "col": 29,
+        "cyclomatic": 11,
+        "cognitive": 7,
+        "line_count": 18,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-opponent-next-set.tsx",
+        "name": "fixture",
+        "line": 53,
+        "col": 0,
+        "cyclomatic": 11,
+        "cognitive": 15,
+        "line_count": 76,
+        "exceeded": "crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 132,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-set-end.tsx",
+        "name": "main",
+        "line": 131,
+        "col": 0,
+        "cyclomatic": 11,
+        "cognitive": 16,
+        "line_count": 203,
+        "exceeded": "cognitive_crap",
+        "severity": "critical",
+        "effective_severity": "error",
+        "crap": 132,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/unit/csv-security.test.ts",
+        "name": "parseCsv",
+        "line": 12,
+        "col": 0,
+        "cyclomatic": 11,
+        "cognitive": 15,
+        "line_count": 19,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 37.1,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/LiberoPicker.tsx",
+        "name": "choose",
+        "line": 54,
+        "col": 17,
+        "cyclomatic": 10,
+        "cognitive": 10,
+        "line_count": 8,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/OppViews.tsx",
+        "name": "put",
+        "line": 77,
+        "col": 14,
+        "cyclomatic": 10,
+        "cognitive": 10,
+        "line_count": 26,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/PreparedLineups.tsx",
+        "name": "teamCard",
+        "line": 48,
+        "col": 2,
+        "cyclomatic": 10,
+        "cognitive": 9,
+        "line_count": 13,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/QuickAnalysisView.tsx",
+        "name": "RotationSection",
+        "line": 124,
+        "col": 0,
+        "cyclomatic": 10,
+        "cognitive": 11,
+        "line_count": 34,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/RallyView.tsx",
+        "name": "<arrow>",
+        "line": 381,
+        "col": 23,
+        "cyclomatic": 10,
+        "cognitive": 7,
+        "line_count": 12,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/resumeContext.ts",
+        "name": "opponent",
+        "line": 58,
+        "col": 17,
+        "cyclomatic": 10,
+        "cognitive": 2,
+        "line_count": 3,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/storage.ts",
+        "name": "consistentIds",
+        "line": 143,
+        "col": 24,
+        "cyclomatic": 10,
+        "cognitive": 2,
+        "line_count": 14,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/storage.ts",
+        "name": "saveCreationDraft",
+        "line": 231,
+        "col": 23,
+        "cyclomatic": 10,
+        "cognitive": 4,
+        "line_count": 7,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/useLiveMatchActions.ts",
+        "name": "saveLineup",
+        "line": 95,
+        "col": 21,
+        "cyclomatic": 10,
+        "cognitive": 8,
+        "line_count": 14,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/useMatchLifecycle.ts",
+        "name": "prepareAndSaveMatch",
+        "line": 157,
+        "col": 30,
+        "cyclomatic": 10,
+        "cognitive": 11,
+        "line_count": 14,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/unit/ids-161-162-set-tactics.test.ts",
+        "name": "totals",
+        "line": 134,
+        "col": 17,
+        "cyclomatic": 10,
+        "cognitive": 6,
+        "line_count": 4,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 31.6,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "src/opponentRoster.ts",
+        "name": "fix",
+        "line": 119,
+        "col": 14,
+        "cyclomatic": 9,
+        "cognitive": 18,
+        "line_count": 5,
+        "exceeded": "cognitive",
+        "severity": "moderate",
+        "effective_severity": "error"
+      },
+      {
+        "path": "tests/browser/ids-146-opponent-swap.tsx",
+        "name": "main",
+        "line": 74,
+        "col": 0,
+        "cyclomatic": 9,
+        "cognitive": 12,
+        "line_count": 190,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 90,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-opponent-next-set.tsx",
+        "name": "confirmOpponent",
+        "line": 206,
+        "col": 4,
+        "cyclomatic": 8,
+        "cognitive": 2,
+        "line_count": 76,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 72,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-156-rally.tsx",
+        "name": "setItem",
+        "line": 22,
+        "col": 11,
+        "cyclomatic": 8,
+        "cognitive": 10,
+        "line_count": 16,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 72,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-draft-protection.tsx",
+        "name": "check",
+        "line": 250,
+        "col": 4,
+        "cyclomatic": 7,
+        "cognitive": 8,
+        "line_count": 25,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-final-fix.tsx",
+        "name": "check",
+        "line": 251,
+        "col": 4,
+        "cyclomatic": 7,
+        "cognitive": 8,
+        "line_count": 25,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-opponent-next-set.tsx",
+        "name": "check",
+        "line": 288,
+        "col": 4,
+        "cyclomatic": 7,
+        "cognitive": 8,
+        "line_count": 25,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-resume-live.tsx",
+        "name": "check",
+        "line": 245,
+        "col": 4,
+        "cyclomatic": 7,
+        "cognitive": 8,
+        "line_count": 25,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-resume.tsx",
+        "name": "start",
+        "line": 75,
+        "col": 4,
+        "cyclomatic": 7,
+        "cognitive": 4,
+        "line_count": 15,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-team-resume.tsx",
+        "name": "check",
+        "line": 249,
+        "col": 4,
+        "cyclomatic": 7,
+        "cognitive": 8,
+        "line_count": 25,
+        "exceeded": "crap",
+        "severity": "high",
+        "effective_severity": "error",
+        "crap": 56,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-final-fix.tsx",
+        "name": "savedRallyEditor",
+        "line": 500,
+        "col": 4,
+        "cyclomatic": 6,
+        "cognitive": 2,
+        "line_count": 4,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 42,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-final-fix.tsx",
+        "name": "check(\"${lang} N03 close restored quick editor...\")",
+        "line": 616,
+        "col": 132,
+        "cyclomatic": 6,
+        "cognitive": 1,
+        "line_count": 17,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 42,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-156-rally.tsx",
+        "name": "start",
+        "line": 71,
+        "col": 2,
+        "cyclomatic": 6,
+        "cognitive": 5,
+        "line_count": 47,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 42,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-final-fix.tsx",
+        "name": "addDraftPlayer",
+        "line": 462,
+        "col": 4,
+        "cyclomatic": 5,
+        "cognitive": 2,
+        "line_count": 13,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 30,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-146-resume-live.tsx",
+        "name": "check(\"${lang} Resume editor with saved analysi...\")",
+        "line": 340,
+        "col": 14,
+        "cyclomatic": 5,
+        "cognitive": 1,
+        "line_count": 33,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 30,
+        "coverage_source": "estimated"
+      },
+      {
+        "path": "tests/browser/ids-156-rally.cjs",
+        "name": "browser.once(\"close\")",
+        "line": 43,
+        "col": 24,
+        "cyclomatic": 5,
+        "cognitive": 3,
+        "line_count": 8,
+        "exceeded": "crap",
+        "severity": "moderate",
+        "effective_severity": "error",
+        "crap": 30,
+        "coverage_source": "estimated"
+      }
+    ]
+  },
+  "styling": {
+    "findings": [
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/AnalysisHeader.tsx",
+        "line": 22,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/Bench.tsx",
+        "line": 22,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/Lineup.tsx",
+        "line": 340,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/AnalysisHeader.tsx",
+        "line": 36,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/AnalysisHeader.tsx",
+        "line": 27,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/App.tsx",
+        "line": 285,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/AnalysisLayout.tsx",
+        "line": 56,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/Lineup.tsx",
+        "line": 278,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 82,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/Home.tsx",
+        "line": 56,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/AnalysisLayout.tsx",
+        "line": 67,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OpponentLiveDialogs.tsx",
+        "line": 87,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/Lineup.tsx",
+        "line": 410,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveTeamSheet.tsx",
+        "line": 216,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 57,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/PointHistory.tsx",
+        "line": 35,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 138,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/AppDialogs.tsx",
+        "line": 44,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 224,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OpponentLiveViews.tsx",
+        "line": 133,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/PointHistory.tsx",
+        "line": 21,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/App.tsx",
+        "line": 228,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 118,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OpponentEditorControls.tsx",
+        "line": 11,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveCourtParts.tsx",
+        "line": 44,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveMatchEditor.tsx",
+        "line": 243,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/PointHistory.tsx",
+        "line": 54,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OppViews.tsx",
+        "line": 264,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 138,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OpponentLiveViews.tsx",
+        "line": 50,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 118,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/MatchHeader.tsx",
+        "line": 59,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/Lineup.tsx",
+        "line": 246,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 72,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OppViews.tsx",
+        "line": 175,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 109,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 57,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 57,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 57,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 118,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/RallyView.tsx",
+        "line": 444,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveCourtParts.tsx",
+        "line": 40,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/shared/ui/InfoDot.tsx",
+        "line": 24,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 269,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 208,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 178,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/RosterEditor.tsx",
+        "line": 178,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/RosterEditor.tsx",
+        "line": 178,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OpponentLiveViews.tsx",
+        "line": 155,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OpponentLiveViews.tsx",
+        "line": 124,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/MatchHeader.tsx",
+        "line": 42,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/PointHistory.tsx",
+        "line": 20,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/SetupActionBar.tsx",
+        "line": 18,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/QuickAnalysisView.tsx",
+        "line": 258,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/QuickAnalysisView.tsx",
+        "line": 206,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 367,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/PreparedLineups.tsx",
+        "line": 79,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OpponentLiveDialogs.tsx",
+        "line": 89,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/QuickPlayerTable.tsx",
+        "line": 75,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/PointsDistribution.tsx",
+        "line": 14,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/PointsDistribution.tsx",
+        "line": 14,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/QuickAnalysisView.tsx",
+        "line": 240,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/QuickAnalysisView.tsx",
+        "line": 184,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/RallyView.tsx",
+        "line": 316,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/QuickPlayerTable.tsx",
+        "line": 46,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/QuickPlayerTable.tsx",
+        "line": 18,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 335,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 178,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/shared/ui/InfoDot.tsx",
+        "line": 20,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveTeamSheet.tsx",
+        "line": 259,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveCourtParts.tsx",
+        "line": 44,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "tests/browser/ids-138-live-corrections.tsx",
+        "line": 28,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/RallyView.tsx",
+        "line": 503,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/shared/ui/InfoDot.tsx",
+        "line": 19,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/QuickPlayerTable.tsx",
+        "line": 107,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 286,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OpponentLiveDialogs.tsx",
+        "line": 125,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveTeamSheet.tsx",
+        "line": 34,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/MatchDateField.tsx",
+        "line": 128,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OppViews.tsx",
+        "line": 227,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/PointHistory.tsx",
+        "line": 54,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/RallyView.tsx",
+        "line": 336,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/Lineup.tsx",
+        "line": 338,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/RosterEditor.tsx",
+        "line": 191,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 178,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 139,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OpponentLiveDialogs.tsx",
+        "line": 36,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 292,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/AnalysisLayout.tsx",
+        "line": 68,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/OpponentLiveViews.tsx",
+        "line": 141,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/shared/ui/InfoDot.tsx",
+        "line": 19,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/SetupActionBar.tsx",
+        "line": 12,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/SetupActionBar.tsx",
+        "line": 13,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/SetupActionBar.tsx",
+        "line": 13,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/RallyView.tsx",
+        "line": 444,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/RallyView.tsx",
+        "line": 504,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveTeamSheet.tsx",
+        "line": 261,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveCourtParts.tsx",
+        "line": 57,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveCourtParts.tsx",
+        "line": 57,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/RallyView.tsx",
+        "line": 503,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/PointHistory.tsx",
+        "line": 45,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 57,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 327,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveScoutingSidebar.tsx",
+        "line": 178,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/PointHistory.tsx",
+        "line": 31,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/shared/ui/InfoDot.tsx",
+        "line": 20,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/Lineup.tsx",
+        "line": 246,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/ReportView.tsx",
+        "line": 290,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/MatchDateField.tsx",
+        "line": 128,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveMatchEditor.tsx",
+        "line": 281,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/Lineup.tsx",
+        "line": 236,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveTeamSheet.tsx",
+        "line": 33,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/Setup.tsx",
+        "line": 193,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/LiveMatchDialogs.tsx",
+        "line": 55,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-token-drift",
+        "sub_kind": "tailwind-arbitrary-value",
+        "path": "src/AppDialogs.tsx",
+        "line": 18,
+        "effective_severity": "error",
+        "confidence": "high"
+      },
+      {
+        "code": "css-selector-complexity",
+        "sub_kind": "complex-selector",
+        "path": "src/index.css",
+        "line": 100,
+        "effective_severity": "warn",
+        "confidence": "high"
+      },
+      {
+        "code": "css-dead-surface",
+        "sub_kind": "unused-theme-token",
+        "path": "src/index.css",
+        "line": 8,
+        "effective_severity": "warn",
+        "confidence": "low"
+      },
+      {
+        "code": "css-dead-surface",
+        "sub_kind": "unused-theme-token",
+        "path": "src/index.css",
+        "line": 17,
+        "effective_severity": "warn",
+        "confidence": "low"
+      },
+      {
+        "code": "css-dead-surface",
+        "sub_kind": "unused-theme-token",
+        "path": "src/index.css",
+        "line": 18,
+        "effective_severity": "warn",
+        "confidence": "low"
+      },
+      {
+        "code": "css-dead-surface",
+        "sub_kind": "unused-theme-token",
+        "path": "src/index.css",
+        "line": 22,
+        "effective_severity": "warn",
+        "confidence": "low"
+      },
+      {
+        "code": "css-dead-surface",
+        "sub_kind": "unreferenced-css-class",
+        "path": "src/index.css",
+        "line": 127,
+        "effective_severity": "warn",
+        "confidence": "low"
+      },
+      {
+        "code": "css-dead-surface",
+        "sub_kind": "unreferenced-css-class",
+        "path": "src/index.css",
+        "line": 141,
+        "effective_severity": "warn",
+        "confidence": "low"
+      }
+    ]
+  }
+}

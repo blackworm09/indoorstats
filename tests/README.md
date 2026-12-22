@@ -13,6 +13,8 @@ The R5b2 regression baseline was validated with the existing Node.js 26.13.1, np
 | `npm run typecheck` | TypeScript check (`tsc --noEmit`). |
 | `npm run lint` | ESLint static checks (zero unsuppressed warnings or errors). |
 | `npm run build` | Vite production build. |
+| `npm run analyze` | Fallow full local analysis; inherited findings are reported. |
+| `npm run analyze:ci -- --base <sha>` | Fallow audit of introduced issues against a verified Git base. |
 
 Run only authorized checks in the verified repository and environment. The watch command is available but is not independently validated by the R6 documentation change.
 
@@ -32,6 +34,18 @@ The initial inventory at base `a7ebdc37a73afd4dcccff6a6e49dbeb54a142855` covers 
 | TypeScript and JavaScript unused values, expressions, assignments, regex and whitespace | 41 | Low to medium, depending on behavior. |
 
 For detailed suppressed diagnostics, run the local ESLint executable with `--format json` and inspect `suppressedMessages`. After correcting a finding, explicitly run `npm run lint -- --prune-suppressions` and review the resulting baseline reduction. Do not regenerate the baseline to accept new findings. Static JSX checks do not prove accessibility of rendered UI; browser checks remain a separate scope.
+
+## Fallow static analysis (IDS-196)
+
+Fallow 3.59.1 is pinned as a local MIT-licensed dev dependency with platform-specific signed binaries from the npm registry. The repository launcher disables telemetry and update checks on all platforms; no cloud, agent installation, AI calls, automatic fixes or extra PR posting permissions are required.
+
+Run `npm run analyze` for the full dead-code, dependency, duplicate and complexity inventory. For CSS and Tailwind-token analysis run `npm run analyze -- health --css`. Full analyses can exit 1 because the inherited backlog is still present. JSON reports can be generated with `--format json --fail-on-issues`. Exit 2 indicates execution or configuration failure; other unusual exits also require investigation. No fix is applied.
+
+The PR gate runs `npm run analyze:ci` with the pull request base SHA from GitHub Actions and full Git history, comparing findings against that commit. Inherited findings are excluded, worsened complexity and counted new warnings/errors fail. CSS token drift is configured as an error; other styling findings remain advisory according to Fallow severity. The domain boundary rule allows neutral legacy helpers and forbids dependencies on UI, concrete storage/infrastructure and features. The rule pack also bans direct UI-library imports from domain files. The browser fixture scripts are support entries because existing HTML harnesses load them directly; this explains two advisory scope-risk warnings on initial adoption. No tests were removed. Fallow does not prove domain behavior, indirect dependency purity, or semantic color assignments; it only detects statically represented imports and style candidates.
+
+Initial baseline (main `d39222f6796f0fccf9c34e1201ba4e2ef04a1f24`): [Fallow inventory](fallow-inventory.json). IDS-205 owns validation and removal of candidates. There are 57 dead-code candidates (31 exports, 24 types, 2 duplicate exports), zero cycles/architecture-policy violations, 38 clone groups (19 of 114 scanned files; 10.59% duplication by lines), 146 complexity candidates (43 critical, 38 high, 65 moderate; coverage estimated), and 122 styling candidates (115 token drift, 6 dead surface, 1 selector complexity). Overlap with existing ESLint findings is possible. Review actual consumers and intentional test duplication before cleanup. Static-estimated coverage is not measured Vitest coverage.
+
+All candidate details use source paths/locations and tool metrics, without copied source fragments or dynamic data. The PR audit uses the current base rather than the historical inventory, so no suppression file needs to be maintained. The inventory is a starting point for IDS-205.
 
 ## Unit-test scope
 
@@ -65,7 +79,8 @@ Browser fixture availability does not mean that all fixtures run through `npm te
 2. `npm test`
 3. `npm run typecheck`
 4. `npm run lint`
-5. `npm run build`
+5. `npm run analyze:ci` (PR base from event)
+6. `npm run build`
 
 Verify the current workflow and actual check results for each delivery. CI is not evidence of physical tablet, touch, focus, production deployment or field effectiveness.
 

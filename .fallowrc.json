@@ -1,0 +1,65 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "supportEntry": [
+    "tests/browser/*.tsx",
+    "tests/browser/*.cjs"
+  ],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "domain",
+        "patterns": [
+          "src/domain/**"
+        ]
+      },
+      {
+        "name": "ui",
+        "patterns": [
+          "src/**/*.tsx",
+          "src/shared/ui/**",
+          "src/use*.ts"
+        ]
+      },
+      {
+        "name": "infrastructure",
+        "patterns": [
+          "src/infrastructure/**",
+          "src/storage.ts"
+        ]
+      },
+      {
+        "name": "features",
+        "patterns": [
+          "src/features/**"
+        ]
+      },
+      {
+        "name": "legacy-helpers",
+        "patterns": [
+          "src/*.ts"
+        ]
+      }
+    ],
+    "rules": [
+      {
+        "from": "domain",
+        "allow": [
+          "legacy-helpers"
+        ]
+      }
+    ]
+  },
+  "audit": {
+    "gate": "new-only",
+    "worsened": "error",
+    "failOnWarnings": true,
+    "css": true
+  },
+  "failOnParseError": true,
+  "rulePacks": [
+    "fallow-domain-policy.json"
+  ],
+  "rules": {
+    "css-token-drift": "error"
+  }
+}
