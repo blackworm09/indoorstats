@@ -52,6 +52,7 @@ The development script uses Vite. Consult `package.json` for the current command
     npm test
     npm run typecheck
     npm run lint
+    npm run analyze
     npm run build
 
 See [tests/README.md](tests/README.md) for scope, browser fixtures, CI and evidence limitations.
