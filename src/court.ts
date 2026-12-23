@@ -5,16 +5,16 @@ import { rotateSlots } from './rotation';
 
 export interface CourtState {
   hasLineup: boolean;
-  positions: (string | null)[];   // base occupants P1..P6 (no libero)
-  display: (string | null)[];     // who is physically there, libero applied
+  positions: (string | null)[]; // base occupants P1..P6 (no libero)
+  display: (string | null)[]; // who is physically there, libero applied
   liberoId: string | null;
   liberoIds?: string[];
   liberoReplaces: string[];
-  liberoSlot: number | null;      // 1-6 where the libero currently is
-  covered?: string | null;        // who the libero stands in for, also while she rests
-  liberoRests?: boolean;          // off until the next point (FIVB 19.3.2.1)
-  serving: TeamSide | null;       // who serves the next rally
-  rotation: number | null;        // setter's position (1-6)
+  liberoSlot: number | null; // 1-6 where the libero currently is
+  covered?: string | null; // who the libero stands in for, also while she rests
+  liberoRests?: boolean; // off until the next point (FIVB 19.3.2.1)
+  serving: TeamSide | null; // who serves the next rally
+  rotation: number | null; // setter's position (1-6)
 }
 
 function applyLibero(base: (string | null)[], liberoId: string | null, replaces: string[], serving: TeamSide | null) {
@@ -35,7 +35,7 @@ function applyLibero(base: (string | null)[], liberoId: string | null, replaces:
 }
 
 function rotationOf(state: GameState, base: (string | null)[]): number | null {
-  const idx = base.findIndex(id => id && state.players.find(p => p.id === id)?.role === 'setter');
+  const idx = base.findIndex((id) => id && state.players.find((p) => p.id === id)?.role === 'setter');
   return idx >= 0 ? idx + 1 : null;
 }
 
@@ -44,7 +44,16 @@ function rotationOf(state: GameState, base: (string | null)[]): number | null {
 export function courtState(state: GameState, set: number, uptoExclusive?: number): CourtState {
   const lineup: SetLineup | undefined = state.lineups?.[set];
   if (!lineup) {
-    return { hasLineup: false, positions: [null, null, null, null, null, null], display: [null, null, null, null, null, null], liberoId: null, liberoReplaces: [], liberoSlot: null, serving: null, rotation: null };
+    return {
+      hasLineup: false,
+      positions: [null, null, null, null, null, null],
+      display: [null, null, null, null, null, null],
+      liberoId: null,
+      liberoReplaces: [],
+      liberoSlot: null,
+      serving: null,
+      rotation: null,
+    };
   }
   let positions = [...lineup.positions];
   let liberoId = lineup.liberoId;
@@ -59,15 +68,32 @@ export function courtState(state: GameState, set: number, uptoExclusive?: number
     if (e.set !== set) continue;
     if (e.kind === 'sub') {
       // Libero swap (doesn't count as a sub). Swapping the two liberos of a by-phase setup trades their roles
-      if (e.outId === liberoId) { if (e.inId === libero2Id) libero2Id = liberoId; liberoId = e.inId; continue; }
-      if (e.outId === libero2Id) { if (e.inId === liberoId) liberoId = libero2Id; libero2Id = e.inId; continue; }
-      positions = positions.map(id => (id === e.outId ? e.inId : id));
-      replaces = replaces.map(id => (id === e.outId ? e.inId : id)); // sub inherits the libero swap
+      if (e.outId === liberoId) {
+        if (e.inId === libero2Id) libero2Id = liberoId;
+        liberoId = e.inId;
+        continue;
+      }
+      if (e.outId === libero2Id) {
+        if (e.inId === liberoId) liberoId = libero2Id;
+        libero2Id = e.inId;
+        continue;
+      }
+      positions = positions.map((id) => (id === e.outId ? e.inId : id));
+      replaces = replaces.map((id) => (id === e.outId ? e.inId : id)); // sub inherits the libero swap
       if (!e.fix) rests = !!e.liberoRests;
       continue;
     }
-    if (e.kind === 'libero') { liberoId = e.liberoId; libero2Id = e.libero2Id; replaces = [...e.replaces]; rests = !!e.liberoRests; continue; }
-    if (e.kind === 'rotate') { positions = rotateSlots(positions, e.delta); continue; }
+    if (e.kind === 'libero') {
+      liberoId = e.liberoId;
+      libero2Id = e.libero2Id;
+      replaces = [...e.replaces];
+      rests = !!e.liberoRests;
+      continue;
+    }
+    if (e.kind === 'rotate') {
+      positions = rotateSlots(positions, e.delta);
+      continue;
+    }
     const winner = pointWinner(e);
     if (winner) {
       if (serving === 'opponent' && winner === 'own') positions = rotateSlots(positions, 1); // side-out
@@ -81,14 +107,25 @@ export function courtState(state: GameState, set: number, uptoExclusive?: number
   const applied = applyLibero(positions, active, replaces, serving);
   const covered = applied.liberoSlot ? positions[applied.liberoSlot - 1] : null;
   const { display, liberoSlot } = rests ? { display: [...positions], liberoSlot: null } : applied;
-  return { hasLineup: true, positions, display, liberoId: active,
+  return {
+    hasLineup: true,
+    positions,
+    display,
+    liberoId: active,
     liberoIds: [liberoId, libero2Id].filter((id): id is string => !!id),
-    liberoReplaces: replaces, liberoSlot, covered, liberoRests: rests && !!covered, serving, rotation: rotationOf(state, positions) };
+    liberoReplaces: replaces,
+    liberoSlot,
+    covered,
+    liberoRests: rests && !!covered,
+    serving,
+    rotation: rotationOf(state, positions),
+  };
 }
 
 /** Index of the last point in this set, or -1. */
 export function lastPointIndex(state: GameState, set: number): number {
-  for (let i = state.events.length - 1; i >= 0; i--) if (state.events[i].set === set && pointWinner(state.events[i])) return i;
+  for (let i = state.events.length - 1; i >= 0; i--)
+    if (state.events[i].set === set && pointWinner(state.events[i])) return i;
   return -1;
 }
 
@@ -100,7 +137,8 @@ export function appendWithLiberoRest(state: GameState, event: SubEvent | LiberoE
   const before = last?.liberoSlot ? last.covered : null;
   const after = courtState(next, event.set).covered;
   return before && after && before !== after
-    ? { ...next, events: [...state.events, { ...event, liberoRests: true }] } : next;
+    ? { ...next, events: [...state.events, { ...event, liberoRests: true }] }
+    : next;
 }
 
 export function positionOf(court: CourtState, playerId: string): number | null {
@@ -109,11 +147,16 @@ export function positionOf(court: CourtState, playerId: string): number | null {
 }
 
 // One entry per point in the set: rotation + who served, for the per-rotation report
-export interface PointLog { set: number; rotation: number | null; serving: TeamSide | null; winner: TeamSide }
+interface PointLog {
+  set: number;
+  rotation: number | null;
+  serving: TeamSide | null;
+  winner: TeamSide;
+}
 
 export function pointLog(state: GameState): PointLog[] {
   const out: PointLog[] = [];
-  const sets = Array.from(new Set(state.events.map(e => e.set)));
+  const sets = Array.from(new Set(state.events.map((e) => e.set)));
   for (const set of sets) {
     const lineup = state.lineups?.[set];
     if (!lineup) continue;
@@ -123,12 +166,21 @@ export function pointLog(state: GameState): PointLog[] {
     for (const e of state.events) {
       if (e.set !== set) continue;
       if (e.kind === 'sub') {
-        if (e.outId === liberoId) { liberoId = e.inId; continue; }
-        positions = positions.map(id => (id === e.outId ? e.inId : id));
+        if (e.outId === liberoId) {
+          liberoId = e.inId;
+          continue;
+        }
+        positions = positions.map((id) => (id === e.outId ? e.inId : id));
         continue;
       }
-      if (e.kind === 'libero') { liberoId = e.liberoId; continue; }
-      if (e.kind === 'rotate') { positions = rotateSlots(positions, e.delta); continue; }
+      if (e.kind === 'libero') {
+        liberoId = e.liberoId;
+        continue;
+      }
+      if (e.kind === 'rotate') {
+        positions = rotateSlots(positions, e.delta);
+        continue;
+      }
       const winner = pointWinner(e);
       if (!winner) continue;
       out.push({ set, rotation: rotationOf(state, positions), serving, winner });
@@ -146,7 +198,12 @@ export function defaultLineup(state: GameState, set: number): SetLineup {
   const flip = (t: TeamSide | null): TeamSide | null => (t === 'own' ? 'opponent' : t === 'opponent' ? 'own' : null);
   const roster = activePlayers(state);
   if (prev) {
-    const next = { ...prev, positions: [...prev.positions], liberoReplaces: [...prev.liberoReplaces], firstServe: set <= 4 ? flip(prev.firstServe) : null };
+    const next = {
+      ...prev,
+      positions: [...prev.positions],
+      liberoReplaces: [...prev.liberoReplaces],
+      firstServe: set <= 4 ? flip(prev.firstServe) : null,
+    };
     return state.activeRosterIds === undefined ? next : usableLineup(next, roster);
   }
   // Keep the saved fallback for an existing match without a first-set lineup.
@@ -154,11 +211,17 @@ export function defaultLineup(state: GameState, set: number): SetLineup {
   if (tpl) {
     return usableLineup({ ...tpl, firstServe: null }, roster);
   }
-  const libs = roster.filter(p => p.role === 'libero').map(p => p.id);
+  const libs = roster.filter((p) => p.role === 'libero').map((p) => p.id);
   return { ...emptyStartingLineup(), liberoId: libs[0] ?? null, libero2Id: libs[1] ?? null };
 }
 
 // IDS-134 R5: choose a libero explicitly in the initial setup of a new match.
 export function emptyStartingLineup(): SetLineup {
-  return { positions: [null, null, null, null, null, null], liberoId: null, libero2Id: null, liberoReplaces: [], firstServe: null };
+  return {
+    positions: [null, null, null, null, null, null],
+    liberoId: null,
+    libero2Id: null,
+    liberoReplaces: [],
+    firstServe: null,
+  };
 }
