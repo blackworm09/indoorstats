@@ -159,6 +159,27 @@ npm run format -- src/example.ts
 
 The second command deliberately formats only paths supplied by the developer. It is not invoked by CI. The checker enumerates tracked and non-ignored untracked files supported by Prettier, normalizes CRLF to LF for cross-platform comparison, and respects .prettierignore (generated inventories, lockfile, governance instructions and local outputs). Existing unformatted files are inventoried by normalized content SHA256 in .prettier-baseline.json. An unchanged inherited finding passes; a new or edited unformatted file fails, and obsolete entries must be removed after formatting or deletion. CI also compares baseline entries to the PR base, rejecting additions or changed fingerprints. First integration can accept only byte-identical normalized content from the verified base. The `node scripts/format-check.mjs --inventory` command prints the current inventory for review; it never writes the baseline. IDS-205 owns staged cleanup. No broad reformat or ESLint suppression is introduced.
 
+## Property-based regression checks (IDS-201)
+
+fast-check 5.0.1 (MIT) runs inside the existing Vitest unit suite. Six properties exercise synthetic, bounded inputs for own and opponent rotation, per-set point counting, set completion, aggregate attack statistics, rally undo/redo, and committed event identity through local persistence. Each property runs 80 cases with seed 2012026 by default. The oracle follows IDS-41 T01–T04, QAT-02 T06, DM-BR01–03/08 and the existing event and storage contracts. Signed attack efficiency retains the current calculation pending IDS-89. The generators cover valid synthetic states and stored event sequences; they do not establish exhaustive match, UI or storage failure coverage.
+
+Run the properties independently:
+
+```powershell
+npm test -- tests/unit/domain-properties.test.ts
+```
+
+Failures report the seed, shrunk counterexample and replay path. To reproduce a failure, substitute the reported seed, path and exact property name:
+
+```powershell
+$env:FC_SEED = '2012026'
+$env:FC_PATH = '0:0'
+npm test -- tests/unit/domain-properties.test.ts -t 'counts each stored point in its own set'
+Remove-Item Env:FC_SEED, Env:FC_PATH
+```
+
+Replay one property at a time because the path applies to that property's generator. Override only FC_SEED to explore another deterministic sample. The existing CI coverage command runs the same properties without changes to thresholds, workflow, runner or external services.
+
 ## CI
 
 `.github/workflows/ci.yml` runs for pull requests targeting `main` on opened, synchronize and reopened events. The workflow uses Ubuntu 24.04, Node.js 26.13.1 and:
