@@ -62,3 +62,6 @@ jobs:
 
       - name: Browser smoke and responsive tests
         run: npm run test:e2e
+
+      - name: Compare accepted visual references
+        run: npm run test:visual
