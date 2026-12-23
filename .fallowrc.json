@@ -1,51 +1,33 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "supportEntry": [
-    "tests/browser/*.tsx",
-    "tests/browser/*.cjs"
-  ],
+  "supportEntry": ["tests/browser/*.tsx", "tests/browser/*.cjs", "vitest.mutation.config.ts"],
   "boundaries": {
     "zones": [
       {
         "name": "domain",
-        "patterns": [
-          "src/domain/**"
-        ]
+        "patterns": ["src/domain/**"]
       },
       {
         "name": "ui",
-        "patterns": [
-          "src/**/*.tsx",
-          "src/shared/ui/**",
-          "src/use*.ts"
-        ]
+        "patterns": ["src/**/*.tsx", "src/shared/ui/**", "src/use*.ts"]
       },
       {
         "name": "infrastructure",
-        "patterns": [
-          "src/infrastructure/**",
-          "src/storage.ts"
-        ]
+        "patterns": ["src/infrastructure/**", "src/storage.ts"]
       },
       {
         "name": "features",
-        "patterns": [
-          "src/features/**"
-        ]
+        "patterns": ["src/features/**"]
       },
       {
         "name": "legacy-helpers",
-        "patterns": [
-          "src/*.ts"
-        ]
+        "patterns": ["src/*.ts"]
       }
     ],
     "rules": [
       {
         "from": "domain",
-        "allow": [
-          "legacy-helpers"
-        ]
+        "allow": ["legacy-helpers"]
       }
     ]
   },
@@ -56,9 +38,7 @@
     "css": true
   },
   "failOnParseError": true,
-  "rulePacks": [
-    "fallow-domain-policy.json"
-  ],
+  "rulePacks": ["fallow-domain-policy.json"],
   "rules": {
     "css-token-drift": "error"
   }

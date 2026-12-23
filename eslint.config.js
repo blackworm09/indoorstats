@@ -6,7 +6,15 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import jsxA11y from 'eslint-plugin-jsx-a11y-x';
 
 export default defineConfig(
-  globalIgnores(['dist/', 'coverage/', 'test-results/', 'playwright-report/', 'local-exports/', '.secrets/']),
+  globalIgnores([
+    'dist/',
+    'coverage/',
+    'test-results/',
+    'playwright-report/',
+    'local-exports/',
+    '.secrets/',
+    '.fallow/',
+  ]),
   {
     linterOptions: {
       noInlineConfig: true,
