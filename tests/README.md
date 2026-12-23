@@ -136,19 +136,26 @@ Remove-Item Env:VISUAL_CANDIDATES
 
 Only the explicit candidate mode writes into the ignored directory. Regular comparisons use updateSnapshots=none. Approved images can be versioned only after review; never automatically accept a failing screenshot. Normal CI does not upload traces or screenshots. Initial Linux capture used the existing capped standard runner. Normal CI uses the same standard runner without an additional workflow, analysis service, or AI.
 
+## Dependency review gate (IDS-203)
+
+The official GitHub Dependency Review Action v5.0.0 (MIT, commit a1d282b36b6f3519aa1f3fc636f609c47dddb294) runs in the existing PR job immediately after checkout and before npm installation. It compares dependency changes against the PR base through GitHub's dependency graph and fails for newly introduced known vulnerabilities at any severity (low, moderate, high or critical), including runtime, development and unknown scopes. The existing `contents: read` permission is sufficient. No PR comment, external OpenSSF Scorecard lookup, AI call, additional runner or automated dependency change is configured.
+
+The native dependency review in the PR Files changed tab and Dependabot alerts/security updates remain available. Review package and lockfile diffs, advisories, licenses, and deployment implications for each dependency change. The automatic gate concerns known added dependency risks detectable by GitHub at review time; existing vulnerable dependencies, unsupported ecosystems, incomplete dependency graph data, or undisclosed vulnerabilities require separate review. License approval remains a human policy decision; the action adds no license allowlist. Results are in job logs and the Actions summary. The upstream action can upload an oversized summary (>1 MiB) with one-day retention; the current public-repository and zero-spend-stop conditions apply. No artifact-upload step or branch-protection change is added.
+
 ## CI
 
 `.github/workflows/ci.yml` runs for pull requests targeting `main` on opened, synchronize and reopened events. The workflow uses Ubuntu 24.04, Node.js 26.13.1 and:
 
-1. `npm ci --no-audit --no-fund`
-2. `npm run test:coverage` (one unit-suite execution)
-3. `npm run typecheck`
-4. `npm run lint`
-5. `npm run analyze:ci` (PR base from event)
-6. `npm run build`
-7. `npx playwright install --with-deps chromium --only-shell`
-8. `npm run test:e2e` (includes axe)
-9. `npm run test:visual` (accepted Linux references)
+1. Dependency Review Action (added dependency vulnerability check)
+2. `npm ci --no-audit --no-fund`
+3. `npm run test:coverage` (one unit-suite execution)
+4. `npm run typecheck`
+5. `npm run lint`
+6. `npm run analyze:ci` (PR base from event)
+7. `npm run build`
+8. `npx playwright install --with-deps chromium --only-shell`
+9. `npm run test:e2e` (includes axe)
+10. `npm run test:visual` (accepted Linux references)
 
 Verify the current workflow and actual check results for each delivery. CI is not evidence of physical tablet, touch, focus, production deployment or field effectiveness.
 
