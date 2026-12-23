@@ -18,7 +18,7 @@ const legacyAttempts: string[] = [];
 const attempts: string[] = [];
 const successfulWrites: string[] = [];
 const syntheticStorage: Storage = {
-  getItem: key => memory.get(key) ?? null,
+  getItem: (key) => memory.get(key) ?? null,
   setItem: (key, value) => {
     if (key === matchKey) {
       attempts.push(value);
@@ -35,10 +35,16 @@ const syntheticStorage: Storage = {
     memory.set(key, value);
     if (key === matchKey) successfulWrites.push(value);
   },
-  removeItem: key => { memory.delete(key); },
-  clear: () => { memory.clear(); },
-  key: index => [...memory.keys()][index] ?? null,
-  get length() { return memory.size; },
+  removeItem: (key) => {
+    memory.delete(key);
+  },
+  clear: () => {
+    memory.clear();
+  },
+  key: (index) => [...memory.keys()][index] ?? null,
+  get length() {
+    return memory.size;
+  },
 };
 
 async function setup() {
@@ -49,7 +55,9 @@ async function setup() {
   if (window.localStorage !== syntheticStorage) throw new Error('Synthetic storage isolation failed');
 
   const [{ default: App }, { openLocalData }, { setLang }] = await Promise.all([
-    import('../../src/App'), import('../../src/storage'), import('../../src/i18n'),
+    import('../../src/App'),
+    import('../../src/storage'),
+    import('../../src/i18n'),
   ]);
   let root: Root | undefined;
   const reloadSnapshot = sessionStorage.getItem(reloadKey);
@@ -68,7 +76,12 @@ async function setup() {
     flushSync(() => root!.render(strict ? <StrictMode>{app}</StrictMode> : app));
   }
 
-  function start(lang: 'en' | 'de', scout: boolean, strict = false, archive: 'modern' | 'legacy' | 'completed' = 'modern') {
+  function start(
+    lang: 'en' | 'de',
+    scout: boolean,
+    strict = false,
+    archive: 'modern' | 'legacy' | 'completed' = 'modern',
+  ) {
     if (root) {
       flushSync(() => root!.unmount());
       root = undefined;
@@ -86,14 +99,18 @@ async function setup() {
       matchId: 'synthetic-r3a',
       lineups: { 1: { ...base.lineups[1], firstServe: 'own' } },
       oppScout: scout,
-      ...(scout ? {
-        oppLineups: { 1: {
-          nums: ['11', '12', '13', '14', '15', '16'],
-          roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
-          libero: { mode: 'none', rec: '', def: '', replaces: [] },
-          capture: { kind: 'start' },
-        } },
-      } : {}),
+      ...(scout
+        ? {
+            oppLineups: {
+              1: {
+                nums: ['11', '12', '13', '14', '15', '16'],
+                roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
+                libero: { mode: 'none', rec: '', def: '', replaces: [] },
+                capture: { kind: 'start' },
+              },
+            },
+          }
+        : {}),
       resume: { version: 1, matchId: 'synthetic-r3a', set: 1, location: { page: 'live' } },
     };
     const archived: GameState = {
@@ -102,10 +119,12 @@ async function setup() {
       opponentName: 'Synthetic archive opponent',
       lineups: { 1: { ...base.lineups[1], firstServe: null } },
       resume: { version: 1, matchId: 'synthetic-archive', set: 1, location: { page: 'live' } },
-      ...(archive === 'completed' ? {
-        sets: { own: 3, opponent: 0 },
-        setHistory: Array.from({ length: 3 }, () => ({ own: 25, opponent: 14 })),
-      } : {}),
+      ...(archive === 'completed'
+        ? {
+            sets: { own: 3, opponent: 0 },
+            setHistory: Array.from({ length: 3 }, () => ({ own: 25, opponent: 14 })),
+          }
+        : {}),
     };
     const saved = [{ id: archived.matchId, teamId: null, teamName: 'Synthetic team', savedAt: 1000, state: archived }];
     memory.set(matchKey, JSON.stringify({ ...state, archivedMatches: archive === 'legacy' ? [] : saved }));
@@ -125,9 +144,15 @@ async function setup() {
   function startSetup() {
     start('en', false);
     const teams: Team[] = ['own', 'rival', 'other'].map((id, index) => ({
-      id, name: `Synthetic ${id}`, isDefault: index === 0, subLimit: 6,
+      id,
+      name: `Synthetic ${id}`,
+      isDefault: index === 0,
+      subLimit: 6,
       players: makeGame().players.map((player, slot) => ({
-        ...player, id: `${id}-${slot + 1}`, number: String(index * 10 + slot + 1), name: `${id} ${slot + 1}`,
+        ...player,
+        id: `${id}-${slot + 1}`,
+        number: String(index * 10 + slot + 1),
+        name: `${id} ${slot + 1}`,
       })),
     }));
     memory.set(teamsKey, JSON.stringify(teams));
@@ -135,8 +160,16 @@ async function setup() {
   }
 
   return {
-    start, startSetup, reload, state, failWrites: (fail: boolean) => { failMatchWrite = fail; },
-    failTeamWrites: (fail: boolean) => { failTeamWrite = fail; },
+    start,
+    startSetup,
+    reload,
+    state,
+    failWrites: (fail: boolean) => {
+      failMatchWrite = fail;
+    },
+    failTeamWrites: (fail: boolean) => {
+      failTeamWrite = fail;
+    },
     teamWrites: () => ({ bytes: memory.get(teamsKey), attempts: [...teamAttempts] }),
     saveSetupTeamTwice: () => clickTwice('[data-opponent-team-roster] [data-setup-actions] button', 'Save team'),
     preserveForPageReload: () => {
@@ -153,15 +186,18 @@ async function setup() {
     noActiveMatch: () => openLocalData().active === null,
     matchBytes: () => memory.get(matchKey),
     legacy: () => ({ bytes: memory.get(legacyKey), attempts: [...legacyAttempts] }),
-    failLegacy: (fail: boolean) => { failLegacyWrite = fail; },
-    rotateTwice: () => clickTwice('button[aria-label="Rotate forward"]'),
+    failLegacy: (fail: boolean) => {
+      failLegacyWrite = fail;
+    },
+    rotateTwice: () => clickTwice('[data-court-bar="own"] button[aria-label^="+1 "]'),
     increaseLimitTwice: () => clickTwice('[aria-labelledby="live-roster-title"] button[aria-label="+"]'),
     confirmSetupTwice: () => clickTwice('[data-setup] [data-setup-actions] button:has(.lucide-chevron-right)'),
   };
 
   function clickTwice(selector: string, label?: string) {
-    const button = Array.from(document.querySelectorAll<HTMLButtonElement>(selector))
-      .find(button => label === undefined || button.textContent.trim() === label);
+    const button = Array.from(document.querySelectorAll<HTMLButtonElement>(selector)).find(
+      (button) => label === undefined || button.textContent.trim() === label,
+    );
     if (!button) throw new Error('Missing button for ' + selector);
     flushSync(() => {
       button.click();

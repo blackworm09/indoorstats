@@ -3,14 +3,17 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { test, expect, startedMatch, openApp, resume } from './fixtures';
 
-const baseline: Record<string, string[]> = JSON.parse(readFileSync(new URL('./accessibility-baseline.json', import.meta.url), 'utf8'));
+const baseline: Record<string, string[]> = JSON.parse(
+  readFileSync(new URL('./accessibility-baseline.json', import.meta.url), 'utf8'),
+);
 
 async function violations(page: Page) {
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
     .analyze();
-  return result.violations.flatMap(rule =>
-    rule.nodes.map(node => JSON.stringify([rule.id, node.impact, node.target]))).sort();
+  return result.violations
+    .flatMap((rule) => rule.nodes.map((node) => JSON.stringify([rule.id, node.impact, node.target])))
+    .sort();
 }
 
 async function expectAccessibility(page: Page, view: string) {
@@ -28,14 +31,42 @@ test('accessibility: home and match setup', async ({ isolatedPage: page }) => {
   await expectAccessibility(page, 'setup');
 });
 
-test('accessibility: live and team sheet', async ({ isolatedPage: page }) => {
-  await openApp(page, startedMatch());
-  await resume(page);
-  await expectAccessibility(page, 'live');
-  await page.locator('[data-open-team="own"]').click();
-  await expect(page.locator('[data-live-team="own"]')).toBeVisible();
-  await expectAccessibility(page, 'team-sheet');
-});
+const courtLabels = {
+  en: [
+    '−1 Rotate back',
+    '+1 Rotate forward',
+    '−1 Their rotation back',
+    '+1 Their rotation forward',
+    'TO 0/2 Our timeout',
+    'TO 0/2 Their timeout',
+  ],
+  de: [
+    '−1 Zurück rotieren',
+    '+1 Weiter rotieren',
+    '−1 Gegner zurück rotieren',
+    '+1 Gegner weiter rotieren',
+    'AZ 0/2 Eigene Auszeit',
+    'AZ 0/2 Gegnerische Auszeit',
+  ],
+};
+
+for (const lang of ['en', 'de'] as const) {
+  test(`accessibility: live and team sheet (${lang})`, async ({ isolatedPage: page }) => {
+    await openApp(page, startedMatch(), lang);
+    await resume(page);
+    for (const name of courtLabels[lang]) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+    await expectAccessibility(page, 'live');
+    const initialTimeout = courtLabels[lang][4];
+    await page.getByRole('button', { name: initialTimeout, exact: true }).click();
+    await page.locator('[data-nav="track"]').click();
+    await expect(page.getByRole('button', { name: initialTimeout.replace('0/2', '1/2'), exact: true })).toBeVisible();
+    await page.locator('[data-open-team="own"]').click();
+    await expect(page.locator('[data-live-team="own"]')).toBeVisible();
+    await expectAccessibility(page, 'team-sheet');
+  });
+}
 
 test('accessibility: quick and detail analysis', async ({ isolatedPage: page }) => {
   await openApp(page, startedMatch());

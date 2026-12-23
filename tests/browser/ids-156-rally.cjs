@@ -11,20 +11,30 @@ const origin = 'http://127.0.0.1:41731';
 const fixture = origin + '/tests/browser/ids-156-rally.html';
 const args = process.argv.slice(2);
 const setupOnly = args.includes('--setup-only');
-const executable = args.find(arg => arg !== '--setup-only') ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const executable =
+  args.find((arg) => arg !== '--setup-only') ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const tempRoot = realpathSync(tmpdir());
 const profilePrefix = 'ids-156-r3a-chromium-';
 const profile = mkdtempSync(join(tempRoot, profilePrefix));
 process.exitCode = 1;
 const flags = [
-  '--headless', '--remote-debugging-pipe', '--disable-background-networking',
-  '--no-first-run', '--no-default-browser-check', '--disable-component-update',
-  '--proxy-server=http://127.0.0.1:1', '--proxy-bypass-list=<-loopback>;127.0.0.1:41731',
+  '--headless',
+  '--remote-debugging-pipe',
+  '--disable-background-networking',
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--disable-component-update',
+  '--proxy-server=http://127.0.0.1:1',
+  '--proxy-bypass-list=<-loopback>;127.0.0.1:41731',
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-  '--user-data-dir=' + profile, 'about:blank',
+  '--user-data-dir=' + profile,
+  'about:blank',
 ];
 console.log('Chromium launch:', JSON.stringify({ executable, flags, at: new Date().toISOString() }));
-const browser = spawn(executable, flags, { windowsHide: true, stdio: ['ignore', 'inherit', 'inherit', 'pipe', 'pipe'] });
+const browser = spawn(executable, flags, {
+  windowsHide: true,
+  stdio: ['ignore', 'inherit', 'inherit', 'pipe', 'pipe'],
+});
 
 let command = 0;
 const awaiting = new Map();
@@ -39,12 +49,14 @@ function browserFailure(error) {
 browser.on('error', browserFailure);
 browser.stdio[3].on('error', browserFailure);
 browser.stdio[4].on('error', browserFailure);
-const browserClosed = new Promise(resolve => {
+const browserClosed = new Promise((resolve) => {
   browser.once('close', (code, signal) => {
     closed = true;
     console.log('Chromium exit: ' + code + (signal ? ' (' + signal + ')' : ''));
     if (code !== 0 || signal !== null || awaiting.size > 0) {
-      browserFailure(new Error('Unexpected Chromium close: ' + JSON.stringify({ code, signal, pending: awaiting.size })));
+      browserFailure(
+        new Error('Unexpected Chromium close: ' + JSON.stringify({ code, signal, pending: awaiting.size })),
+      );
     }
     resolve({ code, signal });
   });
@@ -58,7 +70,7 @@ function send(method, params = {}, sessionId) {
       clearTimeout(timer);
       awaiting.delete(id);
     };
-    const fail = error => {
+    const fail = (error) => {
       finish();
       reject(error);
     };
@@ -71,7 +83,7 @@ function send(method, params = {}, sessionId) {
         else resolve(response.result);
       },
     });
-    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0', error => {
+    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0', (error) => {
       if (error) browserFailure(error);
     });
   });
@@ -79,7 +91,7 @@ function send(method, params = {}, sessionId) {
 
 let incoming = '';
 browser.stdio[4].setEncoding('utf8');
-browser.stdio[4].on('data', chunk => {
+browser.stdio[4].on('data', (chunk) => {
   incoming += chunk;
   const messages = incoming.split('\0');
   incoming = messages.pop();
@@ -111,7 +123,7 @@ async function check() {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const page = (method, params) => send(method, params, sessionId);
-  const evaluate = async expression => {
+  const evaluate = async (expression) => {
     const response = await page('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (response.exceptionDetails) throw new Error(response.exceptionDetails.exception?.description ?? expression);
     return response.result.value;
@@ -144,21 +156,25 @@ async function check() {
   };
   const state = () => evaluate('rallyCheck.then(check => check.state())');
   const writes = () => evaluate('rallyCheck.then(check => check.writes())');
-  const saved = condition => until('rallyCheck.then(check => (' + condition + ')(check.state()))');
-  const heading = async title => until(`[...document.querySelectorAll('h2')].some(el => el.getClientRects().length && el.textContent === ${JSON.stringify(title)})`);
-  const rating = code => `button[data-code="${code}"]`;
-  const score = (own, opponent) => until(`JSON.stringify([...document.querySelectorAll(
+  const saved = (condition) => until('rallyCheck.then(check => (' + condition + ')(check.state()))');
+  const heading = async (title) =>
+    until(
+      `[...document.querySelectorAll('h2')].some(el => el.getClientRects().length && el.textContent === ${JSON.stringify(title)})`,
+    );
+  const rating = (code) => `button[data-code="${code}"]`;
+  const score = (own, opponent) =>
+    until(`JSON.stringify([...document.querySelectorAll(
     'header .tabular-nums.leading-none'
   )].map(el => el.textContent)) === ${JSON.stringify(JSON.stringify([String(own), String(opponent)]))}`);
   const expectEvents = (actual, expected) => {
     assert.equal(actual.length, expected.length);
     for (const [i, fields] of expected.entries()) {
-      assert.deepEqual(Object.fromEntries(Object.keys(fields).map(key => [key, actual[i][key]])), fields);
+      assert.deepEqual(Object.fromEntries(Object.keys(fields).map((key) => [key, actual[i][key]])), fields);
       assert.match(actual[i].id, /^e-[0-9a-z]+-[0-9a-z]*$/);
       assert.ok(Number.isInteger(actual[i].timestamp));
       assert.equal(actual[i].set, 1);
     }
-    assert.equal(new Set(actual.map(event => event.id)).size, actual.length);
+    assert.equal(new Set(actual.map((event) => event.id)).size, actual.length);
   };
 
   await page('Runtime.enable');
@@ -190,10 +206,20 @@ async function check() {
       assert.equal(afterServe.id, 'r-1-0');
       assert.deepEqual(afterServe.trail, [de ? 'Annahme Gegner !' : 'Their pass !']);
       assert.deepEqual(afterServe.history, [{ step: 'our_serve', actionCount: 0, trailCount: 0 }]);
-      expectEvents(afterServe.actions, [{
-        kind: 'stat', skill: 'serve', code: '!', playerId: 'A', pos: 1, rot: 1, rallyId: 'r-1-0',
-        point: null, oppPass: '!', oppPassNum: scout ? '12' : undefined,
-      }]);
+      expectEvents(afterServe.actions, [
+        {
+          kind: 'stat',
+          skill: 'serve',
+          code: '!',
+          playerId: 'A',
+          pos: 1,
+          rot: 1,
+          rallyId: 'r-1-0',
+          point: null,
+          oppPass: '!',
+          oppPassNum: scout ? '12' : undefined,
+        },
+      ]);
 
       await tap(rating('rec'));
       await saved('s => s.pending?.history.length === 2');
@@ -211,7 +237,8 @@ async function check() {
       await heading(de ? 'Unser Angriff' : 'Our attack');
       await saved('s => s.pending?.step === "our_attack"');
       const beforeKill = (await state()).pending;
-      if (scout) expectEvents(beforeKill.actions.slice(1), [{ kind: 'oppAttack', code: 'play', slot: 1, num: '12', pass: '!' }]);
+      if (scout)
+        expectEvents(beforeKill.actions.slice(1), [{ kind: 'oppAttack', code: 'play', slot: 1, num: '12', pass: '!' }]);
       else assert.deepEqual(beforeKill.actions, afterServe.actions);
 
       await tap('[data-slot="B"]');
@@ -259,7 +286,10 @@ async function check() {
         { kind: 'stat', skill: 'pass', code: '=', playerId: 'B', point: null, rallyId: `r-1-${lost.events.length}` },
         { kind: 'point', team: 'opponent', reason: 'opp_ace', rallyId: `r-1-${lost.events.length}` },
       ]);
-      assert.deepEqual(end.events.flatMap(event => event.team ?? event.point ?? []), ['opponent', 'opponent']);
+      assert.deepEqual(
+        end.events.flatMap((event) => event.team ?? event.point ?? []),
+        ['opponent', 'opponent'],
+      );
       await score(0, 2);
 
       // IDS-156 R3b: characterize the real header callbacks and displayed score.
@@ -299,15 +329,22 @@ async function check() {
       // Count distinct generated events across the whole scenario, including discarded
       // branches. Reused actions must keep their IDs through Back, resume, and Redo.
       const generated = [
-        ...afterServe.actions, ...recycle.actions.slice(afterServe.actions.length),
+        ...afterServe.actions,
+        ...recycle.actions.slice(afterServe.actions.length),
         ...beforeKill.actions.slice(afterServe.actions.length),
         ...won.events.slice(beforeKill.actions.length),
         ...end.events.slice(beforeKill.actions.length),
         ...replacement.events.slice(lost.events.length),
       ];
-      expectEvents(generated, generated.map(() => ({})));
+      expectEvents(
+        generated,
+        generated.map(() => ({})),
+      );
       for (const snapshot of [won, lost, end, replacement]) {
-        expectEvents(snapshot.events, snapshot.events.map(() => ({})));
+        expectEvents(
+          snapshot.events,
+          snapshot.events.map(() => ({})),
+        );
       }
 
       await tap(undo);
@@ -338,10 +375,10 @@ async function check() {
       await tap(redo);
       await saved('s => s.lineups[1].firstServe === "opponent"');
 
-      await tap('button[aria-label="Rotate forward"]');
+      await tap('[data-court-bar="own"] button[aria-label^="+1 "]');
       await saved('s => s.events.length === 1 && s.events[0].kind === "rotate"');
       await until('document.querySelector("[data-rotation]")?.textContent === "R6"');
-      await tap(`button[aria-label="${de ? 'Eigene Auszeit' : 'Our timeout'}"]`);
+      await tap(`button[aria-label$="${de ? 'Eigene Auszeit' : 'Our timeout'}"]`);
       await saved('s => s.events.length === 2 && s.events[1].kind === "timeout"');
       const afterTimeout = await state();
       expectEvents(afterTimeout.events, [
@@ -384,14 +421,28 @@ async function check() {
         { kind: 'point', team: 'opponent', reason: 'opp_ace' },
       ]);
       await score(0, 1);
-      console.log(JSON.stringify({
-        serve: afterServe, recycle, resumed: beforeKill,
-        won: won.events, afterReplayAndAce: end.events, finalPoints: [0, 2],
-      }));
-      console.log('PASS: reception, recycle, in-rally Back, Resume V1, setter/kill, post-point Back, attack error, ace');
-      console.log(`PASS: two Undo/Redo levels, new-event invalidation, remount reset, visible and stored score, ${generated.length} generated event IDs`);
-      console.log('PASS: archived match switch resets Redo, First Serve Undo/Redo, rotation, timeout Undo/Redo, visible 0:0 and both side-event IDs');
-      console.log('PASS: live autosave failure leaves 0:1 visible and 0:0 stored, then retry writes one rally with all IDs intact');
+      console.log(
+        JSON.stringify({
+          serve: afterServe,
+          recycle,
+          resumed: beforeKill,
+          won: won.events,
+          afterReplayAndAce: end.events,
+          finalPoints: [0, 2],
+        }),
+      );
+      console.log(
+        'PASS: reception, recycle, in-rally Back, Resume V1, setter/kill, post-point Back, attack error, ace',
+      );
+      console.log(
+        `PASS: two Undo/Redo levels, new-event invalidation, remount reset, visible and stored score, ${generated.length} generated event IDs`,
+      );
+      console.log(
+        'PASS: archived match switch resets Redo, First Serve Undo/Redo, rotation, timeout Undo/Redo, visible 0:0 and both side-event IDs',
+      );
+      console.log(
+        'PASS: live autosave failure leaves 0:1 visible and 0:0 stored, then retry writes one rally with all IDs intact',
+      );
     }
   }
 
@@ -404,9 +455,12 @@ async function check() {
   assert.equal(batched.attempts.length, 1);
   assert.deepEqual(batched.successful, batched.attempts);
   const twoRotations = await state();
-  expectEvents(twoRotations.events, [{ kind: 'rotate', delta: 1 }, { kind: 'rotate', delta: 1 }]);
+  expectEvents(twoRotations.events, [
+    { kind: 'rotate', delta: 1 },
+    { kind: 'rotate', delta: 1 },
+  ]);
 
-  const rotate = 'button[aria-label="Rotate forward"]';
+  const rotate = '[data-court-bar="own"] button[aria-label^="+1 "]';
   await evaluate('rallyCheck.then(check => check.failWrites(true))');
   await tap(rotate);
   await until(`!!(${element('[role="alert"] button')})`);
@@ -425,7 +479,10 @@ async function check() {
   assert.deepEqual(firstFailure.events.slice(0, 2), twoRotations.events);
   assert.equal(firstFailure.events.length, 3);
   assert.deepEqual(secondFailure.events.slice(0, 3), firstFailure.events);
-  expectEvents(secondFailure.events, Array.from({ length: 4 }, () => ({ kind: 'rotate', delta: 1 })));
+  expectEvents(
+    secondFailure.events,
+    Array.from({ length: 4 }, () => ({ kind: 'rotate', delta: 1 })),
+  );
   assert.equal(recovered.attempts[3], recovered.attempts[2]);
   assert.equal(recovered.successful[1], recovered.attempts[2]);
   console.log('PASS: StrictMode mount, two batched actions, two failures with new actions, and byte-identical retry');
@@ -468,7 +525,7 @@ async function check() {
   await saved('s => s.lastRally?.pending?.step === "our_attack"');
   const afterReload = await state();
   assert.deepEqual(afterReload.lastRally.pending, paused.pending);
-  const attack = afterReload.events.filter(event => event.kind === 'stat' && event.skill === 'attack');
+  const attack = afterReload.events.filter((event) => event.kind === 'stat' && event.skill === 'attack');
   assert.equal(attack.length, 1);
   assert.equal(attack[0].playerId, 'B');
   await score(1, 0);
@@ -482,7 +539,7 @@ async function check() {
   const archivedResume = '[data-recent]:not([data-current]) [data-recent-resume]';
   const activeDelete = '[data-recent][data-current] [data-recent-delete]';
   const bytes = () => evaluate('rallyCheck.then(check => check.matchBytes())');
-  const switchMatch = async id => {
+  const switchMatch = async (id) => {
     await tap(archivedResume);
     await tap(confirmButton, 'Resume');
     await saved(`s => s.matchId === ${JSON.stringify(id)}`);
@@ -491,11 +548,17 @@ async function check() {
   await evaluate("rallyCheck.then(check => check.start('en', false))");
   const original = await state();
   await switchMatch('synthetic-archive');
-  assert.deepEqual((await state()).archivedMatches.map(match => match.id), ['synthetic-r3a']);
+  assert.deepEqual(
+    (await state()).archivedMatches.map((match) => match.id),
+    ['synthetic-r3a'],
+  );
   await tap('[data-nav="home"]');
   await switchMatch('synthetic-r3a');
   const returned = await state();
-  assert.deepEqual(returned.archivedMatches.map(match => match.id), ['synthetic-archive']);
+  assert.deepEqual(
+    returned.archivedMatches.map((match) => match.id),
+    ['synthetic-archive'],
+  );
   assert.deepEqual(returned.events, original.events);
   assert.deepEqual(returned.lineups, original.lineups);
   assert.equal(returned.opponentName, original.opponentName);
@@ -518,7 +581,10 @@ async function check() {
   await switchMatch('synthetic-archive');
   assert.equal((await writes()).successful.length, 1);
   assert.deepEqual(await legacy(), { bytes: legacySource, attempts: ['[]'] });
-  assert.deepEqual((await state()).archivedMatches.map(match => match.id), ['synthetic-r3a']);
+  assert.deepEqual(
+    (await state()).archivedMatches.map((match) => match.id),
+    ['synthetic-r3a'],
+  );
   await tap('[data-nav="home"]');
   await tap('button', 'Retry cleanup');
   assert.deepEqual(await legacy(), { bytes: legacySource, attempts: ['[]', '[]'] });
@@ -542,8 +608,13 @@ async function check() {
   const deleteWrites = await writes();
   assert.equal(deleteWrites.attempts.length - beforeDeleteWrites.attempts.length, 2);
   assert.equal(deleteWrites.successful.length - beforeDeleteWrites.successful.length, 1);
-  assert.deepEqual((await state()).archivedMatches.map(match => match.id), ['synthetic-r3a']);
-  console.log('PASS: legacy adoption failure, canonical adoption before cleanup, failed/successful cleanup retry and failed/successful deletion');
+  assert.deepEqual(
+    (await state()).archivedMatches.map((match) => match.id),
+    ['synthetic-r3a'],
+  );
+  console.log(
+    'PASS: legacy adoption failure, canonical adoption before cleanup, failed/successful cleanup retry and failed/successful deletion',
+  );
 
   await evaluate("rallyCheck.then(check => check.start('en', false, false, 'completed'))");
   assert.equal(await evaluate(`!!(${element(archivedResume)})`), false);
@@ -593,15 +664,21 @@ async function check() {
   assert.equal(prepared.opponentName, draft.manualOpponent);
   assert.equal(prepared.creationDraft, undefined);
   assert.deepEqual(prepared.events, []);
-  assert.deepEqual(prepared.archivedMatches.map(match => match.id), [existing.matchId, 'synthetic-archive']);
+  assert.deepEqual(
+    prepared.archivedMatches.map((match) => match.id),
+    [existing.matchId, 'synthetic-archive'],
+  );
   const creationWrites = await writes();
   assert.equal(creationWrites.attempts.length, 3);
   assert.equal(creationWrites.successful.length, 2);
-  console.log('PASS: separate unfinished setup, rejected invalid details, failed confirmation and one successful write on repeated confirmation');
+  console.log(
+    'PASS: separate unfinished setup, rejected invalid details, failed confirmation and one successful write on repeated confirmation',
+  );
 
   const roster = '[aria-labelledby="live-roster-title"]';
   const rosterStatus = roster + ' [role="status"]';
-  const rosterSaved = () => until(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent === "Roster saved"`);
+  const rosterSaved = () =>
+    until(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent === "Roster saved"`);
   const plus = roster + ' button[aria-label="+"]';
   await evaluate("rallyCheck.then(check => check.start('en', false))");
   await tap('[data-resume-btn]');
@@ -627,7 +704,10 @@ async function check() {
   await evaluate('rallyCheck.then(check => check.failWrites(true))');
   await tap(plus);
   await until(`!!(${element(roster + ' button', 'Retry')})`);
-  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent`), 'Roster not saved');
+  assert.equal(
+    await evaluate(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent`),
+    'Roster not saved',
+  );
   assert.equal(await bytes(), eightBytes);
   const failedRoster = await writes();
   assert.equal(failedRoster.attempts.length, 3);
@@ -648,13 +728,21 @@ async function check() {
   const externalWrites = await writes();
   await tap(plus);
   await until(`!!(${element(roster + ' button', 'Retry')})`);
-  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent`), 'Roster not saved');
+  assert.equal(
+    await evaluate(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent`),
+    'Roster not saved',
+  );
   await tap(roster + ' button', 'Retry');
   await until(`!!(${element(roster + ' button', 'Retry')})`);
-  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent`), 'Roster not saved');
+  assert.equal(
+    await evaluate(`document.querySelector(${JSON.stringify(rosterStatus)})?.textContent`),
+    'Roster not saved',
+  );
   assert.equal(await bytes(), externalBytes);
   assert.deepEqual(await writes(), externalWrites);
-  console.log('PASS: App roster expected snapshots, no-op, two saves in one batch, quota/retry and external stale write protection');
+  console.log(
+    'PASS: App roster expected snapshots, no-op, two saves in one batch, quota/retry and external stale write protection',
+  );
 
   const confirmation = await page('Page.navigate', { url: origin + '/tests/browser/ids-146-set-end.html' });
   assert.equal(confirmation.errorText, undefined);
@@ -686,7 +774,7 @@ async function check() {
 
 // IDS-156 R5a AK3–5/7: drive the real Setup and assert its persistence boundaries.
 async function checkSetup({ page, evaluate, until, tap, state, writes }) {
-  const fixtureCall = expression => evaluate('rallyCheck.then(check => ' + expression + ')');
+  const fixtureCall = (expression) => evaluate('rallyCheck.then(check => ' + expression + ')');
   const matchBytes = () => fixtureCall('check.matchBytes()');
   const teamWrites = () => fixtureCall('check.teamWrites()');
   const ownSelect = '[data-team-select="own"]';
@@ -696,26 +784,29 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   const actions = '[data-setup-actions] button';
   const goToRoster = () => tap('[data-setup-go]');
   const home = () => tap('[data-pause-home]');
-  const back = step => tap(actions, step);
-  const select = (selector, value) => evaluate(`(() => {
+  const back = (step) => tap(actions, step);
+  const select = (selector, value) =>
+    evaluate(`(() => {
     const select = document.querySelector(${JSON.stringify(selector)});
     select.value = ${JSON.stringify(value)};
     if (!select.value) throw new Error('Missing Setup option');
     select.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
-  const input = (selector, value) => evaluate(`(() => {
+  const input = (selector, value) =>
+    evaluate(`(() => {
     const field = document.querySelector(${JSON.stringify(selector)});
     field.focus();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(value)});
     field.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
-  const value = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).value`);
+  const value = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).value`);
   const scout = () => tap('[data-setup] input[type="checkbox"]');
   const start = async () => {
     await fixtureCall('check.startSetup()');
     await tap('[data-new-match]');
   };
-  const opponentNames = () => evaluate('[...document.querySelectorAll("[data-opponent-roster] [data-roster-name]")].map(field => field.value)');
+  const opponentNames = () =>
+    evaluate('[...document.querySelectorAll("[data-opponent-roster] [data-roster-name]")].map(field => field.value)');
   const ownPlayer = '[data-roster-row="own-1"] [data-roster-name]';
   const assertUnwritten = async () => assert.deepEqual(await writes(), { attempts: [], successful: [] });
 
@@ -749,7 +840,10 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   await back('Match details');
   await select(ownSelect, 'other');
   await until(`!!document.querySelector('${confirmation}')`);
-  assert.equal(await evaluate(`document.elementFromPoint(4, 4) === document.querySelector('${confirmation}').parentElement`), true);
+  assert.equal(
+    await evaluate(`document.elementFromPoint(4, 4) === document.querySelector('${confirmation}').parentElement`),
+    true,
+  );
   await page('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, x: 4, y: 4 });
   await page('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, x: 4, y: 4 });
   await until(`!document.querySelector('${confirmation}')`);
@@ -773,7 +867,9 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   assert.deepEqual(await opponentNames(), ['rival 1', 'rival 2', 'rival 3', 'rival 4', 'rival 5', 'rival 6']);
   await assertUnwritten();
   assert.deepEqual((await teamWrites()).attempts, []);
-  console.log('PASS: Setup team and opponent changes preserve both drafts on Cancel/backdrop and reset dependent rosters on confirmation');
+  console.log(
+    'PASS: Setup team and opponent changes preserve both drafts on Cancel/backdrop and reset dependent rosters on confirmation',
+  );
 
   await start();
   const originalTeams = (await teamWrites()).bytes;
@@ -784,8 +880,11 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   await tap(actions, 'Team roster');
   const newTeam = '[data-opponent-team-roster]';
   await tap(newTeam + ' [data-roster-add]');
-  assert.equal(await evaluate(`[...document.querySelectorAll('${newTeam} ${actions}')]
-    .find(button => button.textContent.trim() === 'Save team').disabled`), true);
+  assert.equal(
+    await evaluate(`[...document.querySelectorAll('${newTeam} ${actions}')]
+    .find(button => button.textContent.trim() === 'Save team').disabled`),
+    true,
+  );
   assert.deepEqual((await teamWrites()).attempts, []);
   await input(newTeam + ' [data-roster-number]', '41');
   await input(newTeam + ' [data-roster-name]', 'New roster player');
@@ -807,10 +906,15 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   assert.equal(added.name, 'Synthetic new opponent');
   assert.equal(added.subLimit, 8);
   assert.equal(added.players.length, 1);
-  assert.deepEqual([added.players[0].number, added.players[0].name, added.players[0].role], ['41', 'New roster player', 'outside']);
+  assert.deepEqual(
+    [added.players[0].number, added.players[0].name, added.players[0].role],
+    ['41', 'New roster player', 'outside'],
+  );
   assert.deepEqual(await opponentNames(), ['New roster player']);
   await assertUnwritten();
-  console.log('PASS: Setup opponent creation blocks invalid roster, retains failed draft, and appends exactly one team on retry');
+  console.log(
+    'PASS: Setup opponent creation blocks invalid roster, retains failed draft, and appends exactly one team on retry',
+  );
 
   await start();
   const beforeRename = (await teamWrites()).bytes;
@@ -821,7 +925,8 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   assert.equal(await evaluate('document.querySelector("#setup-name-error").textContent'), 'Enter a team name.');
   assert.deepEqual((await teamWrites()).attempts, []);
   await input(nameInput, '  Synthetic renamed  ');
-  const enter = isComposing => evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent(
+  const enter = (isComposing) =>
+    evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent(
     'keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: ${isComposing} }
   ))`);
   await enter(true);
@@ -840,9 +945,14 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   await evaluate(`document.querySelector('${nameInput}').focus(); document.querySelector('${nameInput}').blur()`);
   await until('!document.querySelector("#setup-name-error")');
   assert.equal(await value(nameInput), 'Synthetic renamed');
-  assert.deepEqual(await teamWrites(), { bytes: JSON.stringify(expectedTeams), attempts: [expectedTeams, expectedTeams] });
+  assert.deepEqual(await teamWrites(), {
+    bytes: JSON.stringify(expectedTeams),
+    attempts: [expectedTeams, expectedTeams],
+  });
   await assertUnwritten();
-  console.log('PASS: Setup rename rejects blank input, handles composition, and retries the trimmed save after a write failure');
+  console.log(
+    'PASS: Setup rename rejects blank input, handles composition, and retries the trimmed save after a write failure',
+  );
 
   await start();
   await input('[data-setup-opp]', 'Synthetic preparation opponent');
@@ -855,8 +965,10 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   const prepared = await state();
   const preparedBytes = await matchBytes();
   assert.equal(prepared.opponentName, 'Synthetic preparation opponent');
-  assert.deepEqual(prepared.players.map(player => player.name),
-    ['Confirmed roster edit', 'own 2', 'own 3', 'own 4', 'own 5', 'own 6']);
+  assert.deepEqual(
+    prepared.players.map((player) => player.name),
+    ['Confirmed roster edit', 'own 2', 'own 3', 'own 4', 'own 5', 'own 6'],
+  );
   assert.deepEqual(prepared.events, []);
   assert.deepEqual(prepared.lineups, {});
   await tap('[data-set-overview]');
@@ -890,7 +1002,9 @@ async function checkSetup({ page, evaluate, until, tap, state, writes }) {
   assert.equal(pause.attempts.length, 3);
   assert.deepEqual(pause.successful, [preparedBytes, pause.attempts[2]]);
   assert.equal(pause.attempts[1], pause.attempts[2]);
-  console.log('PASS: Setup Back and Home/Retry/Resume retain the incomplete lineup and the confirmed roster without starting play');
+  console.log(
+    'PASS: Setup Back and Home/Retry/Resume retain the incomplete lineup and the confirmed roster without starting play',
+  );
 }
 
 function cleanProfile() {
@@ -947,4 +1061,4 @@ async function run() {
   }
 }
 
-run().catch(error => console.error(error));
+run().catch((error) => console.error(error));
