@@ -36,6 +36,12 @@ The initial inventory at base `a7ebdc37a73afd4dcccff6a6e49dbeb54a142855` covers 
 
 For detailed suppressed diagnostics, run the local ESLint executable with `--format json` and inspect `suppressedMessages`. After correcting a finding, explicitly run `npm run lint -- --prune-suppressions` and review the resulting baseline reduction. Do not regenerate the baseline to accept new findings. Static JSX checks do not prove accessibility of rendered UI; browser checks remain a separate scope.
 
+### Legacy browser harness exception (IDS-205 R15-D1)
+
+The 48 occurrences of `flushSync` in the twelve explicitly named historical browser fixtures were classified as intentional test infrastructure. These fixtures drive React roots using direct browser DOM operations and synchronously inspect the results. [React documents synchronous DOM updates](https://react.dev/reference/react-dom/flushSync) for integrations that require them and [recommends async `act`](https://react.dev/reference/react/act) for new React tests.
+
+The Flat Config disables only `@eslint-react/dom-no-flush-sync` for the twelve exact file paths. Production code and newly added test files retain the rule as an error. The corresponding 48 temporary suppressions were removed (131 ? 83). The existing harness source and assertions are preserved. No new dependencies or other configuration changes are required.
+
 ## Fallow static analysis (IDS-196)
 
 Fallow 3.59.1 is pinned as a local MIT-licensed dev dependency with platform-specific signed binaries from the npm registry. The repository launcher disables telemetry and update checks on all platforms; no cloud, agent installation, AI calls, automatic fixes or extra PR posting permissions are required.
