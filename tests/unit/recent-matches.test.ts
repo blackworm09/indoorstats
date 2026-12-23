@@ -12,22 +12,45 @@ import { attack, makeGame, point } from '../fixtures/game';
 const MATCH = 'indoorstats_match';
 const LEGACY = 'indoorstats_matches';
 const prepared = (id: string): GameState => ({
-  ...makeGame(), matchId: id, teamId: 'own', teamName: 'Synthetic team', opponentName: 'Opponent ' + id, lineups: {},
+  ...makeGame(),
+  matchId: id,
+  teamId: 'own',
+  teamName: 'Synthetic team',
+  opponentName: 'Opponent ' + id,
+  lineups: {},
 });
 const archived = (state: GameState): SavedMatch => ({
-  id: state.matchId!, teamId: state.teamId!, teamName: state.teamName!, savedAt: 1, state,
+  id: state.matchId!,
+  teamId: state.teamId!,
+  teamName: state.teamName!,
+  savedAt: 1,
+  state,
 });
 const ongoing = { ...prepared('running'), lineups: makeGame().lineups, events: [point('recorded', 'own')] };
 const finished = { ...prepared('finished'), sets: { own: 3, opponent: 1 } };
-const renderHome = (state: GameState, matches: SavedMatch[], lifecycleBlocked = false) => renderToStaticMarkup(createElement(Home, {
-  state, matches, lifecycleBlocked,
-  onResume: vi.fn(), onResumeSaved: vi.fn(), onDelete: vi.fn(), onOpen: vi.fn(),
-  onNew: vi.fn(), onTeam: vi.fn(), onHistory: vi.fn(), onSettings: vi.fn(),
-}));
+const renderHome = (state: GameState, matches: SavedMatch[], lifecycleBlocked = false) =>
+  renderToStaticMarkup(
+    createElement(Home, {
+      state,
+      matches,
+      lifecycleBlocked,
+      onResume: vi.fn(),
+      onResumeSaved: vi.fn(),
+      onDelete: vi.fn(),
+      onOpen: vi.fn(),
+      onNew: vi.fn(),
+      onTeam: vi.fn(),
+      onHistory: vi.fn(),
+      onSettings: vi.fn(),
+    }),
+  );
 const rows = (html: string): string[] => html.match(/<li[^>]*data-recent[^]*?<\/li>/g) ?? [];
 
 function syntheticStorage(active: GameState, matches: SavedMatch[], failLegacyCleanup = false) {
-  const values = new Map([[MATCH, JSON.stringify(active)], [LEGACY, JSON.stringify(matches)]]);
+  const values = new Map([
+    [MATCH, JSON.stringify(active)],
+    [LEGACY, JSON.stringify(matches)],
+  ]);
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => {
@@ -48,7 +71,13 @@ describe('IDS-146 A3 Recent Matches and lifecycle entry points', () => {
   it('pins the active prepared match once and shows scores only where available', () => {
     const active = prepared('active');
     const first = prepared('archived');
-    const html = renderHome(active, [archived(active), archived(first), archived(ongoing), archived(finished), archived(prepared('older'))]);
+    const html = renderHome(active, [
+      archived(active),
+      archived(first),
+      archived(ongoing),
+      archived(finished),
+      archived(prepared('older')),
+    ]);
     const [current, saved, live, completed] = rows(html);
     expect(rows(html)).toHaveLength(4);
     expect(current).toContain('data-current');
@@ -120,9 +149,7 @@ describe('IDS-146 A3 Recent Matches and lifecycle entry points', () => {
       ...finished,
       events: [attack('last-kill', 'kill', 'own')],
     };
-    const [current, nonPoint, done] = rows(renderHome(active, [
-      archived(nonScoring), archived(completed),
-    ]));
+    const [current, nonPoint, done] = rows(renderHome(active, [archived(nonScoring), archived(completed)]));
     expect(current).not.toContain('Set score');
     expect(current).not.toMatch(/Set \d+ ·/);
     expect(nonPoint).not.toMatch(/Set \d+ ·/);
@@ -130,7 +157,7 @@ describe('IDS-146 A3 Recent Matches and lifecycle entry points', () => {
     expect(done).toContain('3–1');
   });
 
-  it.each([ongoing, finished])('keeps the existing current match above the archive', active => {
+  it.each([ongoing, finished])('keeps the existing current match above the archive (case %#)', (active) => {
     const html = renderHome(active, [archived(prepared('other'))]);
     const [row] = rows(html);
     expect(row).toContain('Current match');
@@ -145,35 +172,45 @@ describe('IDS-146 A3 Recent Matches and lifecycle entry points', () => {
     expect(row.match(/<button\b/g)).toHaveLength(3);
     expect(row).not.toMatch(/<button\b(?:(?!<\/button>)[\s\S])*<button\b/);
     expect(row).toMatch(/<button[^>]*data-recent-open[^>]*>/);
-    expect(row).toMatch(/<button[^>]*disabled=""[^>]*data-recent-resume[^>]*aria-label="Spiel fortsetzen · Synthetic team · Opponent running/);
-    expect(row).toMatch(/<button[^>]*disabled=""[^>]*data-recent-delete[^>]*aria-label="Spiel löschen · Synthetic team · Opponent running/);
+    expect(row).toMatch(
+      /<button[^>]*disabled=""[^>]*data-recent-resume[^>]*aria-label="Spiel fortsetzen · Synthetic team · Opponent running/,
+    );
+    expect(row).toMatch(
+      /<button[^>]*disabled=""[^>]*data-recent-delete[^>]*aria-label="Spiel löschen · Synthetic team · Opponent running/,
+    );
   });
 
-  it.each([false, true])('offers direct Resume in a saved set break after reload and archive adoption (scouting: %s)', scout => {
-    const active: GameState = {
-      ...ongoing, matchId: 'between', oppScout: scout, sets: { own: 1, opponent: 0 },
-      events: Array.from({ length: 25 }, (_, index) => point('first-set-' + index, 'own')),
-      setHistory: [{ own: 25, opponent: 0 }],
-    };
-    const away = prepared('another');
-    syntheticStorage(active, [archived(away)]);
-    const before = openLocalData();
-    const [current] = rows(renderHome(before.active!, before.matches));
-    expect(current).toMatch(/data-current[^]*?data-recent-resume[^>]*aria-label="Resume match/);
-    expect(current).toContain('Set score · 1–0');
-    expect(before.active?.lineups[2]).toBeUndefined();
+  it.each([false, true])(
+    'offers direct Resume in a saved set break after reload and archive adoption (scouting: %s)',
+    (scout) => {
+      const active: GameState = {
+        ...ongoing,
+        matchId: 'between',
+        oppScout: scout,
+        sets: { own: 1, opponent: 0 },
+        events: Array.from({ length: 25 }, (_, index) => point('first-set-' + index, 'own')),
+        setHistory: [{ own: 25, opponent: 0 }],
+      };
+      const away = prepared('another');
+      syntheticStorage(active, [archived(away)]);
+      const before = openLocalData();
+      const [current] = rows(renderHome(before.active!, before.matches));
+      expect(current).toMatch(/data-current[^]*?data-recent-resume[^>]*aria-label="Resume match/);
+      expect(current).toContain('Set score · 1–0');
+      expect(before.active?.lineups[2]).toBeUndefined();
 
-    expect(before.resumeArchivedMatch(away.matchId!)).toEqual({ ok: true, cleanupPending: false });
-    const reload = openLocalData();
-    const paused = rows(renderHome(reload.active!, reload.matches)).find(row => row.includes('Opponent running'));
-    expect(paused).toContain('data-recent-resume');
-    expect(reload.resumeArchivedMatch(active.matchId!)).toEqual({ ok: true, cleanupPending: false });
-    const resumed = openLocalData();
-    expect(resumed.active).toEqual(active);
-    expect(resumed.active?.lineups[2]).toBeUndefined();
-    expect(initialPreparationStep(resumed.active!)).toBe('own');
-    expect(rows(renderHome(resumed.active!, resumed.matches))[0]).toContain('data-recent-resume');
-  });
+      expect(before.resumeArchivedMatch(away.matchId!)).toEqual({ ok: true, cleanupPending: false });
+      const reload = openLocalData();
+      const paused = rows(renderHome(reload.active!, reload.matches)).find((row) => row.includes('Opponent running'));
+      expect(paused).toContain('data-recent-resume');
+      expect(reload.resumeArchivedMatch(active.matchId!)).toEqual({ ok: true, cleanupPending: false });
+      const resumed = openLocalData();
+      expect(resumed.active).toEqual(active);
+      expect(resumed.active?.lineups[2]).toBeUndefined();
+      expect(initialPreparationStep(resumed.active!)).toBe('own');
+      expect(rows(renderHome(resumed.active!, resumed.matches))[0]).toContain('data-recent-resume');
+    },
+  );
 
   it('keeps an empty home and completed matches free of Resume actions', () => {
     const empty = { ...prepared('empty'), matchId: undefined, opponentName: '' };
@@ -202,10 +239,10 @@ describe('IDS-146 A3 Recent Matches and lifecycle entry points', () => {
     const local = openLocalData();
     expect(local.resumeArchivedMatch('scouted')).toEqual({ ok: true, cleanupPending: true });
     expect(initialPreparationStep(local.active!)).toBe('opponent');
-    expect(local.matches.map(match => match.id)).toEqual(['original']);
+    expect(local.matches.map((match) => match.id)).toEqual(['original']);
     const html = renderToStaticMarkup(createElement(App, { local, testTeamInitialization: 'ready' }));
     expect(html).toContain('The match was recovered. Cleanup of the old copy is still pending.');
     expect(html).toContain('Retry cleanup');
-    expect(rows(html).filter(row => row.includes('Opponent scouted'))).toHaveLength(1);
+    expect(rows(html).filter((row) => row.includes('Opponent scouted'))).toHaveLength(1);
   });
 });
