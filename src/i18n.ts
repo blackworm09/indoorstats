@@ -25,7 +25,7 @@ export function t(s: string, vars?: Record<string, string | number>): string {
   return out;
 }
 
-export const DE: Record<string, string> = {
+const DE: Record<string, string> = {
   'Add point to {team}': 'Punkt für {team} hinzufügen',
   'Remove point from {team}': 'Punkt von {team} abziehen',
   'Manually added point': 'Manuell hinzugefügter Punkt',

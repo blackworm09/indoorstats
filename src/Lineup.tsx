@@ -9,7 +9,6 @@ import {
   SetLineup,
   type LiberoMode,
   type StartingLineupEditor,
-  type PendingLiberoReplacement,
   type LiberoPhase,
   type OwnLineupDraft,
 } from './types';

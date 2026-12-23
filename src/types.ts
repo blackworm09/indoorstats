@@ -37,7 +37,8 @@ export type ScaleCode = '=' | '/' | '-' | '!' | '+' | '#';
 export type AttackCode = 'err' | 'blk' | 'play' | 'rec' | 'kill';
 export type RatingCode = ScaleCode | AttackCode;
 
-export type PointReason = 'opp_attack_point' | 'opp_ace' | 'opp_attack_error' | 'opp_serve_error' | 'opp_blocked' | 'own_error' | 'other';
+export type PointReason =
+  'opp_attack_point' | 'opp_ace' | 'opp_attack_error' | 'opp_serve_error' | 'opp_blocked' | 'own_error' | 'other';
 
 export interface PointEvent {
   kind: 'point';
@@ -48,11 +49,11 @@ export interface PointEvent {
   reason?: PointReason;
   manual?: boolean; // IDS-138: score-only addition, no rally winner
   playerId?: string; // own_error: who made the unforced error
-  oppNum?: string;   // their fault: jersey number of the opponent who made it, if known
+  oppNum?: string; // their fault: jersey number of the opponent who made it, if known
   timestamp: number;
 }
 
-export interface ScoreCorrectionEvent {
+interface ScoreCorrectionEvent {
   kind: 'scoreCorrection';
   id: string;
   rallyId?: never;
@@ -124,7 +125,12 @@ export type OpponentRosterPlayer = Pick<Player, 'id' | 'number' | 'name' | 'role
 export type OppCat = 'OH' | 'OPP' | 'MB' | 'PIPE' | 'S'; // who attacked: front OH, OPP, MB, back-row OH (pipe), setter dump
 export const OPP_DEFAULT_ROLES: OppRole[] = ['S', 'OH', 'MB', 'OPP', 'OH', 'MB']; // P1..P6
 // Libero: one for the whole set, or two by phase (rec = when they receive, i.e. we serve; def = when they serve)
-export interface OppLibero { mode: 'none' | 'one' | 'two'; rec: string; def: string; replaces: number[] } // replaces = starting slots (0-5)
+export interface OppLibero {
+  mode: 'none' | 'one' | 'two';
+  rec: string;
+  def: string;
+  replaces: number[];
+} // replaces = starting slots (0-5)
 // Slot i is P(i+1) at capture. An absent capture preserves legacy Live replay.
 export interface OppLineup {
   nums: string[];
@@ -135,29 +141,80 @@ export interface OppLineup {
 }
 
 export interface OppAttackEvent {
-  kind: 'oppAttack'; id: string; rallyId?: string; set: number;
-  slot: number | null; num: string; cat: OppCat | null; // null = attacker not tapped
-  rot: number | null;          // their rotation (setter's position)
-  code: AttackCode;            // their attack result
-  pass?: ScaleCode | null;     // their reception, if this is the first attack after it
+  kind: 'oppAttack';
+  id: string;
+  rallyId?: string;
+  set: number;
+  slot: number | null;
+  num: string;
+  cat: OppCat | null; // null = attacker not tapped
+  rot: number | null; // their rotation (setter's position)
+  code: AttackCode; // their attack result
+  pass?: ScaleCode | null; // their reception, if this is the first attack after it
   timestamp: number;
 }
 // Their sub: slot gets a new number (fix = the number was unknown, not a real sub)
-export interface OppSubEvent { kind: 'oppSub'; id: string; rallyId?: string; set: number; slot: number; num: string; role: OppRole; fix?: boolean; liberoRests?: boolean; timestamp: number }
-export interface OppRotateEvent { kind: 'oppRotate'; id: string; rallyId?: string; set: number; delta: number; timestamp: number }
-export interface OppLiberoEvent { kind: 'oppLibero'; id: string; rallyId?: string; set: number; libero: OppLibero; liberoRests?: boolean; timestamp: number }
+export interface OppSubEvent {
+  kind: 'oppSub';
+  id: string;
+  rallyId?: string;
+  set: number;
+  slot: number;
+  num: string;
+  role: OppRole;
+  fix?: boolean;
+  liberoRests?: boolean;
+  timestamp: number;
+}
+interface OppRotateEvent {
+  kind: 'oppRotate';
+  id: string;
+  rallyId?: string;
+  set: number;
+  delta: number;
+  timestamp: number;
+}
+export interface OppLiberoEvent {
+  kind: 'oppLibero';
+  id: string;
+  rallyId?: string;
+  set: number;
+  libero: OppLibero;
+  liberoRests?: boolean;
+  timestamp: number;
+}
 
 // IDS-161: opponent rotation observed without a lineup. Absolute values after the observation:
 // rotation = position of their setter now, double = their double switch is on.
-export interface OppLightEvent { kind: 'oppLight'; id: string; rallyId?: string; set: number; rotation: number | null; double: boolean; timestamp: number }
+interface OppLightEvent {
+  kind: 'oppLight';
+  id: string;
+  rallyId?: string;
+  set: number;
+  rotation: number | null;
+  double: boolean;
+  timestamp: number;
+}
 
-export type MatchEvent = StatEvent | PointEvent | ScoreCorrectionEvent | SubEvent | LiberoEvent | RotateEvent | TimeoutEvent | OppAttackEvent | OppSubEvent | OppRotateEvent | OppLiberoEvent | OppLightEvent;
+export type MatchEvent =
+  | StatEvent
+  | PointEvent
+  | ScoreCorrectionEvent
+  | SubEvent
+  | LiberoEvent
+  | RotateEvent
+  | TimeoutEvent
+  | OppAttackEvent
+  | OppSubEvent
+  | OppRotateEvent
+  | OppLiberoEvent
+  | OppLightEvent;
 
 // Starting lineup for one set. positions[0] = P1 ... positions[5] = P6
 export interface SetLineup {
   positions: (string | null)[];
-  liberoId: string | null;        // receive libero (or the only libero)
-  libero2Id?: string | null;      // defence libero: comes in when we serve. Unset = one libero all set
+  liberoId: string | null; // receive libero (or the only libero)
+  libero2Id?: string | null; // defence libero: comes in when we serve. Unset = one libero all set
   liberoReplaces: string[];
   firstServe: TeamSide | null;
 }
@@ -175,7 +232,7 @@ export interface PendingRally {
   history: { step: RallyStep; actionCount: number; trailCount?: number }[];
 }
 
-export type TrackMode = 'rally' | 'quick';
+type TrackMode = 'rally' | 'quick';
 
 export interface GameState {
   resume?: MatchResume;
@@ -196,14 +253,21 @@ export interface GameState {
   templateLineup?: SetLineup | null; // last used lineup retained in stored match state
   teamId?: string;
   alertLog?: AlertLogEntry[]; // every time an alert showed up on the live screen
-  oppRoster?: OpponentRosterPlayer[];        // undefined = legacy opponent input
-  oppScout?: boolean;                       // opponent scouting is on for this match
-  oppLineups?: Record<number, OppLineup>;    // their captured lineup per set
+  oppRoster?: OpponentRosterPlayer[]; // undefined = legacy opponent input
+  oppScout?: boolean; // opponent scouting is on for this match
+  oppLineups?: Record<number, OppLineup>; // their captured lineup per set
   oppStartRotations?: Record<number, number>; // IDS-161: their starting rotation per set, without a lineup
   lastRally?: { set: number; rallyId: string; pending: PendingRally } | null; // state before the final tap of the last rally (Back reopens it)
 }
 
-export interface AlertLogEntry { id: string; set: number; time: number; own: number; opponent: number; text: string }
+interface AlertLogEntry {
+  id: string;
+  set: number;
+  time: number;
+  own: number;
+  opponent: number;
+  text: string;
+}
 
 // Buttons in quick-tap mode
 export const SKILLS_BY_ROLE: Record<Role, Skill[]> = {
@@ -226,15 +290,43 @@ export const REPORT_SKILLS_BY_ROLE: Record<Role, Skill[]> = {
 export const SKILL_LABEL: Record<Skill, string> = { serve: 'Serve', attack: 'Attack', pass: 'Pass', set: 'Assist' };
 export const SKILL_SHORT: Record<Skill, string> = { serve: 'SRV', attack: 'ATK', pass: 'PAS', set: 'SET' };
 export const GRADE_LABEL: Record<Grade, string> = { minus: '−', zero: '0', plus: '#' };
-export const ROLE_LABEL: Record<Role, string> = { outside: 'Outside', middle: 'Middle', opposite: 'Opposite', setter: 'Setter', libero: 'Libero' };
-export const ROLE_SHORT: Record<Role, string> = { outside: 'OH', middle: 'MB', opposite: 'OPP', setter: 'S', libero: 'L' };
+export const ROLE_LABEL: Record<Role, string> = {
+  outside: 'Outside',
+  middle: 'Middle',
+  opposite: 'Opposite',
+  setter: 'Setter',
+  libero: 'Libero',
+};
+export const ROLE_SHORT: Record<Role, string> = {
+  outside: 'OH',
+  middle: 'MB',
+  opposite: 'OPP',
+  setter: 'S',
+  libero: 'L',
+};
 export const ROLES: Role[] = ['outside', 'middle', 'opposite', 'setter', 'libero'];
 
 // Court layout as seen from behind our baseline: front row P4 P3 P2, back row P5 P6 P1
-export const COURT_LAYOUT: number[][] = [[4, 3, 2], [5, 6, 1]];
+export const COURT_LAYOUT: number[][] = [
+  [4, 3, 2],
+  [5, 6, 1],
+];
 
-export interface Team { id: string; name: string; players: Player[]; subLimit: number; lastLineup?: SetLineup | null; isDefault?: boolean }
-export interface SavedMatch { id: string; teamId: string | null; teamName: string; savedAt: number; state: GameState }
+export interface Team {
+  id: string;
+  name: string;
+  players: Player[];
+  subLimit: number;
+  lastLineup?: SetLineup | null;
+  isDefault?: boolean;
+}
+export interface SavedMatch {
+  id: string;
+  teamId: string | null;
+  teamName: string;
+  savedAt: number;
+  state: GameState;
+}
 
 // IDS-146 A2.1: editor-only phase assignment; persisted lineup formats are unchanged.
 export type LiberoPhase = 'rec' | 'def';
@@ -268,16 +360,34 @@ export type RosterDraft = {
 
 export type OwnLineupDraft = { lineup: SetLineup; editor: StartingLineupEditor };
 export type OppLineupDraft = {
-  lineup: OppLineup; slot: number | null; number: string; liberoNumber: string;
-  pending: string | null; phase: LiberoPhase | null; reapplyReplacements: boolean;
+  lineup: OppLineup;
+  slot: number | null;
+  number: string;
+  liberoNumber: string;
+  pending: string | null;
+  phase: LiberoPhase | null;
+  reapplyReplacements: boolean;
 };
 
 export type SetupDraft = {
-  id: string; step: number; pick: string; scouting: boolean; date: string;
-  manualOpponent: string | null; opponentChoice: string; newOpponentName: string; acceptedNewName: string;
-  teamRoster: Player[]; pool: Player[]; selected: string[]; nameDraft: string | null;
-  opponent: OpponentDraft; opponentDirty: boolean; pendingOpponentLibero?: OpponentRosterPlayer;
-  own?: OwnLineupDraft; opponentEditor?: OppLineupDraft;
+  id: string;
+  step: number;
+  pick: string;
+  scouting: boolean;
+  date: string;
+  manualOpponent: string | null;
+  opponentChoice: string;
+  newOpponentName: string;
+  acceptedNewName: string;
+  teamRoster: Player[];
+  pool: Player[];
+  selected: string[];
+  nameDraft: string | null;
+  opponent: OpponentDraft;
+  opponentDirty: boolean;
+  pendingOpponentLibero?: OpponentRosterPlayer;
+  own?: OwnLineupDraft;
+  opponentEditor?: OppLineupDraft;
   preparationSide?: PreparedDraft['side'];
 };
 
@@ -293,7 +403,10 @@ export type RallySelection = {
   opponent: { key: string; slot: number | 'libero'; num: string; receiving: boolean } | null;
 };
 export type OpponentSetupResume = {
-  kind: 'opponent-setup'; roster: OpponentDraft; lineup?: OppLineupDraft; step?: 'roster' | 'lineup';
+  kind: 'opponent-setup';
+  roster: OpponentDraft;
+  lineup?: OppLineupDraft;
+  step?: 'roster' | 'lineup';
 };
 export type LiveEditorDraft =
   | { kind: 'roster'; draft: RosterDraft }
@@ -302,7 +415,10 @@ export type LiveEditorDraft =
   | OpponentSetupResume;
 
 export type AnalysisLocation = {
-  page: 'analysis'; mode: 'quick' | 'detail'; filter: number | null; betweenSets: boolean;
+  page: 'analysis';
+  mode: 'quick' | 'detail';
+  filter: number | null;
+  betweenSets: boolean;
   selection?: RallySelection;
 };
 export type ResumeLocation =
@@ -311,7 +427,11 @@ export type ResumeLocation =
   | { page: 'live'; selection?: RallySelection; editor?: LiveEditorDraft; analysis?: AnalysisLocation }
   | AnalysisLocation;
 export type MatchResume = {
-  version: 1; matchId: string | null; set: number; location: ResumeLocation; review?: AnalysisLocation;
+  version: 1;
+  matchId: string | null;
+  set: number;
+  location: ResumeLocation;
+  review?: AnalysisLocation;
 };
 
 export type LiveResumeLocation = Extract<ResumeLocation, { page: 'live' }>;

@@ -2,7 +2,7 @@ import type { GameState, MatchEvent, Player, Skill, StatEvent } from './types';
 import { courtState, pointLog } from './court';
 import { setterPositions } from './setterLineup';
 
-export interface SkillLine {
+interface SkillLine {
   minus: number;
   zero: number;
   plus: number;
@@ -15,13 +15,16 @@ const emptyLine = (): SkillLine => ({ minus: 0, zero: 0, plus: 0, total: 0, recy
 
 function finish(line: SkillLine, skill: Skill): SkillLine {
   line.total = line.minus + line.zero + line.plus;
-  if (line.total === 0) { line.value = null; return line; }
+  if (line.total === 0) {
+    line.value = null;
+    return line;
+  }
   // Assist rate for setters: kills set / attempts set. Everything else: (# − −) / total
   line.value = skill === 'set' ? line.plus / line.total : (line.plus - line.minus) / line.total;
   return line;
 }
 
-export interface PlayerStats {
+interface PlayerStats {
   player: Player;
   serve: SkillLine;
   attack: SkillLine;
@@ -60,11 +63,24 @@ export function countedSetIds(state: GameState): Set<string> {
   for (const { attack, pass, index } of receptionAttacks(state.events)) {
     if (!(pass.code === '#' || pass.code === '+' || (!pass.code && pass.grade === 'plus'))) continue;
     const credit = state.events[index - 1];
-    if (credit?.kind !== 'stat' || credit.skill !== 'set' || credit.set !== attack.set || credit.rallyId !== attack.rallyId
-      || credit.playerId === attack.playerId || credit.grade !== attack.grade
-      || (credit.code && attack.code && credit.code !== attack.code)) continue;
+    if (
+      credit?.kind !== 'stat' ||
+      credit.skill !== 'set' ||
+      credit.set !== attack.set ||
+      credit.rallyId !== attack.rallyId ||
+      credit.playerId === attack.playerId ||
+      credit.grade !== attack.grade ||
+      (credit.code && attack.code && credit.code !== attack.code)
+    )
+      continue;
     const earlier = state.events[index - 2];
-    if (earlier?.kind === 'stat' && earlier.skill === 'set' && earlier.set === attack.set && earlier.rallyId === attack.rallyId) continue;
+    if (
+      earlier?.kind === 'stat' &&
+      earlier.skill === 'set' &&
+      earlier.set === attack.set &&
+      earlier.rallyId === attack.rallyId
+    )
+      continue;
     const court = courtState(state, attack.set, index);
     const setters = setterPositions(state, court.positions);
     if (setters.length > 1 || (court.hasLineup && !court.positions.includes(credit.playerId))) continue;
@@ -77,14 +93,23 @@ export function countedSetIds(state: GameState): Set<string> {
 // set = null means whole match
 export function calculateStats(state: GameState, set: number | null) {
   const stats: Record<string, PlayerStats> = {};
-  state.players.forEach(p => {
+  state.players.forEach((p) => {
     stats[p.id] = { player: p, serve: emptyLine(), attack: emptyLine(), pass: emptyLine(), set: emptyLine() };
   });
   const team = { serve: emptyLine(), attack: emptyLine(), pass: emptyLine(), set: emptyLine() };
-  const opponent = { opp_attack_point: 0, opp_ace: 0, opp_attack_error: 0, opp_serve_error: 0, opp_blocked: 0, own_error: 0, other_us: 0, other_them: 0 };
+  const opponent = {
+    opp_attack_point: 0,
+    opp_ace: 0,
+    opp_attack_error: 0,
+    opp_serve_error: 0,
+    opp_blocked: 0,
+    own_error: 0,
+    other_us: 0,
+    other_them: 0,
+  };
   const sets = countedSetIds(state);
 
-  state.events.forEach(e => {
+  state.events.forEach((e) => {
     if (set !== null && e.set !== set) return;
     if (e.kind === 'point') {
       if (e.manual) return;
@@ -99,10 +124,13 @@ export function calculateStats(state: GameState, set: number | null) {
     if (!ps) return;
     ps[e.skill][e.grade]++;
     team[e.skill][e.grade]++;
-    if (e.recycle) { ps[e.skill].recycle++; team[e.skill].recycle++; }
+    if (e.recycle) {
+      ps[e.skill].recycle++;
+      team[e.skill].recycle++;
+    }
   });
 
-  const players = Object.values(stats).map(ps => ({
+  const players = Object.values(stats).map((ps) => ({
     ...ps,
     serve: finish(ps.serve, 'serve'),
     attack: finish(ps.attack, 'attack'),
@@ -122,17 +150,40 @@ export function calculateStats(state: GameState, set: number | null) {
   };
 }
 
-export interface RotationRow { rotation: number; won: number; lost: number; soWon: number; soTotal: number; bpWon: number; bpTotal: number }
+interface RotationRow {
+  rotation: number;
+  won: number;
+  lost: number;
+  soWon: number;
+  soTotal: number;
+  bpWon: number;
+  bpTotal: number;
+}
 
 export function rotationTable(state: GameState, set: number | null): RotationRow[] {
-  const rows: RotationRow[] = [1, 2, 3, 4, 5, 6].map(r => ({ rotation: r, won: 0, lost: 0, soWon: 0, soTotal: 0, bpWon: 0, bpTotal: 0 }));
-  pointLog(state).forEach(pt => {
+  const rows: RotationRow[] = [1, 2, 3, 4, 5, 6].map((r) => ({
+    rotation: r,
+    won: 0,
+    lost: 0,
+    soWon: 0,
+    soTotal: 0,
+    bpWon: 0,
+    bpTotal: 0,
+  }));
+  pointLog(state).forEach((pt) => {
     if (set !== null && pt.set !== set) return;
     if (!pt.rotation) return;
     const row = rows[pt.rotation - 1];
-    if (pt.winner === 'own') row.won++; else row.lost++;
-    if (pt.serving === 'opponent') { row.soTotal++; if (pt.winner === 'own') row.soWon++; }
-    if (pt.serving === 'own') { row.bpTotal++; if (pt.winner === 'own') row.bpWon++; }
+    if (pt.winner === 'own') row.won++;
+    else row.lost++;
+    if (pt.serving === 'opponent') {
+      row.soTotal++;
+      if (pt.winner === 'own') row.soWon++;
+    }
+    if (pt.serving === 'own') {
+      row.bpTotal++;
+      if (pt.winner === 'own') row.bpWon++;
+    }
   });
   return rows;
 }
@@ -140,7 +191,7 @@ export function rotationTable(state: GameState, set: number | null): RotationRow
 // Per player, per court position: efficiency lines for one skill
 export function statsByPosition(state: GameState, playerId: string, set: number | null) {
   const out: Record<number, Record<Skill, SkillLine>> = {};
-  state.events.forEach(e => {
+  state.events.forEach((e) => {
     if (e.kind !== 'stat' || e.playerId !== playerId || !e.pos) return;
     if (set !== null && e.set !== set) return;
     if (!out[e.pos]) out[e.pos] = { serve: emptyLine(), attack: emptyLine(), pass: emptyLine(), set: emptyLine() };
@@ -148,6 +199,6 @@ export function statsByPosition(state: GameState, playerId: string, set: number 
     line[e.grade]++;
     if (e.recycle) line.recycle++;
   });
-  Object.values(out).forEach(bySkill => (Object.keys(bySkill) as Skill[]).forEach(k => finish(bySkill[k], k)));
+  Object.values(out).forEach((bySkill) => (Object.keys(bySkill) as Skill[]).forEach((k) => finish(bySkill[k], k)));
   return out;
 }

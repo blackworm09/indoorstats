@@ -1,7 +1,7 @@
 // IDS-146 RV-B03: real React confirmation handlers with synthetic storage.
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import type { GameState, TeamSide } from '../../src/types';
+import type { GameState } from '../../src/types';
 import { makeGame, point } from '../fixtures/game';
 
 type Score = GameState['sets'];
@@ -19,10 +19,16 @@ const syntheticStorage = {
     memory.set(key, String(value));
     if (key === MATCH) writes++;
   },
-  removeItem: (key: string) => { memory.delete(key); },
-  clear: () => { memory.clear(); },
+  removeItem: (key: string) => {
+    memory.delete(key);
+  },
+  clear: () => {
+    memory.clear();
+  },
   key: (index: number) => [...memory.keys()][index] ?? null,
-  get length() { return memory.size; },
+  get length() {
+    return memory.size;
+  },
 };
 
 const result = document.getElementById('result')!;
@@ -37,14 +43,13 @@ function expect(condition: unknown, message: string): asserts condition {
 
 function visible(selector: string): HTMLElement | undefined {
   return [...mount.querySelectorAll<HTMLElement>(selector)].find(
-    el => el.getClientRects().length > 0 && !el.closest('.hidden'),
+    (el) => el.getClientRects().length > 0 && !el.closest('.hidden'),
   );
 }
 
 function button(selector: string): HTMLButtonElement {
   const el = visible(selector);
-  expect(el instanceof HTMLButtonElement && !el.disabled,
-    'Unavailable button: ' + selector);
+  expect(el instanceof HTMLButtonElement && !el.disabled, 'Unavailable button: ' + selector);
   return el;
 }
 
@@ -60,21 +65,15 @@ function repeat(el: HTMLButtonElement) {
   });
 }
 
-const tick = () => new Promise<void>(
-  resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-);
+const tick = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
-const settle = () => new Promise<void>(
-  resolve => setTimeout(resolve, 450),
-);
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 450));
 
 function fixture(history: Score[], current: Score): GameState {
   const scores = [...history, current];
   const events = scores.flatMap((score, i) => [
-    ...Array.from({ length: score.own }, (_, j) =>
-      point(`s${i + 1}-own-${j}`, 'own', i + 1)),
-    ...Array.from({ length: score.opponent }, (_, j) =>
-      point(`s${i + 1}-opp-${j}`, 'opponent', i + 1)),
+    ...Array.from({ length: score.own }, (_, j) => point(`s${i + 1}-own-${j}`, 'own', i + 1)),
+    ...Array.from({ length: score.opponent }, (_, j) => point(`s${i + 1}-opp-${j}`, 'opponent', i + 1)),
   ]);
 
   const base = makeGame(events);
@@ -95,8 +94,8 @@ function fixture(history: Score[], current: Score): GameState {
     templateLineup: base.lineups[1],
     setHistory: history,
     sets: {
-      own: history.filter(s => s.own > s.opponent).length,
-      opponent: history.filter(s => s.opponent > s.own).length,
+      own: history.filter((s) => s.own > s.opponent).length,
+      opponent: history.filter((s) => s.opponent > s.own).length,
     },
     resume: {
       version: 1,
@@ -115,16 +114,16 @@ function stored(): GameState {
 
 function checkState(own: number, opponent: number, sets: number) {
   const state = stored();
-  expect(state.sets.own === own && state.sets.opponent === opponent,
-    'Wrong stored match result: ' + JSON.stringify(state.sets));
+  expect(
+    state.sets.own === own && state.sets.opponent === opponent,
+    'Wrong stored match result: ' + JSON.stringify(state.sets),
+  );
   expect(state.setHistory.length === sets, 'Wrong set history length');
-  expect(!state.setHistory.some(s => s.own === s.opponent),
-    'Unexpected tied completed set');
+  expect(!state.setHistory.some((s) => s.own === s.opponent), 'Unexpected tied completed set');
 }
 
 function checkDisplayedScore(own: number, opponent: number) {
-  const score = [...mount.querySelectorAll('header .tabular-nums.leading-none')]
-    .map(element => element.textContent);
+  const score = [...mount.querySelectorAll('header .tabular-nums.leading-none')].map((element) => element.textContent);
   expect(score.join(':') === `${own}:${opponent}`, 'Wrong displayed point score: ' + score.join(':'));
 }
 
@@ -135,40 +134,39 @@ async function main() {
 
   const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
   Object.defineProperty(window, 'localStorage', {
-    configurable: true, value: syntheticStorage,
+    configurable: true,
+    value: syntheticStorage,
   });
 
   let root: Root | undefined;
 
   try {
-    expect(window.localStorage === syntheticStorage,
-      'Storage isolation failed');
+    expect(window.localStorage === syntheticStorage, 'Storage isolation failed');
 
-    const [{ default: App }, { openLocalData }, { setLang }] =
-      await Promise.all([
-        import('../../src/App'),
-        import('../../src/storage'),
-        import('../../src/i18n'),
-      ]);
+    const [{ default: App }, { openLocalData }, { setLang }] = await Promise.all([
+      import('../../src/App'),
+      import('../../src/storage'),
+      import('../../src/i18n'),
+    ]);
 
     async function start(lang: 'de' | 'en', history: Score[], score: Score) {
       memory.clear();
       failWrite = false;
       setLang(lang);
 
-      memory.set(MATCH, JSON.stringify({
-        ...fixture(history, score),
-        archivedMatches: [],
-      }));
+      memory.set(
+        MATCH,
+        JSON.stringify({
+          ...fixture(history, score),
+          archivedMatches: [],
+        }),
+      );
 
       const local = openLocalData();
-      expect(!local.invalid && local.isLifecycleCurrent(),
-        'Synthetic fixture rejected');
+      expect(!local.invalid && local.isLifecycleCurrent(), 'Synthetic fixture rejected');
 
       root = createRoot(mount);
-      flushSync(() => root!.render(
-        <App local={local} testTeamInitialization="ready" />,
-      ));
+      flushSync(() => root!.render(<App local={local} testTeamInitialization="ready" />));
 
       await tick();
       click('[data-resume-btn]');
@@ -212,16 +210,14 @@ async function main() {
 
           checkState(2, 0, 2);
           expect(writes === 1, 'Manual confirmation written more than once');
-          expect(stored().setHistory[1].own === 10,
-            'Manual early completion changed score');
+          expect(stored().setHistory[1].own === 10, 'Manual early completion changed score');
           checkDisplayedScore(10, 8);
         },
       },
       {
         name: 'opponent wins deciding fifth set',
         run: async (lang: 'de' | 'en') => {
-          await start(lang, [ownWin, oppWin, ownWin, oppWin],
-            { own: 14, opponent: 16 });
+          await start(lang, [ownWin, oppWin, ownWin, oppWin], { own: 14, opponent: 16 });
 
           repeat(button(auto));
           await tick();
@@ -243,11 +239,9 @@ async function main() {
           click(auto);
           await tick();
 
-          expect(memory.get(MATCH) === before,
-            'Failed write changed stored match');
+          expect(memory.get(MATCH) === before, 'Failed write changed stored match');
           expect(writes === 0, 'Unexpected successful write');
-          expect(visible('[data-nav="track"][aria-current="page"]'),
-            'Navigated away after failed write');
+          expect(visible('[data-nav="track"][aria-current="page"]'), 'Navigated away after failed write');
           checkDisplayedScore(25, 10);
 
           failWrite = false;
@@ -268,8 +262,7 @@ async function main() {
           await start(lang, [ownWin], { own: 25, opponent: 10 });
 
           const oldButton = button(auto);
-          const home = oldButton.parentElement?.parentElement
-            ?.querySelector<HTMLButtonElement>('[data-pause-home]');
+          const home = oldButton.parentElement?.parentElement?.querySelector<HTMLButtonElement>('[data-pause-home]');
 
           expect(home, 'Missing Home action in set confirmation');
 
@@ -320,7 +313,8 @@ async function main() {
       }
     }
 
-    result.textContent = lines.join('\n') +
+    result.textContent =
+      lines.join('\n') +
       `\n\n${pass === 10 && fail === 0 ? 'MANUAL-B03 BROWSER GREEN PASS' : 'STOP'}: ${pass} pass, ${fail} fail`;
   } finally {
     if (root) flushSync(() => root!.unmount());
@@ -332,6 +326,6 @@ async function main() {
   }
 }
 
-main().catch(error => {
+main().catch((error) => {
   result.textContent = 'STOP: ' + String(error);
 });

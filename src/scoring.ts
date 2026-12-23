@@ -23,11 +23,7 @@ export function willFinishMatch(sets: GameState['sets'], winner: TeamSide): bool
   return sets[winner] + 1 >= SETS_TO_WIN;
 }
 
-export function getSetEndWinner(
-  score: GameState['sets'],
-  setNumber: number,
-  matchOver: boolean,
-): TeamSide | null {
+export function getSetEndWinner(score: GameState['sets'], setNumber: number, matchOver: boolean): TeamSide | null {
   if (matchOver || !isSetWon(score, setNumber)) return null;
   return score.own > score.opponent ? 'own' : 'opponent';
 }
@@ -43,10 +39,7 @@ export function completeSet(
   // IDS-146 RV-B03: reject stale or repeated set confirmations.
   if (isMatchOver(state.sets) || s > 5) return state;
 
-  if (expected && (
-    expected.matchId !== (state.matchId ?? null)
-    || expected.set !== s
-  )) return state;
+  if (expected && (expected.matchId !== (state.matchId ?? null) || expected.set !== s)) return state;
 
   const sc = scoreForSet(state.events, s);
   const other: TeamSide = winner === 'own' ? 'opponent' : 'own';
@@ -74,7 +67,7 @@ export function pointWinner(event: MatchEvent): TeamSide | null {
   return event.kind === 'point' ? (event.manual ? null : event.team) : event.kind === 'stat' ? event.point : null;
 }
 
-export function applyScoreEvent(score: { own: number; opponent: number }, event: MatchEvent): void {
+function applyScoreEvent(score: { own: number; opponent: number }, event: MatchEvent): void {
   const winner = pointWinner(event);
   if (winner) score[winner]++;
   if (event.kind === 'point' && event.manual) score[event.team]++;
@@ -92,9 +85,9 @@ export function scoreForSet(events: MatchEvent[], set: number) {
 
 // Which stats end the rally on their own
 export function autoPointFor(skill: Skill, grade: Grade): TeamSide | null {
-  if (skill === 'serve' && grade === 'plus') return 'own';      // ace
+  if (skill === 'serve' && grade === 'plus') return 'own'; // ace
   if (skill === 'serve' && grade === 'minus') return 'opponent'; // serve error
-  if (skill === 'attack' && grade === 'plus') return 'own';     // kill
+  if (skill === 'attack' && grade === 'plus') return 'own'; // kill
   if (skill === 'attack' && grade === 'minus') return 'opponent'; // error / blocked
   return null;
 }
@@ -116,10 +109,13 @@ export function suggestedServer(events: MatchEvent[], set: number): string | nul
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i];
     if (e.set !== set) continue;
-    if (pointWinner(e)) { lastRallyId = e.rallyId; break; }
+    if (pointWinner(e)) {
+      lastRallyId = e.rallyId;
+      break;
+    }
   }
   if (!lastRallyId) return null;
-  const rally = events.filter(e => e.rallyId === lastRallyId);
+  const rally = events.filter((e) => e.rallyId === lastRallyId);
   const serve = rally.find((e): e is StatEvent => e.kind === 'stat' && e.skill === 'serve');
   const end = rally[rally.length - 1];
   const winner = pointWinner(end);
