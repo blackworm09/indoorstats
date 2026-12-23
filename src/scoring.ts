@@ -1,4 +1,4 @@
-import type { GameState, Grade, MatchEvent, Skill, StatEvent, TeamSide } from './types';
+import type { GameState, MatchEvent, StatEvent, TeamSide } from './types';
 
 // Indoor: sets 1-4 to 25, set 5 to 15, win by 2, best of 5
 export function getSetLimit(setNumber: number): number {
@@ -81,26 +81,6 @@ export function scoreForSet(events: MatchEvent[], set: number) {
     applyScoreEvent(score, e);
   }
   return score;
-}
-
-// Which stats end the rally on their own
-export function autoPointFor(skill: Skill, grade: Grade): TeamSide | null {
-  if (skill === 'serve' && grade === 'plus') return 'own'; // ace
-  if (skill === 'serve' && grade === 'minus') return 'opponent'; // serve error
-  if (skill === 'attack' && grade === 'plus') return 'own'; // kill
-  if (skill === 'attack' && grade === 'minus') return 'opponent'; // error / blocked
-  return null;
-}
-
-// Team that won the last point in a set (they serve next)
-export function lastPointWinner(events: MatchEvent[], set: number): TeamSide | null {
-  for (let i = events.length - 1; i >= 0; i--) {
-    const e = events[i];
-    if (e.set !== set) continue;
-    const winner = pointWinner(e);
-    if (winner) return winner;
-  }
-  return null;
 }
 
 // If we served the last rally and won it, the same player keeps serving

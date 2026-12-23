@@ -57,7 +57,7 @@ function AlertsPanel({
   const now = all.filter((a) => keep(a.id));
   const shown = showAll ? now : now.slice(0, 3);
   const log = showAll ? [...(gameState.alertLog ?? [])].filter((a) => keep(a.id)).reverse() : [];
-  const tagTone = (_id: string) => 'text-mute';
+  const tagTone = () => 'text-mute';
   return (
     <div className={`flex flex-col p-4 lg:px-5 lg:py-4 min-h-0 ${showAll ? 'flex-1' : ''}`}>
       <div className="flex items-center gap-2 mb-2">
@@ -109,7 +109,7 @@ function AlertsPanel({
         {shown.map((a) => (
           <div key={a.id} data-alert={a.id} className="flex gap-3 items-start py-2 border-t border-line">
             <span
-              className={`w-[70px] shrink-0 pt-0.5 font-display text-[11px] font-bold tracking-[0.1em] uppercase ${tagTone(a.id)}`}
+              className={`w-[70px] shrink-0 pt-0.5 font-display text-[11px] font-bold tracking-[0.1em] uppercase ${tagTone()}`}
             >
               {t(TAG_LABEL[alertCat(a.id)])}
             </span>

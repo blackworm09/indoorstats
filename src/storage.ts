@@ -41,9 +41,6 @@ export const saveCurrentTeamId = (id: string) => write(CURRENT_TEAM_KEY, id);
 export const loadMatches = (): SavedMatch[] => read<SavedMatch[]>(MATCHES_KEY, []);
 export const saveMatches = (m: SavedMatch[]) => write(MATCHES_KEY, m);
 
-// A match is worth keeping once something was recorded
-export const hasData = (s: GameState) => s.events.some((e) => e.kind === 'stat' || e.kind === 'point');
-
 type Stored<T> = { value: T | null; raw: string | null; invalid: boolean };
 // A deleted active match still needs a container for the remaining archives.
 // A pure legacy installation may also rely on the active record as its team pool.
@@ -572,23 +569,6 @@ export function openLocalData() {
         archivedMatches: archive ? [archive, ...previous] : previous,
         creationDraft,
       });
-    },
-    deleteArchive: (id: string) => {
-      if (active.value?.lifecycle || active.value?.matchId) return deleteSavedMatch(id);
-      if (active.value?.archivedMatches?.some((m) => m.id === id)) {
-        return commit(MATCH_KEY, active, {
-          ...active.value,
-          archivedMatches: active.value.archivedMatches.filter((m) => m.id !== id),
-        });
-      }
-      return (
-        !active.invalid &&
-        commit(
-          MATCHES_KEY,
-          legacyArchives,
-          (legacyArchives.value ?? []).filter((m) => m.id !== id),
-        )
-      );
     },
   };
 }
