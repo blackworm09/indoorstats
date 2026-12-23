@@ -1,0 +1,18 @@
+# Generated inventories and lockfile are maintained by their own tools.
+package-lock.json
+eslint-suppressions.json
+tests/fallow-inventory.json
+
+# Repository governance instructions are maintained separately.
+AGENTS.md
+.agents/
+.codex/
+
+# Generated local output, not source.
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+local-exports/
+.secrets/

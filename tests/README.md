@@ -6,16 +6,16 @@ The R5b2 regression baseline was validated with the existing Node.js 26.13.1, np
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `npm test` | Run the configured Vitest suite once. |
-| `npm run test:coverage` | Run the same suite once with V8 coverage and global thresholds. |
-| `npm run test:watch` | Run Vitest in watch mode. |
-| `npm run typecheck` | TypeScript check (`tsc --noEmit`). |
-| `npm run lint` | ESLint static checks (zero unsuppressed warnings or errors). |
-| `npm run build` | Vite production build. |
-| `npm run analyze` | Fallow full local analysis; inherited findings are reported. |
-| `npm run analyze:ci -- --base <sha>` | Fallow audit of introduced issues against a verified Git base. |
+| Command                              | Purpose                                                         |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `npm test`                           | Run the configured Vitest suite once.                           |
+| `npm run test:coverage`              | Run the same suite once with V8 coverage and global thresholds. |
+| `npm run test:watch`                 | Run Vitest in watch mode.                                       |
+| `npm run typecheck`                  | TypeScript check (`tsc --noEmit`).                              |
+| `npm run lint`                       | ESLint static checks (zero unsuppressed warnings or errors).    |
+| `npm run build`                      | Vite production build.                                          |
+| `npm run analyze`                    | Fallow full local analysis; inherited findings are reported.    |
+| `npm run analyze:ci -- --base <sha>` | Fallow audit of introduced issues against a verified Git base.  |
 
 Run only authorized checks in the verified repository and environment. The watch command is available but is not independently validated by the R6 documentation change.
 
@@ -27,12 +27,12 @@ The Flat Config in `eslint.config.js` covers JavaScript, TypeScript (including T
 
 The initial inventory at base `a7ebdc37a73afd4dcccff6a6e49dbeb54a142855` covers 163 linted files, with 143 existing findings in 47 files. The file/rule breakdown is in [eslint-suppressions.json](../eslint-suppressions.json). IDS-205 owns validation and staged resolution of these candidates.
 
-| Category | Candidates | Initial review priority |
-| --- | ---: | --- |
-| Hooks lifecycle, dependency arrays, refs, purity, immutability and memoization | 18 | High for correctness-sensitive paths; confirm each finding. |
-| React reconciliation and rendering (16 index keys, 48 flushSync, 1 children prop) | 65 | Medium; inspect intentional flushSync behavior and key stability. |
-| JSX accessibility interactions, roles and tab order | 19 | Medium; prioritize critical live interactions. |
-| TypeScript and JavaScript unused values, expressions, assignments, regex and whitespace | 41 | Low to medium, depending on behavior. |
+| Category                                                                                | Candidates | Initial review priority                                           |
+| --------------------------------------------------------------------------------------- | ---------: | ----------------------------------------------------------------- |
+| Hooks lifecycle, dependency arrays, refs, purity, immutability and memoization          |         18 | High for correctness-sensitive paths; confirm each finding.       |
+| React reconciliation and rendering (16 index keys, 48 flushSync, 1 children prop)       |         65 | Medium; inspect intentional flushSync behavior and key stability. |
+| JSX accessibility interactions, roles and tab order                                     |         19 | Medium; prioritize critical live interactions.                    |
+| TypeScript and JavaScript unused values, expressions, assignments, regex and whitespace |         41 | Low to medium, depending on behavior.                             |
 
 For detailed suppressed diagnostics, run the local ESLint executable with `--format json` and inspect `suppressedMessages`. After correcting a finding, explicitly run `npm run lint -- --prune-suppressions` and review the resulting baseline reduction. Do not regenerate the baseline to accept new findings. Static JSX checks do not prove accessibility of rendered UI; browser checks remain a separate scope.
 
@@ -74,14 +74,14 @@ Historical foundation: [IDS-41](https://indoorstats.atlassian.net/browse/IDS-41)
 
 The R04 baseline on main `1d384ec976358c019a0e6054560d5bea62f0ccfe` had 645 tests in 45 files. The [IDS-198 coverage baseline](coverage-baseline.md) identified gaps without deciding the intended sport-science definitions. The R04 review builds on QAT-02 and the individually approved domain decisions (Domain Model V10); historical draft metrics and numeric alert thresholds remain proposals.
 
-| Risk area | Existing coverage retained | R04 targeted extension / remaining boundary |
-| --- | --- | --- |
-| Point and set scoring, rotations | scoring, match-completion, rotation, rotation-capture-regression | Whole six-side-out sequence for each team; pre-point rotation and counts must agree. |
-| Rally actions, identity and Undo/Redo | rally-engine, match-engine, match-history, event-id, point-distribution | Integrated reception/recycle/kill, one point, first-attack setter credit, Back/Undo/Redo plus saved snapshot. |
-| Statistics, ratings and opponent separation | statistics, ratings-boundaries, quick-analysis, point-history, csv-export | Empty denominators, actual zero, legacy grade, weighted set/player totals, opponent event and manual point exclusion. Negative efficiency is current behavior, meaning remains IDS-89. |
-| Libero, substitution and opponent lineup | libero-phase, libero-selection, lineup-fix, live-team-view, opponent-roster, opponent-libero-pass, ids-161-162-set-tactics | Existing focused cases cover phase changes, roster and capture boundaries; no duplicated assertions. |
-| Setup, persistence and failure paths | match-preparation, match-lifecycle, resume-context, storage, roster-autosave | Integrated saved rally and undo/redo; preserve existing invalid input/Quota/stale/archive tests. Browser interaction and physical device checks remain IDS-42. |
-| Alerts and attack board | statistics (efficiency only) | Current catalog characterization: minimum samples, inclusive difference, per-set reset, rolling window, on-court filter, side-out, first-attack phase, crunch, ranking and board denominators. Confirm thresholds separately under IDS-10. |
+| Risk area                                   | Existing coverage retained                                                                                                 | R04 targeted extension / remaining boundary                                                                                                                                                                                                |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Point and set scoring, rotations            | scoring, match-completion, rotation, rotation-capture-regression                                                           | Whole six-side-out sequence for each team; pre-point rotation and counts must agree.                                                                                                                                                       |
+| Rally actions, identity and Undo/Redo       | rally-engine, match-engine, match-history, event-id, point-distribution                                                    | Integrated reception/recycle/kill, one point, first-attack setter credit, Back/Undo/Redo plus saved snapshot.                                                                                                                              |
+| Statistics, ratings and opponent separation | statistics, ratings-boundaries, quick-analysis, point-history, csv-export                                                  | Empty denominators, actual zero, legacy grade, weighted set/player totals, opponent event and manual point exclusion. Negative efficiency is current behavior, meaning remains IDS-89.                                                     |
+| Libero, substitution and opponent lineup    | libero-phase, libero-selection, lineup-fix, live-team-view, opponent-roster, opponent-libero-pass, ids-161-162-set-tactics | Existing focused cases cover phase changes, roster and capture boundaries; no duplicated assertions.                                                                                                                                       |
+| Setup, persistence and failure paths        | match-preparation, match-lifecycle, resume-context, storage, roster-autosave                                               | Integrated saved rally and undo/redo; preserve existing invalid input/Quota/stale/archive tests. Browser interaction and physical device checks remain IDS-42.                                                                             |
+| Alerts and attack board                     | statistics (efficiency only)                                                                                               | Current catalog characterization: minimum samples, inclusive difference, per-set reset, rolling window, on-court filter, side-out, first-attack phase, crunch, ranking and board denominators. Confirm thresholds separately under IDS-10. |
 
 The new tests use synthetic IDs and hand-derived scores/counts, with no product source changes. The alert suite is an explicitly marked characterization of existing behavior, including unapproved threshold constants. Do not treat those assertions as a normative sport-science decision. No quantified coverage target increase or new threshold agreement is implied by these additions.
 
@@ -106,14 +106,14 @@ npm run test:e2e
 
 Playwright Test 1.66.1, playwright and playwright-core are pinned together (Apache-2.0, Node >=20). The Chromium shell is supplied by Playwright (161.0.8219.4). The suite uses a dedicated Vite preview server bound to 127.0.0.1:41732 with strict port checking and no server reuse. It tests the real production bundle, with a new browser context per case, synthetic fixtures and browser request routing confined to the loopback origin. External font requests are blocked. Seeds are applied once per context, so reload exercises genuine localStorage persistence.
 
-| Flow | Evidence expected |
-| --- | --- |
-| Setup | Create a match, select six starters, confirm lineup and start at 0:0. |
-| Rally / resume (EN and DE) | Record actions, pause, reload, resume selected attacker, score 1:0, undo and redo. |
-| Substitution and libero | Substitute via team sheet, select libero, retain score and verify persisted event kinds. |
-| Set completion | Win at 25:20, confirm set end and enter next-set preparation. |
-| Analysis / CSV | Quick and detail navigation, actual download with synthetic opponent. |
-| Responsive | Four touch viewports (390x844, 844x390, 768x1024, 1024x768), team-sheet open/close, orientation change, touch target and horizontal viewport bounds, score retained. |
+| Flow                       | Evidence expected                                                                                                                                                    |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setup                      | Create a match, select six starters, confirm lineup and start at 0:0.                                                                                                |
+| Rally / resume (EN and DE) | Record actions, pause, reload, resume selected attacker, score 1:0, undo and redo.                                                                                   |
+| Substitution and libero    | Substitute via team sheet, select libero, retain score and verify persisted event kinds.                                                                             |
+| Set completion             | Win at 25:20, confirm set end and enter next-set preparation.                                                                                                        |
+| Analysis / CSV             | Quick and detail navigation, actual download with synthetic opponent.                                                                                                |
+| Responsive                 | Four touch viewports (390x844, 844x390, 768x1024, 1024x768), team-sheet open/close, orientation change, touch target and horizontal viewport bounds, score retained. |
 
 Failure traces and screenshots stay under ignored `test-results/`. Run `npx playwright show-trace <path-to-trace.zip>` locally. CI installs only Chromium headless and its Linux dependencies after the existing build, then executes the same suite once. No external analysis platform, retry policy or account is required. The viewport checks are emulation; physical devices remain IDS-44, and the axe and visual checks are described below. No product behavior is changed.
 
@@ -142,20 +142,39 @@ The official GitHub Dependency Review Action v5.0.0 (MIT, commit a1d282b36b6f351
 
 The native dependency review in the PR Files changed tab and Dependabot alerts/security updates remain available. Review package and lockfile diffs, advisories, licenses, and deployment implications for each dependency change. The automatic gate concerns known added dependency risks detectable by GitHub at review time; existing vulnerable dependencies, unsupported ecosystems, incomplete dependency graph data, or undisclosed vulnerabilities require separate review. License approval remains a human policy decision; the action adds no license allowlist. Results are in job logs and the Actions summary. The upstream action can upload an oversized summary (>1 MiB) with one-day retention; the current public-repository and zero-spend-stop conditions apply. No artifact-upload step or branch-protection change is added.
 
+## Workflow syntax and formatting gates (IDS-200)
+
+Actionlint 1.7.12 checks workflow syntax, expressions, job/step references and supported GitHub Actions constructs when workflow files change. CI downloads the official Linux amd64 release into the ephemeral runner, verifies the pinned SHA256 before extraction and executes it with shellcheck and pyflakes integrations disabled (identical configuration locally and in CI). No new runner, external analysis service or PR-comment permissions are required. The Windows amd64 release and checksum are available at [actionlint v1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12). After extracting and verifying the archive, run from the repository root:
+
+```powershell
+<path-to-actionlint.exe> -shellcheck= -pyflakes=
+```
+
+Prettier 3.10.3 is pinned (MIT). Its configuration uses existing project style: two spaces, single quotes, semicolons, 120-column print width, trailing commas, LF. Check formatting without modifying any files:
+
+```sh
+npm run format:check
+npm run format -- src/example.ts
+```
+
+The second command deliberately formats only paths supplied by the developer. It is not invoked by CI. The checker enumerates tracked and non-ignored untracked files supported by Prettier, normalizes CRLF to LF for cross-platform comparison, and respects .prettierignore (generated inventories, lockfile, governance instructions and local outputs). Existing unformatted files are inventoried by normalized content SHA256 in .prettier-baseline.json. An unchanged inherited finding passes; a new or edited unformatted file fails, and obsolete entries must be removed after formatting or deletion. CI also compares baseline entries to the PR base, rejecting additions or changed fingerprints. First integration can accept only byte-identical normalized content from the verified base. The `node scripts/format-check.mjs --inventory` command prints the current inventory for review; it never writes the baseline. IDS-205 owns staged cleanup. No broad reformat or ESLint suppression is introduced.
+
 ## CI
 
 `.github/workflows/ci.yml` runs for pull requests targeting `main` on opened, synchronize and reopened events. The workflow uses Ubuntu 24.04, Node.js 26.13.1 and:
 
-1. Dependency Review Action (added dependency vulnerability check)
-2. `npm ci --no-audit --no-fund`
-3. `npm run test:coverage` (one unit-suite execution)
-4. `npm run typecheck`
-5. `npm run lint`
-6. `npm run analyze:ci` (PR base from event)
-7. `npm run build`
-8. `npx playwright install --with-deps chromium --only-shell`
-9. `npm run test:e2e` (includes axe)
-10. `npm run test:visual` (accepted Linux references)
+1. actionlint (when workflow files change)
+2. Dependency Review Action (added dependency vulnerability check)
+3. `npm ci --no-audit --no-fund`
+4. `npm run format:check` (PR base from event)
+5. `npm run test:coverage` (one unit-suite execution)
+6. `npm run typecheck`
+7. `npm run lint`
+8. `npm run analyze:ci` (PR base from event)
+9. `npm run build`
+10. `npx playwright install --with-deps chromium --only-shell`
+11. `npm run test:e2e` (includes axe)
+12. `npm run test:visual` (accepted Linux references)
 
 Verify the current workflow and actual check results for each delivery. CI is not evidence of physical tablet, touch, focus, production deployment or field effectiveness.
 
