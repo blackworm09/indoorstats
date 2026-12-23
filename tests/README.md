@@ -1,4 +1,4 @@
-﻿# Local regression tests and quality checks
+# Local regression tests and quality checks
 
 ## Environment
 
@@ -179,6 +179,55 @@ Remove-Item Env:FC_SEED, Env:FC_PATH
 ```
 
 Replay one property at a time because the path applies to that property's generator. Override only FC_SEED to explore another deterministic sample. The existing CI coverage command runs the same properties without changes to thresholds, workflow, runner or external services.
+
+## Mutation testing pilot (IDS-202)
+
+Fallow 3.59.1 (MIT) is already pinned and its local mutation runner supports Vitest 5.1.2 in Node mode. The signed Windows binary was verified. The [StrykerJS Vitest runner](https://stryker-mutator.io/docs/stryker-js/vitest-runner/) is an alternative with a separate installation and configuration. The pilot demonstrates Fallow's existing capability, so reuse it for targeted investigations. No new dependency, cloud service, AI call, routine PR mutation job or minimum mutation-score gate is needed for this evaluation.
+
+From a clean worktree, use an explicit pilot file:
+
+```powershell
+npm run test:mutation -- src/rotation.ts
+npm run test:mutation -- src/scoring.ts
+npm run test:mutation -- src/matchStats.ts
+```
+
+The command uses the existing telemetry-disabled Fallow wrapper. It tests at most 12 covered mutants, runs one mutation worker, stops scheduling new mutants within a 90-second budget, caps measured test time per mutant at 20 seconds and disables result caching. Runner setup, dry runs and in-flight work can extend wall time. The dedicated Vitest configuration shares the regular configuration and selects the five existing scoring, rotation, statistics, domain property and rally-state regression test files. The full regular test and coverage commands retain their existing scope. The local .fallow/ directory contains generated runner code and cache files; Git, ESLint and Prettier exclude that directory. The explicit mutation Vitest config is registered as a Fallow support entry. Avoid running unrelated mutations with this focused configuration.
+
+To inspect the candidate plan without executing tests, append `--plan`. To save a report and inspect remaining candidates locally:
+
+```powershell
+New-Item -ItemType Directory -Force local-exports/mutation | Out-Null
+npm run test:mutation -- src/scoring.ts --format json --output-file local-exports/mutation/scoring.json
+node scripts/fallow.mjs mutation tasks --report local-exports/mutation/scoring.json
+```
+
+Reports remain in the ignored local-exports directory, which the coverage command does not clear. Fallow executes mutations in memory; review `worktree.changed_paths` and the Git diff after execution. By default, the tool requires a clean worktree. An exit code of zero alone does not establish a complete report: check the completion status, errors, baseline failures and mutant dispositions. Survivors and no-coverage results from a partial report are investigation candidates; they may be detected by tests outside the focused configuration. No mutation score is used as a repository-wide quality claim.
+
+### Initial bounded baseline
+
+Base `8c694eea3cb3aed68bb182a0dfdbcf226a44af1e`, 23 December 2026, Windows, Node 26.13.1, npm 12.2.3, Vitest 5.1.2. The normal focused baseline passed all 50 tests in five files (2.47 seconds). The initial static plan found 544 mutants across three files.
+
+| File          | Planned | Killed | Survived | No coverage in pilot | Pending | Score of tested mutants | Wall time |
+| ------------- | ------: | -----: | -------: | -------------------: | ------: | ----------------------: | --------: |
+| rotation.ts   |       7 |      7 |        0 |                    0 |       0 |                    100% |   21.09 s |
+| scoring.ts    |     213 |      9 |        3 |                  129 |      72 |                     75% |   21.81 s |
+| matchStats.ts |     324 |      8 |        4 |                   60 |     252 |                  66.67% |   21.65 s |
+
+All three commands exited 0, with zero baseline failures, runtime-error dispositions, timeouts or flaky dispositions, and zero files changed during execution. All three reports are **partial** because Fallow statically maps additional tests that the focused runner deliberately excludes (32, 35 and 16 respectively). Scoring and statistics also reached the mutant cap. Fallow classified 7 rotation and 2 scoring kills as test errors, which can include wrapped property assertion failures. The score is limited to the tested mutants. The initial wider rotation run on the full test configuration had 4 kills, 1 flaky disposition, 2 pending and a time-budget-limited report, with duplicate test-title warnings in recent-matches.test.ts and roster-bundle.test.ts. These inherited titles are candidates for IDS-205 review.
+
+Seven survivors in the focused pilot:
+
+| Location                             | Mutation IDs                                                                   | Investigation                                    |
+| ------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------ |
+| scoring.ts:116,118 `suggestedServer` | `9c22a1218c83d140`, `40f4b1a340d97228`, `ef6f25e1b78bf903`                     | Loop boundary and set-filter checks              |
+| matchStats.ts:61,63 `countedSetIds`  | `83d9f39e5cd9d10f`, `990160b939ce839d`, `79ccf84ba57fb3ee`, `e4ca8bab51704bde` | Reception qualification and setter-credit guards |
+
+These are unconfirmed test-gap candidates for further review with the full suite and the approved scoring/setter semantics. Neither product logic nor test expectations were changed.
+
+Three additional authored in-memory controls ran in 23.27 seconds (exit 0; outside the automatic mutation score). The existing properties detected the incorrect one-point winning margin (`diff >= 2` to `diff >= 1`) and incorrect positive treatment of attack errors (`(line.plus - line.minus) / line.total` to `(line.plus + line.minus) / line.total`). The integer-score control (`diff >= 2` to `diff > 1`) survived as expected for tested integer inputs. This demonstrates detection and survival without modifying source files or accepting any equivalent-mutant verdict. For reproduction, use Fallow's [authored mutant document](https://fallow.tools/docs/cli/mutation/) with these exact source paths and replacements as `--mutants <ignored-json-path>` on a bounded run.
+
+After finalizing the runner configuration, a second pilot reproduced all counts, the seven survivor IDs and the three authored control dispositions (rotation 15.06 s, scoring 16.76 s, statistics 13.21 s, controls 17.20 s). Both pilot runs used --allow-dirty only for verified tooling changes in the isolated implementation worktree; no source or unit-test files were modified. The second raw reports are retained locally under local-exports/mutation. The original ignored coverage output was cleared by the separate coverage run. The pilot is a local, opt-in measurement. Future full-scope or risk-based CI integration requires reliable test identification, full report semantics, measured runner cost and explicit acceptance.
 
 ## CI
 
