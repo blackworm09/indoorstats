@@ -256,7 +256,7 @@ export default function RallyView({
   // Preserve the fresh ID draw even though standby uses a stable rally ID.
   const rally: PendingRally | null =
     stored ??
-    (court.serving ? { ...freshRally(court.serving, setNum), id: `r-${setNum}-${gameState.events.length}` } : null);
+    (court.serving ? { ...newRally(court.serving, setNum), id: `r-${setNum}-${gameState.events.length}` } : null);
 
   // Selection belongs to one step: a new step starts clean in the same render (no leftover highlight)
   const [pick, setPick] = useState<{ key: string; id: string | null }>(initialSelection?.own ?? { key: '', id: null });
@@ -871,7 +871,7 @@ export default function RallyView({
   );
 }
 
-export function freshRally(servingTeam: TeamSide, set: number): PendingRally {
+export function newRally(servingTeam: TeamSide, set: number): PendingRally {
   return createRally(servingTeam, set, uid('r'));
 }
 

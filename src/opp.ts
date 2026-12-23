@@ -457,7 +457,7 @@ export interface Line {
   nums: Record<string, number>;
 } // nums = attacks per jersey number
 const eff = (l: Line) => (l.n ? (l.kill - l.err) / l.n : null);
-export const effOf = eff;
+export const oppEfficiency = eff;
 
 // Only players on court now count: after a sub, the player who left drops out (as-is view)
 const onCourtNow = (c: OppCourt | null, set: number | null) => (e: OppAttackEvent) => {
