@@ -5,39 +5,112 @@ import type { TeamSide } from './types';
 
 // IDS-132: both live courts share one design. Only the team accent differs: orange = us, purple = them.
 const ACCENT = {
-  own: { text: 'text-primary', frame: 'border border-primary/50 text-primary', selected: 'border-[1.5px] border-primary', soft: 'bg-primary/10', expected: 'bg-primary/25' },
-  opponent: { text: 'text-secondary', frame: 'border border-secondary/50 text-secondary', selected: 'border-[1.5px] border-secondary', soft: 'bg-secondary/10', expected: 'bg-secondary/25' },
+  own: {
+    text: 'text-primary',
+    frame: 'border border-primary/50 text-primary',
+    selected: 'border-[1.5px] border-primary',
+    soft: 'bg-primary/10',
+    expected: 'bg-primary/25',
+  },
+  opponent: {
+    text: 'text-secondary',
+    frame: 'border border-secondary/50 text-secondary',
+    selected: 'border-[1.5px] border-secondary',
+    soft: 'bg-secondary/10',
+    expected: 'bg-secondary/25',
+  },
 } as const;
 
 const BUTTON = 'h-9 rounded-md font-display font-bold';
 
-export function CourtBar({ team, rotation, onRotate, onLineup, children, canRotate = true, light = false }: {
-  team: TeamSide; rotation: string; onRotate: (delta: 1 | -1) => void; onLineup: () => void; children?: ReactNode; canRotate?: boolean; light?: boolean;
+export function CourtBar({
+  team,
+  rotation,
+  onRotate,
+  onLineup,
+  children,
+  canRotate = true,
+  light = false,
+}: {
+  team: TeamSide;
+  rotation: string;
+  onRotate: (delta: 1 | -1) => void;
+  onLineup: () => void;
+  children?: ReactNode;
+  canRotate?: boolean;
+  light?: boolean;
 }) {
   const { frame } = ACCENT[team];
   const own = team === 'own';
   return (
     <div className={`flex min-w-0 items-center gap-1 ${own ? 'justify-start' : 'justify-end'}`} data-court-bar={team}>
-      <button type="button" disabled={!canRotate} onClick={() => onRotate(-1)} aria-label={own ? 'Rotate back' : 'Their rotation back'} data-opp-rot-minus={own ? undefined : true}
-        className={`${BUTTON} ${frame} px-1.5 sm:px-2 text-xs flex items-center gap-0.5 whitespace-nowrap disabled:opacity-30`}><RotateCcw className="w-3.5 h-3.5 shrink-0" />−1</button>
-      <button type="button" onClick={onLineup} aria-label={`${t(own ? 'Our team' : 'Their team')} ${rotation}`} data-opp-rotation={own ? undefined : true} className={`${BUTTON} ${frame} px-1 sm:px-2 text-sm sm:text-lg tracking-[0.04em] sm:tracking-[0.08em] uppercase whitespace-nowrap`}>
-        <span data-rotation={own ? true : undefined} data-light-rotation={light ? true : undefined}>{rotation}</span>
+      <button
+        type="button"
+        disabled={!canRotate}
+        onClick={() => onRotate(-1)}
+        aria-label={`−1 ${t(own ? 'Rotate back' : 'Their rotation back')}`}
+        data-opp-rot-minus={own ? undefined : true}
+        className={`${BUTTON} ${frame} px-1.5 sm:px-2 text-xs flex items-center gap-0.5 whitespace-nowrap disabled:opacity-30`}
+      >
+        <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+        −1
       </button>
-      <button type="button" disabled={!canRotate} onClick={() => onRotate(1)} aria-label={own ? 'Rotate forward' : 'Their rotation forward'} data-opp-rot-plus={own ? undefined : true}
-        className={`${BUTTON} ${frame} px-2 sm:px-2.5 text-xs flex items-center gap-1 whitespace-nowrap disabled:opacity-30`}><RotateCw className="w-3.5 h-3.5 shrink-0" />+1</button>
+      <button
+        type="button"
+        onClick={onLineup}
+        aria-label={`${t(own ? 'Our team' : 'Their team')} ${rotation}`}
+        data-opp-rotation={own ? undefined : true}
+        className={`${BUTTON} ${frame} px-1 sm:px-2 text-sm sm:text-lg tracking-[0.04em] sm:tracking-[0.08em] uppercase whitespace-nowrap`}
+      >
+        <span data-rotation={own ? true : undefined} data-light-rotation={light ? true : undefined}>
+          {rotation}
+        </span>
+      </button>
+      <button
+        type="button"
+        disabled={!canRotate}
+        onClick={() => onRotate(1)}
+        aria-label={`+1 ${t(own ? 'Rotate forward' : 'Their rotation forward')}`}
+        data-opp-rot-plus={own ? undefined : true}
+        className={`${BUTTON} ${frame} px-2 sm:px-2.5 text-xs flex items-center gap-1 whitespace-nowrap disabled:opacity-30`}
+      >
+        <RotateCw className="w-3.5 h-3.5 shrink-0" />
+        +1
+      </button>
       {children}
     </div>
   );
 }
 
-export const courtChipClass = (team: TeamSide) => `${BUTTON} ${ACCENT[team].frame} px-2 sm:px-3 text-xs tracking-[0.04em] sm:tracking-[0.08em] uppercase whitespace-nowrap`;
+export const courtChipClass = (team: TeamSide) =>
+  `${BUTTON} ${ACCENT[team].frame} px-2 sm:px-3 text-xs tracking-[0.04em] sm:tracking-[0.08em] uppercase whitespace-nowrap`;
 
 // heated = the tile carries the attack-share background, so selection and text need the lighter tones
-export function courtTileClass({ team, selected, libero, expected, receiving, dimmed, heated = false }: {
-  team: TeamSide; selected: boolean; libero: boolean; expected: boolean; receiving: boolean; dimmed: boolean; heated?: boolean;
+export function courtTileClass({
+  team,
+  selected,
+  libero,
+  expected,
+  receiving,
+  dimmed,
+  heated = false,
+}: {
+  team: TeamSide;
+  selected: boolean;
+  libero: boolean;
+  expected: boolean;
+  receiving: boolean;
+  dimmed: boolean;
+  heated?: boolean;
 }): string {
   const a = ACCENT[team];
-  const border = selected ? (heated ? 'border-[1.5px] border-[#D9C2FF]' : a.selected) : libero ? 'border border-dashed border-mute' : 'border border-line';
+  const border = selected
+    ? heated
+      ? 'border-[1.5px] border-[#D9C2FF]'
+      : a.selected
+    : libero
+      ? 'border border-dashed border-mute'
+      : 'border border-line';
   const background = expected ? a.expected : selected && !receiving ? a.soft : '';
   // IDS-130: the dashed libero frame stays clearly visible, only her number and role are greyed out
   const dim = !dimmed ? '' : libero ? '[&>*]:opacity-35' : 'opacity-35';
@@ -46,15 +119,35 @@ export function courtTileClass({ team, selected, libero, expected, receiving, di
 
 const SMALL = 'font-display text-[11px] leading-none tracking-[0.1em] whitespace-nowrap';
 
-export function CourtTileText({ team, pos, main, isNumber, role, selected, heated = false, children }: {
-  team: TeamSide; pos: number | null; main: string; isNumber: boolean; role: string | null; selected: boolean; heated?: boolean; children?: ReactNode;
+export function CourtTileText({
+  team,
+  pos,
+  main,
+  isNumber,
+  role,
+  selected,
+  heated = false,
+  children,
+}: {
+  team: TeamSide;
+  pos: number | null;
+  main: string;
+  isNumber: boolean;
+  role: string | null;
+  selected: boolean;
+  heated?: boolean;
+  children?: ReactNode;
 }) {
   const small = `${SMALL} font-semibold ${heated ? 'text-ink' : 'text-mute'}`;
   return (
     <>
       {pos !== null && <span className={small}>P{pos}</span>}
-      <span data-jersey={team === 'own' ? true : undefined}
-        className={`font-display ${isNumber ? 'text-[34px] xl:text-[40px]' : 'text-lg xl:text-xl uppercase'} font-bold leading-none truncate max-w-full ${selected && !heated ? ACCENT[team].text : ''}`}>{main}</span>
+      <span
+        data-jersey={team === 'own' ? true : undefined}
+        className={`font-display ${isNumber ? 'text-[34px] xl:text-[40px]' : 'text-lg xl:text-xl uppercase'} font-bold leading-none truncate max-w-full ${selected && !heated ? ACCENT[team].text : ''}`}
+      >
+        {main}
+      </span>
       {role && <span className={small}>{role}</span>}
       {children}
     </>

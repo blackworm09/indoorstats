@@ -12,7 +12,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "analyze": "node scripts/fallow.mjs",
-    "analyze:ci": "node scripts/fallow.mjs audit",
+    "analyze:ci": "node scripts/fallow-audit.mjs",
     "test:coverage": "vitest run --coverage",
     "test:mutation": "node scripts/fallow.mjs mutation --runner-config vitest.mutation.config.ts --max-mutants 12 --time-budget 90s --mutant-time-cap 20s --concurrency 1 --no-cache",
     "test:e2e": "playwright test --grep-invert @visual",

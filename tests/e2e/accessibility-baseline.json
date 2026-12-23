@@ -1,32 +1,8 @@
 {
-  "home": [
-    "[\"meta-viewport\",\"moderate\",[\"meta[name=\\\"viewport\\\"]\"]]"
-  ],
-  "setup": [
-    "[\"meta-viewport\",\"moderate\",[\"meta[name=\\\"viewport\\\"]\"]]"
-  ],
-  "live": [
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Our timeout\\\"]\"]]",
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Rotate back\\\"]\"]]",
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Rotate forward\\\"]\"]]",
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Their rotation back\\\"]\"]]",
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Their rotation forward\\\"]\"]]",
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Their timeout\\\"]\"]]",
-    "[\"meta-viewport\",\"moderate\",[\"meta[name=\\\"viewport\\\"]\"]]"
-  ],
-  "team-sheet": [
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Our timeout\\\"]\"]]",
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Rotate back\\\"]\"]]",
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Rotate forward\\\"]\"]]",
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Their rotation back\\\"]\"]]",
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Their rotation forward\\\"]\"]]",
-    "[\"label-content-name-mismatch\",\"serious\",[\"button[aria-label=\\\"Their timeout\\\"]\"]]",
-    "[\"meta-viewport\",\"moderate\",[\"meta[name=\\\"viewport\\\"]\"]]"
-  ],
-  "quick": [
-    "[\"meta-viewport\",\"moderate\",[\"meta[name=\\\"viewport\\\"]\"]]"
-  ],
-  "detail": [
-    "[\"meta-viewport\",\"moderate\",[\"meta[name=\\\"viewport\\\"]\"]]"
-  ]
+  "home": [],
+  "setup": [],
+  "live": [],
+  "team-sheet": [],
+  "quick": [],
+  "detail": []
 }
