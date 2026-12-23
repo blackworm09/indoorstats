@@ -53,6 +53,27 @@ export default defineConfig(
     extends: [jsxA11y.configs.recommended],
   },
   {
+    // Historical browser harnesses require synchronous DOM updates for imperative assertions.
+    // Keep this exception file-specific so production and new tests retain the rule.
+    files: [
+      'tests/browser/ids-136-set-preparation.tsx',
+      'tests/browser/ids-138-live-corrections.tsx',
+      'tests/browser/ids-139-investigation.tsx',
+      'tests/browser/ids-146-draft-protection.tsx',
+      'tests/browser/ids-146-final-fix.tsx',
+      'tests/browser/ids-146-opponent-next-set.tsx',
+      'tests/browser/ids-146-opponent-swap.tsx',
+      'tests/browser/ids-146-resume-live.tsx',
+      'tests/browser/ids-146-resume.tsx',
+      'tests/browser/ids-146-set-end.tsx',
+      'tests/browser/ids-146-team-resume.tsx',
+      'tests/browser/ids-156-rally.tsx',
+    ],
+    rules: {
+      '@eslint-react/dom-no-flush-sync': 'off',
+    },
+  },
+  {
     files: ['tests/browser/**/*.cjs'],
     languageOptions: {
       globals: {

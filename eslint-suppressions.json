@@ -195,66 +195,17 @@
       "count": 1
     }
   },
-  "tests/browser/ids-136-set-preparation.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 3
-    }
-  },
-  "tests/browser/ids-138-live-corrections.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 2
-    }
-  },
-  "tests/browser/ids-139-investigation.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 3
-    }
-  },
   "tests/browser/ids-146-draft-protection.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 5
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
   "tests/browser/ids-146-final-fix.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 5
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
-  "tests/browser/ids-146-opponent-next-set.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 4
-    }
-  },
-  "tests/browser/ids-146-opponent-swap.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 4
-    }
-  },
-  "tests/browser/ids-146-resume-live.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 3
-    }
-  },
-  "tests/browser/ids-146-resume.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 4
-    }
-  },
-  "tests/browser/ids-146-set-end.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 7
-    }
-  },
   "tests/browser/ids-146-team-resume.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 4
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
     }
@@ -262,11 +213,6 @@
   "tests/browser/ids-156-rally.cjs": {
     "no-unused-vars": {
       "count": 1
-    }
-  },
-  "tests/browser/ids-156-rally.tsx": {
-    "@eslint-react/dom-no-flush-sync": {
-      "count": 4
     }
   },
   "tests/unit/attack-order.test.ts": {
