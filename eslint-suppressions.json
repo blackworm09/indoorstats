@@ -28,9 +28,6 @@
   "src/LiveScoutingSidebar.tsx": {
     "@eslint-react/no-array-index-key": {
       "count": 2
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     }
   },
   "src/LiveTeamSheet.tsx": {
@@ -49,9 +46,6 @@
   "src/OppViews.tsx": {
     "@eslint-react/no-array-index-key": {
       "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
     },
     "react-hooks/refs": {
       "count": 2
@@ -278,11 +272,6 @@
   "tests/unit/attack-order.test.ts": {
     "@eslint-react/jsx-no-children-prop": {
       "count": 1
-    }
-  },
-  "tests/unit/csv-export.test.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
     }
   },
   "tests/unit/csv-security.test.ts": {

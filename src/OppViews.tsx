@@ -22,10 +22,10 @@ import { buttonClass, MatchRosterLimitNotice } from './RosterEditor';
 import { toggleReplacedSlotByRow } from './liberoSelection';
 import { LineupPlayerCard } from './LineupPlayerCard';
 import { pickPhaseLibero, nextLiberoPhase } from './liberoPhase';
-import { LineupHeader, MatchHomeButton, SetupActionBar, SetupLink } from './SetupActionBar';
+import { LineupHeader, SetupActionBar, SetupLink } from './SetupActionBar';
 import { suggestStartingRoles } from './lineupSuggestions';
 import { rotateOppLineup } from './opp';
-import { Keypad, OppPlayerCards, RoleChips } from './OpponentEditorControls';
+import { Keypad, RoleChips } from './OpponentEditorControls';
 
 export { Keypad, OppPlayerCards } from './OpponentEditorControls';
 export { OppLiberoSheet, OppSubSheet } from './OpponentLiveDialogs';

@@ -62,13 +62,6 @@ interface ScoreCorrectionEvent {
   timestamp: number;
 }
 
-export const POINT_REASONS: { reason: Exclude<PointReason, 'other'>; team: TeamSide; label: string }[] = [
-  { reason: 'opp_attack_point', team: 'opponent', label: 'Attack point opponent' },
-  { reason: 'opp_ace', team: 'opponent', label: 'Ace opponent' },
-  { reason: 'opp_attack_error', team: 'own', label: 'Attack mistake opponent' },
-  { reason: 'opp_serve_error', team: 'own', label: 'Service mistake opponent' },
-];
-
 export interface SubEvent {
   kind: 'sub';
   id: string;
@@ -268,28 +261,6 @@ interface AlertLogEntry {
   opponent: number;
   text: string;
 }
-
-// Buttons in quick-tap mode
-export const SKILLS_BY_ROLE: Record<Role, Skill[]> = {
-  outside: ['serve', 'attack', 'pass'],
-  middle: ['serve', 'attack', 'pass'],
-  opposite: ['serve', 'attack', 'pass'],
-  setter: ['serve', 'attack'],
-  libero: ['pass'],
-};
-
-// What the report shows per role (assists are recorded automatically)
-export const REPORT_SKILLS_BY_ROLE: Record<Role, Skill[]> = {
-  outside: ['serve', 'attack', 'pass'],
-  middle: ['serve', 'attack', 'pass'],
-  opposite: ['serve', 'attack', 'pass'],
-  setter: ['serve', 'attack', 'set'],
-  libero: ['pass'],
-};
-
-export const SKILL_LABEL: Record<Skill, string> = { serve: 'Serve', attack: 'Attack', pass: 'Pass', set: 'Assist' };
-export const SKILL_SHORT: Record<Skill, string> = { serve: 'SRV', attack: 'ATK', pass: 'PAS', set: 'SET' };
-export const GRADE_LABEL: Record<Grade, string> = { minus: '−', zero: '0', plus: '#' };
 export const ROLE_LABEL: Record<Role, string> = {
   outside: 'Outside',
   middle: 'Middle',
