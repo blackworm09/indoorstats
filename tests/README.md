@@ -115,7 +115,26 @@ Playwright Test 1.66.1, playwright and playwright-core are pinned together (Apac
 | Analysis / CSV | Quick and detail navigation, actual download with synthetic opponent. |
 | Responsive | Four touch viewports (390x844, 844x390, 768x1024, 1024x768), team-sheet open/close, orientation change, touch target and horizontal viewport bounds, score retained. |
 
-Failure traces and screenshots stay under ignored `test-results/`. Run `npx playwright show-trace <path-to-trace.zip>` locally. CI installs only Chromium headless and its Linux dependencies after the existing build, then executes the same suite once. No external analysis platform, retry policy, artifact upload, or account is required. The viewport checks are emulation; physical devices, rendered WCAG evaluation and visual baselines remain separate IDS-44 / IDS-199 work. No product behavior is changed.
+Failure traces and screenshots stay under ignored `test-results/`. Run `npx playwright show-trace <path-to-trace.zip>` locally. CI installs only Chromium headless and its Linux dependencies after the existing build, then executes the same suite once. No external analysis platform, retry policy or account is required. The viewport checks are emulation; physical devices remain IDS-44, and the axe and visual checks are described below. No product behavior is changed.
+
+## Accessibility and visual regression (IDS-199)
+
+The browser E2E command also runs axe-core 4.14.1 via @axe-core/playwright 4.14.1 (MPL-2.0, Node >=22.12, compatible with the locked Playwright 1.66.1). Scans cover WCAG 2.0/2.1/2.2 A and AA rules in home, setup, live, team sheet, quick analysis and detail analysis, with a synthetic unnamed-button detection case. The exact rule, impact and node target multisets in [accessibility-baseline.json](e2e/accessibility-baseline.json) reflect the existing product at main commit a003d651ea18399dbbf0cc875f8527b6a06f174a. A rule is never globally disabled; increases or changes to targets/impact fail, and verified removals require a narrow baseline reduction. Current baseline: 18 occurrences across six views, seven distinct targets, two rules. The viewport disables zoom; six live rotation/timeout buttons have accessible names mismatching visible content. IDS-205 owns correction. Automated scans do not establish full WCAG conformance, keyboard interaction, screen-reader usability, or physical-device behavior.
+
+The separate `npm run test:visual` compares four unmasked PNG screenshots against versioned references in `tests/e2e/visual-references/<platform>/`. The real production bundle runs on the same isolated local preview server. Fixed Chromium, clock, timezone, locale, scale, viewport, disabled animations, hidden caret and blocked external fonts improve repeatability. Pixelmatch threshold 0.1 and max differing pixel ratio 0.001 limit minor raster differences. The four names are `home.png`, `live-tablet.png`, `team-sheet-phone.png` and `detail.png`. OS-specific references are kept separate; runner/browser changes require repeatability checks and reviewed replacement images.
+
+### Initial reference acceptance
+
+The first Ubuntu CI run with no Linux references captures four candidates in ignored `playwright-report/visual-candidates/linux/` and uploads only the four PNGs (maximum 5 MiB total, one-day retention, pinned official upload-artifact action). The run deliberately fails until the responsible human inspects the images, accepts them and commits exactly those four files into `tests/e2e/visual-references/linux/`. Subsequent CI runs compare those references and never generate or update accepted images. Missing, partial, or mismatching references fail normal comparisons. Local Windows candidate capture and repeatability checks use the same test but are separate from accepted Linux references. To preview locally in PowerShell after building:
+
+```powershell
+$env:VISUAL_CANDIDATES = '1'
+npm run test:visual -- --update-snapshots=missing
+npm run test:visual
+Remove-Item Env:VISUAL_CANDIDATES
+```
+
+Only the explicit candidate mode writes into the ignored directory. Regular comparisons use updateSnapshots=none. Approved images can be versioned only after review; never automatically accept a failing screenshot. Normal CI does not upload traces or screenshots. Initial Linux capture uses the existing capped standard runner and no additional workflow, analysis service, or AI. Actual PR comparison still needs verification on the accepted Linux reference set.
 
 ## CI
 
@@ -128,7 +147,8 @@ Failure traces and screenshots stay under ignored `test-results/`. Run `npx play
 5. `npm run analyze:ci` (PR base from event)
 6. `npm run build`
 7. `npx playwright install --with-deps chromium --only-shell`
-8. `npm run test:e2e`
+8. `npm run test:e2e` (includes axe)
+9. `npm run test:visual` (or initial Linux candidate capture pending acceptance)
 
 Verify the current workflow and actual check results for each delivery. CI is not evidence of physical tablet, touch, focus, production deployment or field effectiveness.
 

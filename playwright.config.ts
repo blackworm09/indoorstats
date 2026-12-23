@@ -8,6 +8,19 @@ export default defineConfig({
   retries: 0,
   timeout: 45_000,
   reporter: 'list',
+  updateSnapshots: 'none',
+  snapshotPathTemplate: process.env.VISUAL_CANDIDATES === '1'
+    ? '{testDir}/../../playwright-report/visual-candidates/{platform}/{arg}{ext}'
+    : '{testDir}/visual-references/{platform}/{arg}{ext}',
+  expect: {
+    toHaveScreenshot: {
+      animations: 'disabled',
+      caret: 'hide',
+      scale: 'css',
+      threshold: 0.1,
+      maxDiffPixelRatio: 0.001,
+    },
+  },
   use: {
     browserName: 'chromium',
     baseURL: 'http://127.0.0.1:41732',

@@ -62,3 +62,32 @@ jobs:
 
       - name: Browser smoke and responsive tests
         run: npm run test:e2e
+
+      - name: Capture first Linux visual candidates
+        id: visual_candidates
+        if: hashFiles('tests/e2e/visual-references/linux/*.png') == ''
+        env:
+          VISUAL_CANDIDATES: '1'
+        run: |
+          npm run test:visual -- --update-snapshots=missing
+          test "$(find playwright-report/visual-candidates/linux -maxdepth 1 -name '*.png' -type f | wc -l)" -eq 4
+          test "$(du -sb playwright-report/visual-candidates/linux | cut -f1)" -le 5242880
+
+      - name: Upload initial visual candidates for manual review
+        if: steps.visual_candidates.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ids-199-linux-visual-candidates
+          path: playwright-report/visual-candidates/linux/*.png
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Require accepted Linux visual references
+        if: steps.visual_candidates.outcome == 'success'
+        run: |
+          echo "Review the four candidate screenshots and commit the approved PNGs under tests/e2e/visual-references/linux/."
+          exit 1
+
+      - name: Compare accepted visual references
+        if: hashFiles('tests/e2e/visual-references/linux/*.png') != ''
+        run: npm run test:visual

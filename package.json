@@ -14,7 +14,8 @@
     "analyze": "node scripts/fallow.mjs",
     "analyze:ci": "node scripts/fallow.mjs audit",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test --grep-invert @visual",
+    "test:visual": "playwright test --grep @visual"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",
@@ -26,6 +27,7 @@
     "vite": "^6.2.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint-react/eslint-plugin": "5.30.9",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
