@@ -14,3 +14,7 @@ coverage/
 .envrc
 .secrets/
 /local-exports/
+
+# Playwright local failure evidence
+/test-results/
+/playwright-report/

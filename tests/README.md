@@ -93,6 +93,30 @@ The existing `tests/browser/ids-156-rally.cjs` runner uses Node and an installed
 
 Browser fixture availability does not mean that all fixtures run through `npm test` or CI. These cases are not comprehensive production end-to-end coverage.
 
+## Playwright browser and responsive gate (IDS-42)
+
+Install the locked npm dependencies and the Chromium headless shell, then build and test:
+
+```sh
+npm ci --no-audit --no-fund
+npx playwright install chromium --only-shell
+npm run build
+npm run test:e2e
+```
+
+Playwright Test 1.66.1, playwright and playwright-core are pinned together (Apache-2.0, Node >=20). The Chromium shell is supplied by Playwright (161.0.8219.4). The suite uses a dedicated Vite preview server bound to 127.0.0.1:41732 with strict port checking and no server reuse. It tests the real production bundle, with a new browser context per case, synthetic fixtures and browser request routing confined to the loopback origin. External font requests are blocked. Seeds are applied once per context, so reload exercises genuine localStorage persistence.
+
+| Flow | Evidence expected |
+| --- | --- |
+| Setup | Create a match, select six starters, confirm lineup and start at 0:0. |
+| Rally / resume (EN and DE) | Record actions, pause, reload, resume selected attacker, score 1:0, undo and redo. |
+| Substitution and libero | Substitute via team sheet, select libero, retain score and verify persisted event kinds. |
+| Set completion | Win at 25:20, confirm set end and enter next-set preparation. |
+| Analysis / CSV | Quick and detail navigation, actual download with synthetic opponent. |
+| Responsive | Four touch viewports (390x844, 844x390, 768x1024, 1024x768), team-sheet open/close, orientation change, touch target and horizontal viewport bounds, score retained. |
+
+Failure traces and screenshots stay under ignored `test-results/`. Run `npx playwright show-trace <path-to-trace.zip>` locally. CI installs only Chromium headless and its Linux dependencies after the existing build, then executes the same suite once. No external analysis platform, retry policy, artifact upload, or account is required. The viewport checks are emulation; physical devices, rendered WCAG evaluation and visual baselines remain separate IDS-44 / IDS-199 work. No product behavior is changed.
+
 ## CI
 
 `.github/workflows/ci.yml` runs for pull requests targeting `main` on opened, synchronize and reopened events. The workflow uses Ubuntu 24.04, Node.js 26.13.1 and:
@@ -103,6 +127,8 @@ Browser fixture availability does not mean that all fixtures run through `npm te
 4. `npm run lint`
 5. `npm run analyze:ci` (PR base from event)
 6. `npm run build`
+7. `npx playwright install --with-deps chromium --only-shell`
+8. `npm run test:e2e`
 
 Verify the current workflow and actual check results for each delivery. CI is not evidence of physical tablet, touch, focus, production deployment or field effectiveness.
 
