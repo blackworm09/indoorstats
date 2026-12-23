@@ -13,21 +13,26 @@ afterEach(() => vi.unstubAllGlobals());
 
 // QAT-02 T01-T04/T06, DM-BR01-04, IDS-104 R3 / IDS-119:
 // The first attack after positive reception receives the setter credit.
+function completedRecycleRally() {
+  const initial = { ...makeGame(), matchId: 'synthetic-match', teamId: 'synthetic-team' };
+  const context = { gameState: initial, set: 1, court: courtState(initial, 1), selected: 'B', opponent: null };
+  let number = 0;
+  const values = { eventId: () => `event-${++number}`, now: () => 1000 + number };
+  const reception = transitionRally(freshRally('opponent', 1, 'rally-one'), { kind: 'pass', code: '#' }, context, values);
+  if (reception?.kind !== 'pending') throw new Error('Expected reception to leave a pending rally');
+  const recycle = transitionRally(reception.pending, { kind: 'attack', code: 'rec' }, { ...context, selected: 'C' }, values);
+  if (recycle?.kind !== 'pending') throw new Error('Expected recycle to keep the rally pending');
+  const draft = updatePending(initial, recycle.pending);
+  const finish = transitionRally(recycle.pending, { kind: 'attack', code: 'kill' }, { ...context, selected: 'C' }, values);
+  if (finish?.kind !== 'commit') throw new Error('Expected a terminal attack');
+  const completed = commitRally(draft, finish.events, 'rally-one', finish.snapshot);
+  return { initial, draft, recycle: recycle.pending, completed };
+}
+
 describe('rally and saved match consistency', () => {
-  it('commits a recycled attack and later kill as one point and restores the previous state on Back, Undo and Redo', () => {
-    const initial = { ...makeGame(), matchId: 'synthetic-match', teamId: 'synthetic-team' };
-    const context = { gameState: initial, set: 1, court: courtState(initial, 1), selected: 'B', opponent: null };
-    let number = 0;
-    const values = { eventId: () => `event-${++number}`, now: () => 1000 + number };
-    const reception = transitionRally(freshRally('opponent', 1, 'rally-one'), { kind: 'pass', code: '#' }, context, values);
-    if (reception?.kind !== 'pending') throw new Error('Expected reception to leave a pending rally');
-    const recycle = transitionRally(reception.pending, { kind: 'attack', code: 'rec' }, { ...context, selected: 'C' }, values);
-    if (recycle?.kind !== 'pending') throw new Error('Expected recycle to keep the rally pending');
-    const draft = updatePending(initial, recycle.pending);
+  it('commits a recycled attack and later kill as exactly one point', () => {
+    const { initial, draft, completed } = completedRecycleRally();
     expect(scoreForSet(draft.events, 1)).toEqual({ own: 0, opponent: 0 });
-    const finish = transitionRally(recycle.pending, { kind: 'attack', code: 'kill' }, { ...context, selected: 'C' }, values);
-    if (finish?.kind !== 'commit') throw new Error('Expected a terminal attack');
-    const completed = commitRally(draft, finish.events, 'rally-one', finish.snapshot);
     expect(scoreForSet(completed.events, 1)).toEqual({ own: 1, opponent: 0 });
     expect(pointDistribution(completed, 1)).toMatchObject({ totals: { own: 1, opponent: 0 }, conflicts: 0, scoreMatches: true });
     expect(courtState(completed, 1)).toMatchObject({ serving: 'own', rotation: 6, positions: ['B', 'C', 'D', 'E', 'F', 'A'] });
@@ -38,6 +43,11 @@ describe('rally and saved match consistency', () => {
     expect(new Set(completed.events.map(e => e.id)).size).toBe(5);
     expect(completed.pending).toBeNull();
 
+    expect(initial.events).toEqual([]);
+  });
+
+  it('restores a committed rally through storage, Back, Undo and Redo', () => {
+    const { initial, recycle, completed } = completedRecycleRally();
     const memory = new Map([['indoorstats_match', JSON.stringify(initial)]]);
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => memory.get(key) ?? null,
@@ -48,7 +58,7 @@ describe('rally and saved match consistency', () => {
     expect(reloaded).toEqual(completed);
     const reopened = back(reloaded, reloaded.players);
     if (typeof reopened === 'string') throw new Error(reopened);
-    expect(reopened.pending).toEqual(recycle.pending);
+    expect(reopened.pending).toEqual(recycle);
     expect(reopened.events).toEqual([]);
     expect(courtState(reopened, 1)).toMatchObject({ serving: 'opponent', rotation: 1 });
     const removed = undo(reloaded);
