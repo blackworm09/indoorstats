@@ -125,7 +125,7 @@ The separate `npm run test:visual` compares four unmasked PNG screenshots agains
 
 ### Initial reference acceptance
 
-The first Ubuntu CI run with no Linux references captures four candidates in ignored `playwright-report/visual-candidates/linux/` and uploads only the four PNGs (maximum 5 MiB total, one-day retention, pinned official upload-artifact action). The run deliberately fails until the responsible human inspects the images, accepts them and commits exactly those four files into `tests/e2e/visual-references/linux/`. Subsequent CI runs compare those references and never generate or update accepted images. Missing, partial, or mismatching references fail normal comparisons. Local Windows candidate capture and repeatability checks use the same test but are separate from accepted Linux references. To preview locally in PowerShell after building:
+The initial Ubuntu CI run 51286813548 on PR #55 captured four candidates in the ignored directory and uploaded only the PNGs for review (232475-byte archive, one-day retention). Paul approved the four Linux images on 23 December 2026; the exact candidate bytes are versioned in `tests/e2e/visual-references/linux/`. The one-time capture and upload steps have been removed. CI compares the accepted references and never generates or updates them. Missing, partial, or mismatching references fail normal comparisons. Local Windows candidate capture and repeatability checks use the same test but are separate from accepted Linux references. To preview locally in PowerShell after building:
 
 ```powershell
 $env:VISUAL_CANDIDATES = '1'
@@ -134,7 +134,7 @@ npm run test:visual
 Remove-Item Env:VISUAL_CANDIDATES
 ```
 
-Only the explicit candidate mode writes into the ignored directory. Regular comparisons use updateSnapshots=none. Approved images can be versioned only after review; never automatically accept a failing screenshot. Normal CI does not upload traces or screenshots. Initial Linux capture uses the existing capped standard runner and no additional workflow, analysis service, or AI. Actual PR comparison still needs verification on the accepted Linux reference set.
+Only the explicit candidate mode writes into the ignored directory. Regular comparisons use updateSnapshots=none. Approved images can be versioned only after review; never automatically accept a failing screenshot. Normal CI does not upload traces or screenshots. Initial Linux capture used the existing capped standard runner. Normal CI uses the same standard runner without an additional workflow, analysis service, or AI.
 
 ## CI
 
@@ -148,7 +148,7 @@ Only the explicit candidate mode writes into the ignored directory. Regular comp
 6. `npm run build`
 7. `npx playwright install --with-deps chromium --only-shell`
 8. `npm run test:e2e` (includes axe)
-9. `npm run test:visual` (or initial Linux candidate capture pending acceptance)
+9. `npm run test:visual` (accepted Linux references)
 
 Verify the current workflow and actual check results for each delivery. CI is not evidence of physical tablet, touch, focus, production deployment or field effectiveness.
 
