@@ -25,6 +25,18 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Dependency review
+        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          fail-on-severity: low
+          fail-on-scopes: runtime, development, unknown
+          vulnerability-check: true
+          warn-only: false
+          license-check: false
+          comment-summary-in-pr: never
+          show-openssf-scorecard: false
+          show-patched-versions: false
+
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
