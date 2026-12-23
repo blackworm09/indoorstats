@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { courtState } from '../../src/court';
 import { transitionRally } from '../../src/domain/rally/rallyEngine';
 import { uid } from '../../src/eventId';
-import { freshRally } from '../../src/RallyView';
+import { newRally } from '../../src/RallyView';
 import { makeGame } from '../fixtures/game';
 
 function withSources<T>(times: number[], randoms: number[], run: () => T) {
@@ -35,8 +35,7 @@ describe('C6c event and rally ID compatibility', () => {
   });
 
   it('T02 reads the clock then random for every invocation', () => {
-    const { value, calls } = withSources([35, 36, 37], [0.25, 0.75, 0.125], () =>
-      [uid('e'), uid('e'), uid('e')]);
+    const { value, calls } = withSources([35, 36, 37], [0.25, 0.75, 0.125], () => [uid('e'), uid('e'), uid('e')]);
     expect(value).toStrictEqual(['e-z-9', 'e-10-r', 'e-11-4i']);
     expect(calls).toStrictEqual(['time', 'random', 'time', 'random', 'time', 'random']);
   });
@@ -54,8 +53,7 @@ describe('C6c event and rally ID compatibility', () => {
   });
 
   it('T05 preserves the complete fresh rally wrapper snapshot', () => {
-    const { value, calls } = withSources([72, 73], [0.5, 0.25], () =>
-      [freshRally('opponent', 3), freshRally('own', 2)]);
+    const { value, calls } = withSources([72, 73], [0.5, 0.25], () => [newRally('opponent', 3), newRally('own', 2)]);
     expect(value).toStrictEqual([
       { id: 'r-20-i', set: 3, servingTeam: 'opponent', step: 'opp_serve', actions: [], trail: [], history: [] },
       { id: 'r-21-9', set: 2, servingTeam: 'own', step: 'our_serve', actions: [], trail: [], history: [] },
@@ -67,7 +65,13 @@ describe('C6c event and rally ID compatibility', () => {
     const gameState = makeGame();
     const court = courtState(gameState, 1);
     const rally = {
-      id: 'rally', set: 1, servingTeam: 'opponent', step: 'opp_serve', actions: [], trail: [], history: [],
+      id: 'rally',
+      set: 1,
+      servingTeam: 'opponent',
+      step: 'opp_serve',
+      actions: [],
+      trail: [],
+      history: [],
     } as const;
     const pending = { ...rally, actions: [], trail: [], history: [] };
     const context = { gameState, court, set: 1, selected: 'B', opponent: null };
@@ -81,9 +85,24 @@ describe('C6c event and rally ID compatibility', () => {
       };
     });
     expect(value.result).toStrictEqual({
-      kind: 'commit', snapshot: pending, message: { kind: 'pass', code: '=', playerId: 'B' },
+      kind: 'commit',
+      snapshot: pending,
+      message: { kind: 'pass', code: '=', playerId: 'B' },
       events: [
-        { kind: 'stat', id: 'e-10-9', rallyId: 'rally', set: 1, playerId: 'B', skill: 'pass', code: '=', grade: 'minus', point: null, timestamp: 1001, pos: 2, rot: 1 },
+        {
+          kind: 'stat',
+          id: 'e-10-9',
+          rallyId: 'rally',
+          set: 1,
+          playerId: 'B',
+          skill: 'pass',
+          code: '=',
+          grade: 'minus',
+          point: null,
+          timestamp: 1001,
+          pos: 2,
+          rot: 1,
+        },
         { kind: 'point', id: 'e-11-r', rallyId: 'rally', set: 1, team: 'opponent', reason: 'opp_ace', timestamp: 1002 },
       ],
     });

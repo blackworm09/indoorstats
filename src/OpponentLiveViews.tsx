@@ -1,7 +1,16 @@
 import { formatPercent as pct } from './shared/ui/formatPercent';
 import { useMemo, useRef, useState } from 'react';
 import { t } from './i18n';
-import { catAt, effOf, numsOf, OPP_CATS, oppAtRotation, oppDistribution, oppPassRows, oppSlotShares } from './opp';
+import {
+  catAt,
+  oppEfficiency,
+  numsOf,
+  OPP_CATS,
+  oppAtRotation,
+  oppDistribution,
+  oppPassRows,
+  oppSlotShares,
+} from './opp';
 import type { Line, OppCourt, OppPhase, OppSelection } from './opp';
 import { isExpectedReceiver } from './receptionGuidance';
 import { attackLayout } from './attackOrder';
@@ -11,7 +20,7 @@ import { COURT_LAYOUT, type GameState, type OppCat as OppCatT } from './types';
 
 const effTone = (v: number | null) =>
   v === null ? 'text-mute' : v >= 0.3 ? 'text-good' : v < 0 ? 'text-bad' : 'text-ink';
-export const heat = (p: number) => `rgba(178,123,255,${(0.05 + 0.85 * Math.min(p, 1)).toFixed(2)})`;
+const heat = (p: number) => `rgba(178,123,255,${(0.05 + 0.85 * Math.min(p, 1)).toFixed(2)})`;
 
 // ---------- Live: their court on the Their attack step ----------
 export function OppCourtTiles({
@@ -99,8 +108,8 @@ export function OppCourtTiles({
                   <span className="font-display text-[11px] leading-none font-bold tracking-[0.02em] whitespace-nowrap flex gap-1.5">
                     <span>{pct(share)}</span>
                     {l && l.n > 0 && (
-                      <span className={effTone(effOf(l))}>
-                        {t('EFF')} {pct(effOf(l))}
+                      <span className={effTone(oppEfficiency(l))}>
+                        {t('EFF')} {pct(oppEfficiency(l))}
                       </span>
                     )}
                   </span>
@@ -242,7 +251,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
       {OPP_CATS.map((cat) => {
         const l = cur.cats[cat];
         const share = cur.total ? l.n / cur.total : 0;
-        const e = effOf(l);
+        const e = oppEfficiency(l);
         return (
           <div
             key={cat}

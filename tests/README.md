@@ -68,6 +68,10 @@ Starting from `965cbe168a00265da397aeb8b8849d04a6ed7718`, the follow-up removes 
 
 The local inventory falls from 136 to 131 ESLint suppressions, 19 to 10 Fallow dead-code candidates and 142 to 141 Prettier fingerprints. The remaining Fallow candidates are eight unused opponent-view exports and two duplicate names with distinct implementations. Intentional object-rest exclusions and historical harness-specific rules remain for separate classification. The historical browser-helper cleanup was deferred after Fallow detected additional clone groups across those fixtures. No dependency, workflow, suppression addition or threshold change is included.
 
+### Dead-code completion (IDS-205 R15-C3)
+
+Starting from `190234a08cc8260a20d4e3916e0565a153de60c2`, the remaining seven unused opponent-view re-exports were removed and `heat` became private to `OpponentLiveViews`. The opponent efficiency helper is named `oppEfficiency`, and the UI rally constructor that generates an ID is named `newRally`. The domain rally constructor and own-team efficiency helper retain their existing contracts. All direct consumers and the event-ID regression test were updated. The full Fallow dead-code inventory reports zero findings (10 → 0). Two formatting fingerprints were retired for edited files (141 → 139). The existing ESLint, Fallow and coverage gates continue to apply.
+
 ## Vitest coverage gate (IDS-198)
 
 The project uses the version-matched @vitest/coverage-v8 5.1.2 provider. `npm run test:coverage` runs the existing Node Vitest suite once and produces text, JSON (full and summary) and HTML reports in the ignored `coverage/` directory. Open `coverage/index.html` locally. CI runs this command in place of its previous plain unit-test command, with the same tests and no external upload or extra AI services.

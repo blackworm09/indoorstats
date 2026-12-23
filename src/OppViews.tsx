@@ -27,9 +27,9 @@ import { suggestStartingRoles } from './lineupSuggestions';
 import { rotateOppLineup } from './opp';
 import { Keypad, RoleChips } from './OpponentEditorControls';
 
-export { Keypad, OppPlayerCards } from './OpponentEditorControls';
-export { OppLiberoSheet, OppSubSheet } from './OpponentLiveDialogs';
-export { heat, OppCourtTiles, OppPanel } from './OpponentLiveViews';
+// Opponent lineup and setup views are owned by this module.
+// Import shared editor controls from OpponentEditorControls and live components
+// from OpponentLiveDialogs or OpponentLiveViews, where they are defined.
 
 // ---------- Their lineup: one page, libero chosen below the court (IDS-130) ----------
 const defaultOppReplaces = (roles: OppRole[]) => {
