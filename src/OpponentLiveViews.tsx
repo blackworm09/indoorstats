@@ -49,7 +49,7 @@ export function OppCourtTiles({
     <div className="space-y-2.5" data-opp-court>
       {layout.map((row, r) => (
         <div
-          key={r}
+          key={row.includes(3) ? 'front' : 'back'}
           className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}
         >
           {row.map((pos) => {

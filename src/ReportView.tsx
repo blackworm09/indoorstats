@@ -1,3 +1,4 @@
+import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { formatPercent as pct } from './shared/ui/formatPercent';
 import { getLang, t } from './i18n';
 import { Fragment, useMemo, useState } from 'react';
@@ -19,6 +20,7 @@ import {
 } from './analysis';
 import { sortAttackRows, type AttackSort } from './attackReportSort';
 import { pointDistribution } from './pointDistribution';
+import { ROTATIONS } from './opponentRotation';
 import { InfoDot } from './shared/ui/InfoDot';
 import { ATTACK_SCALE, PASS_SCALE, SERVE_SCALE, TONE_CLASS } from './shared/ui/ratingScales';
 import AnalysisHeader from './AnalysisHeader';
@@ -324,7 +326,7 @@ export default function ReportView({
           <div className="overflow-x-auto">
             <div className="grid grid-cols-[120px_repeat(6,minmax(52px,1fr))_72px] gap-1.5 items-center min-w-[520px]">
               <span />
-              {[1, 2, 3, 4, 5, 6].map((r) => (
+              {ROTATIONS.map((r) => (
                 <span key={r} className={`${th} text-center`}>
                   R{r}
                 </span>
@@ -335,8 +337,8 @@ export default function ReportView({
                   <span className={name}>
                     {r.name} <span className="text-[11px] text-mute">{t(ROLE_SHORT[r.role as Role])}</span>
                   </span>
-                  {r.byRot.map((l, k) => (
-                    <HeatCell key={k} line={l} />
+                  {ROTATIONS.map((rotation) => (
+                    <HeatCell key={rotation} line={r.byRot[rotation - 1]} />
                   ))}
                   <span className="text-center font-display text-xl font-bold tabular-nums">{pct(r.all.eff)}</span>
                 </div>
@@ -349,18 +351,21 @@ export default function ReportView({
               ).map(([label, vals, raw]) => (
                 <div key={label} className="contents">
                   <span className={th}>{t(label)}</span>
-                  {vals.map((v, k) => (
-                    <span
-                      key={k}
-                      className={`text-center font-display text-base font-bold tabular-nums ${v === null ? 'text-mute' : v < 0.45 ? 'text-bad' : ''}`}
-                      title={`${raw[k][0]} of ${raw[k][1]}`}
-                    >
-                      {pct(v)}
-                      <span className="block text-[10px] font-semibold text-mute">
-                        {raw[k][1] ? `${raw[k][0]}/${raw[k][1]}` : ''}
+                  {ROTATIONS.map((rotation, k) => {
+                    const v = vals[k];
+                    return (
+                      <span
+                        key={rotation}
+                        className={`text-center font-display text-base font-bold tabular-nums ${v === null ? 'text-mute' : v < 0.45 ? 'text-bad' : ''}`}
+                        title={`${raw[k][0]} of ${raw[k][1]}`}
+                      >
+                        {pct(v)}
+                        <span className="block text-[10px] font-semibold text-mute">
+                          {raw[k][1] ? `${raw[k][0]}/${raw[k][1]}` : ''}
+                        </span>
                       </span>
-                    </span>
-                  ))}
+                    );
+                  })}
                   <span />
                 </div>
               ))}
@@ -516,9 +521,9 @@ export default function ReportView({
           <Empty />
         ) : (
           <div className="max-h-[640px] overflow-y-auto pr-1 flex flex-col">
-            {history.map((h, i) => (
+            {withOccurrenceKeys(history, (entry) => entry.sourceId).map(({ key, item: h }, i) => (
               <div
-                key={i}
+                key={key}
                 data-history
                 className={`flex items-center gap-3 py-2 border-t border-line text-base lg:text-lg ${h.kind !== 'point' ? 'text-mute' : ''}`}
               >

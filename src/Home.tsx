@@ -1,3 +1,4 @@
+import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { t } from './i18n';
 import { ChevronRight, Play, Settings, Trash2 } from 'lucide-react';
 import type { GameState, SavedMatch, SetupDraft } from './types';
@@ -62,13 +63,16 @@ export function Home({
   const canResumeCurrent = hasCurrent && currentStatus !== 'completed';
   const recent = matches.filter((match) => match.id !== state.matchId).slice(0, canResumeCurrent ? 3 : 5);
   const rows = [
-    ...(hasCurrent ? [{ id: null, state, status: currentStatus, identity: matchIdentity(state) }] : []),
-    ...recent.map((match) => ({
-      id: match.id,
-      state: match.state,
-      status: homeMatchStatus(match.state),
-      identity: matchIdentity(match.state, match.teamName),
-    })),
+    ...(hasCurrent ? [{ key: 'active', id: null, state, status: currentStatus, identity: matchIdentity(state) }] : []),
+    ...withOccurrenceKeys(recent, (match) => JSON.stringify([match.id, match.savedAt, match.teamId])).map(
+      ({ key, item: match }) => ({
+        key,
+        id: match.id,
+        state: match.state,
+        status: homeMatchStatus(match.state),
+        identity: matchIdentity(match.state, match.teamName),
+      }),
+    ),
   ];
   return (
     <div className="h-full flex flex-col bg-background text-ink font-sans" data-home>
@@ -167,9 +171,9 @@ export function Home({
                 {t('Recent matches')}
               </div>
               <ul>
-                {rows.map(({ id, state: match, status, identity }, index) => (
+                {rows.map(({ key, id, state: match, status, identity }) => (
                   <li
-                    key={id === null ? 'active' : `archive-${id}-${index}`}
+                    key={key}
                     data-recent
                     data-current={id === null || undefined}
                     className="flex flex-wrap items-center gap-2 border-t border-line py-2"

@@ -182,6 +182,7 @@ export function bestFirst<T>(rows: T[], line: (r: T) => EffLine): T[] {
 
 // ---------- History: every point in order, plus subs and timeouts ----------
 export interface LogEntry {
+  sourceId: string;
   set: number;
   time: number;
   kind: 'point' | 'correction' | 'sub' | 'timeout' | 'alert';
@@ -204,9 +205,19 @@ export function historyLog(state: GameState, set: number | null): LogEntry[] {
       const p = rallyId ? passOf[rallyId] : undefined;
       return p && p.code && p.code !== '=' ? passCtx(p.code) : '';
     };
+    const addEntry = (entry: Pick<LogEntry, 'kind' | 'text' | 'winner'>) => {
+      out.push({
+        sourceId: `event:${e.set}:${e.id}`,
+        set: e.set,
+        time: e.timestamp,
+        own: sc.own,
+        opponent: sc.opponent,
+        ...entry,
+      });
+    };
     const push = (winner: 'own' | 'opponent', text: string) => {
       sc[winner]++;
-      out.push({ set: e.set, time: e.timestamp, kind: 'point', winner, own: sc.own, opponent: sc.opponent, text });
+      addEntry({ kind: 'point', winner, text });
     };
     if (e.kind === 'stat') {
       if (e.skill === 'pass' && e.rallyId) passOf[e.rallyId] = e;
@@ -227,24 +238,16 @@ export function historyLog(state: GameState, set: number | null): LogEntry[] {
       push(e.point, text);
     } else if (e.kind === 'scoreCorrection') {
       sc[e.team] = Math.max(0, sc[e.team] - 1);
-      out.push({
-        set: e.set,
-        time: e.timestamp,
+      addEntry({
         kind: 'correction',
-        own: sc.own,
-        opponent: sc.opponent,
         text: t('Manually removed point ({team})', { team: t(e.team === 'own' ? 'Us' : 'Them') }),
       });
     } else if (e.kind === 'point') {
       if (e.manual) {
         sc[e.team]++;
-        out.push({
-          set: e.set,
-          time: e.timestamp,
+        addEntry({
           kind: 'correction',
           winner: e.team,
-          own: sc.own,
-          opponent: sc.opponent,
           text: t('Manually added point'),
         });
         return;
@@ -268,21 +271,13 @@ export function historyLog(state: GameState, set: number | null): LogEntry[] {
           : t('Our fault'));
       push(e.team, text);
     } else if (e.kind === 'sub' && e.counts) {
-      out.push({
-        set: e.set,
-        time: e.timestamp,
+      addEntry({
         kind: 'sub',
-        own: sc.own,
-        opponent: sc.opponent,
         text: t('Sub: {a} for {b}', { a: nameOf(state, e.inId), b: nameOf(state, e.outId) }),
       });
     } else if (e.kind === 'timeout') {
-      out.push({
-        set: e.set,
-        time: e.timestamp,
+      addEntry({
         kind: 'timeout',
-        own: sc.own,
-        opponent: sc.opponent,
         text: e.team === 'own' ? t('Timeout us') : t('Timeout them'),
       });
     }
@@ -292,6 +287,7 @@ export function historyLog(state: GameState, set: number | null): LogEntry[] {
     .filter((a) => set === null || a.set === set)
     .forEach((a) => {
       const entry: LogEntry = {
+        sourceId: `alert:${JSON.stringify([a.id, a.set, a.time, a.own, a.opponent])}`,
         set: a.set,
         time: a.time,
         kind: 'alert',

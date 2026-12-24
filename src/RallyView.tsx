@@ -1,3 +1,4 @@
+import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { t } from './i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -514,7 +515,7 @@ export default function RallyView({
               <div className="space-y-2.5">
                 {COURT_LAYOUT.map((row, r) => (
                   <div
-                    key={r}
+                    key={row.includes(3) ? 'front' : 'back'}
                     className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}
                   >
                     {row.map((pos) => {
@@ -613,7 +614,7 @@ export default function RallyView({
                 <div className="space-y-2.5">
                   {ownLayout.map((row, r) => (
                     <div
-                      key={r}
+                      key={row.includes(3) ? 'front' : 'back'}
                       className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}
                     >
                       {row.map((pos) => {
@@ -692,8 +693,8 @@ export default function RallyView({
                   >
                     ← {t('Back')}
                   </button>
-                  {crumbs.map((c, i) => (
-                    <span key={i}>
+                  {withOccurrenceKeys(crumbs, (crumb) => crumb).map(({ key, item: c }, i) => (
+                    <span key={key}>
                       {i > 0 && <span className="mr-2 opacity-50">/</span>}
                       {c}
                     </span>
