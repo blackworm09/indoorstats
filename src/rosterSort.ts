@@ -1,14 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { Player } from './types';
 
 import { compareJerseys } from './roster';
 
 // IDS-80: Sort the presentation, never the stored roster.
 // Original order matters for lineup and libero defaults.
-export function sortRosterRows(
-  players: readonly Player[],
-  lockedNumbers: ReadonlyMap<string, string> = new Map(),
-) {
+export function sortRosterRows(players: readonly Player[], lockedNumbers: ReadonlyMap<string, string> = new Map()) {
   return players
     .map((player, originalIndex) => ({
       player,
@@ -18,14 +15,8 @@ export function sortRosterRows(
     .sort((a, b) => compareJerseys(a.number, b.number) || a.originalIndex - b.originalIndex);
 }
 
-export function useRosterSort(
-  players: readonly Player[],
-  open: boolean,
-  teamId: string,
-) {
-  const [locked, setLocked] = useState<Map<string, string>>(
-    () => new Map(),
-  );
+export function useRosterSort(players: readonly Player[], open: boolean, teamId: string) {
+  const [locked, setLocked] = useState<Map<string, string>>(() => new Map());
   const pending = useRef(new Map<string, HTMLElement | null>());
   const pointer = useRef<number | null>(null);
   const pointerTarget = useRef<Element | null>(null);
@@ -36,14 +27,14 @@ export function useRosterSort(
     selection: [number, number] | null;
   } | null>(null);
 
-  function cancelTimer() {
+  const cancelTimer = useCallback(() => {
     if (timer.current !== null) {
       window.clearTimeout(timer.current);
       timer.current = null;
     }
-  }
+  }, []);
 
-  function flushPending() {
+  const flushPending = useCallback(() => {
     timer.current = null;
     pointer.current = null;
 
@@ -56,45 +47,43 @@ export function useRosterSort(
     pending.current.clear();
 
     const active = document.activeElement;
-    const focus = active instanceof HTMLElement &&
-      active.closest('[data-roster-row]')
-      ? active : null;
+    const focus = active instanceof HTMLElement && active.closest('[data-roster-row]') ? active : null;
 
     const selection: [number, number] | null =
-      focus instanceof HTMLInputElement &&
-      focus.selectionStart !== null &&
-      focus.selectionEnd !== null
+      focus instanceof HTMLInputElement && focus.selectionStart !== null && focus.selectionEnd !== null
         ? [focus.selectionStart, focus.selectionEnd]
         : null;
 
     const targetRow = target?.closest<HTMLElement>('[data-roster-row]');
     const focusRow = focus?.closest<HTMLElement>('[data-roster-row]');
-    const blankClick = target &&
-      !target.closest('button,input,select,textarea,a,[tabindex]');
+    const blankClick = target && !target.closest('button,input,select,textarea,a,[tabindex]');
 
     restore.current = {
       focus,
       selection,
-      row: focusRow ?? targetRow ??
-        (blankClick ? entries[entries.length - 1][1] : null),
+      row: focusRow ?? targetRow ?? (blankClick ? entries[entries.length - 1][1] : null),
     };
 
-    setLocked(previous => {
+    setLocked((previous) => {
       const next = new Map(previous);
       for (const [id] of entries) next.delete(id);
       return next;
     });
-  }
+  }, []);
 
-  function scheduleRelease(delay = 0) {
-    cancelTimer();
-    timer.current = window.setTimeout(flushPending, delay);
-  }
+  const scheduleRelease = useCallback(
+    (delay = 0) => {
+      cancelTimer();
+      timer.current = window.setTimeout(flushPending, delay);
+    },
+    [cancelTimer, flushPending],
+  );
 
   // Finish pointer activation before moving its target in the DOM.
   useLayoutEffect(() => {
+    const pendingEdits = pending.current;
     setLocked(new Map());
-    pending.current.clear();
+    pendingEdits.clear();
     restore.current = null;
     pointer.current = null;
     pointerTarget.current = null;
@@ -105,8 +94,7 @@ export function useRosterSort(
       if (!event.isPrimary) return;
       cancelTimer();
       pointer.current = event.pointerId;
-      pointerTarget.current = event.target instanceof Element
-        ? event.target : null;
+      pointerTarget.current = event.target instanceof Element ? event.target : null;
     }
 
     function pointerUp(event: PointerEvent) {
@@ -122,8 +110,7 @@ export function useRosterSort(
     }
 
     function click(event: MouseEvent) {
-      pointerTarget.current = event.target instanceof Element
-        ? event.target : null;
+      pointerTarget.current = event.target instanceof Element ? event.target : null;
       scheduleRelease();
     }
 
@@ -140,7 +127,7 @@ export function useRosterSort(
 
     return () => {
       cancelTimer();
-      pending.current.clear();
+      pendingEdits.clear();
       restore.current = null;
       window.removeEventListener('pointerdown', pointerDown, true);
       window.removeEventListener('pointerup', pointerUp, true);
@@ -148,7 +135,7 @@ export function useRosterSort(
       window.removeEventListener('click', click, true);
       window.removeEventListener('blur', windowBlur);
     };
-  }, [open, teamId]);
+  }, [open, teamId, cancelTimer, scheduleRelease]);
 
   // A keyed row may lose DOM focus when React moves it.
   useLayoutEffect(() => {
@@ -158,9 +145,11 @@ export function useRosterSort(
 
     const { focus, row, selection } = saved;
 
-    if (focus?.isConnected && document.activeElement !== focus &&
-        (document.activeElement === document.body ||
-         document.activeElement === document.documentElement)) {
+    if (
+      focus?.isConnected &&
+      document.activeElement !== focus &&
+      (document.activeElement === document.body || document.activeElement === document.documentElement)
+    ) {
       focus.focus({ preventScroll: true });
 
       if (focus instanceof HTMLInputElement && selection) {
@@ -176,7 +165,7 @@ export function useRosterSort(
   function beginNumberEdit(id: string, number: string) {
     pending.current.delete(id);
 
-    setLocked(previous => {
+    setLocked((previous) => {
       if (previous.has(id)) return previous;
       const next = new Map(previous);
       next.set(id, number);

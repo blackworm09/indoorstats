@@ -9,7 +9,9 @@ export function useMatchController(readInitialState: () => GameState, local: Mat
   const [gameState, setGameState] = useState(readInitialState);
   const lastSaved = useRef(gameState);
   const latestGame = useRef(gameState);
-  useLayoutEffect(() => { latestGame.current = gameState; }, [gameState]);
+  useLayoutEffect(() => {
+    latestGame.current = gameState;
+  }, [gameState]);
 
   const [storageFailed, setStorageFailed] = useState(false);
   useEffect(() => {
@@ -24,7 +26,7 @@ export function useMatchController(readInitialState: () => GameState, local: Mat
   // Redo remains valid only at the snapshot produced by Undo or Redo.
   useEffect(() => {
     if (gameState !== undoResult.current && redoStack.length) setRedoStack([]);
-  }, [gameState]);
+  }, [gameState, redoStack.length]);
 
   const getSavedState = () => lastSaved.current;
   const getLatestState = () => latestGame.current;
@@ -42,8 +44,7 @@ export function useMatchController(readInitialState: () => GameState, local: Mat
     return true;
   };
 
-  const saveRoster = (expected: GameState, next: GameState) =>
-    lastSaved.current === expected && persistActive(next);
+  const saveRoster = (expected: GameState, next: GameState) => lastSaved.current === expected && persistActive(next);
 
   const savePause = (expected: GameState, location: ResumeLocation, fromSavedAnalysis: boolean) => {
     if (latestGame.current !== expected || !local.pauseActive(expected, location, fromSavedAnalysis)) return false;
@@ -63,7 +64,7 @@ export function useMatchController(readInitialState: () => GameState, local: Mat
     const next = undo(gameState);
     if (typeof next === 'string') return next;
     if (next === gameState) return;
-    setRedoStack(stack => [...stack, gameState]);
+    setRedoStack((stack) => [...stack, gameState]);
     undoResult.current = next;
     setGameState(next);
   };
@@ -71,14 +72,23 @@ export function useMatchController(readInitialState: () => GameState, local: Mat
   const redoLast = () => {
     const top = redoCandidate(redoStack);
     if (!top) return;
-    setRedoStack(stack => stack.slice(0, -1));
+    setRedoStack((stack) => stack.slice(0, -1));
     undoResult.current = top;
     setGameState(top);
   };
 
   return {
-    gameState, setGameState, getSavedState, getLatestState, adoptSavedMatch,
-    storageFailed, persistActive, saveRoster, savePause,
-    canRedo: redoStack.length > 0, undoLast, redoLast,
+    gameState,
+    setGameState,
+    getSavedState,
+    getLatestState,
+    adoptSavedMatch,
+    storageFailed,
+    persistActive,
+    saveRoster,
+    savePause,
+    canRedo: redoStack.length > 0,
+    undoLast,
+    redoLast,
   };
 }

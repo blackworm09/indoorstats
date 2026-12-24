@@ -1,9 +1,4 @@
 {
-  "src/App.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "src/LiveMatchEditor.tsx": {
     "jsx-a11y-x/click-events-have-key-events": {
       "count": 1
@@ -61,9 +56,6 @@
     "jsx-a11y-x/no-static-element-interactions": {
       "count": 1
     },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
     "react-hooks/preserve-manual-memoization": {
       "count": 2
     }
@@ -101,9 +93,6 @@
     }
   },
   "src/rosterSort.ts": {
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
@@ -117,15 +106,7 @@
     }
   },
   "src/useLiveMatchActions.ts": {
-    "react-hooks/exhaustive-deps": {
-      "count": 3
-    },
     "react-hooks/immutability": {
-      "count": 1
-    }
-  },
-  "src/useMatchController.ts": {
-    "react-hooks/exhaustive-deps": {
       "count": 1
     }
   },
