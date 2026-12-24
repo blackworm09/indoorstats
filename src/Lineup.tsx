@@ -766,7 +766,7 @@ export function OwnStartingSix({
     <div className="border-t-[3px] border-ink pt-4">
       {COURT_LAYOUT.map((row, r) => (
         <div
-          key={r}
+          key={row.includes(3) ? 'front' : 'back'}
           className={`grid grid-cols-3 gap-2 ${r === 1 ? 'mt-4 pt-4 border-t border-dashed border-line' : ''}`}
         >
           {row.map((pos) => {

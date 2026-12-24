@@ -48,6 +48,12 @@ The JavaScript and TypeScript unused-variable rules use the documented [`ignoreR
 
 The obsolete no-op `flash` callback and its unused completed-rally message path were removed. The active notification path, pending rally trail and domain commit remain in use. The baseline falls from 83 to 69 suppressions, including one React Hooks purity diagnostic that is no longer emitted after the no-op callback removal. The remaining seven unused historical browser-fixture helpers need a separate duplicate-code cleanup. The product edits remove eight net source lines before formatting. The existing required formatting of `useLiveMatchActions.ts` adds 215 and removes 64 lines compared with the edited pre-format source, retiring its one obsolete fingerprint (139 to 138). Three targeted regression tests exercise the rally snapshot handoff, score correction and set completion persistence/retry path.
 
+### Stable React list identities (IDS-205 R15-D3)
+
+The 16 existing array-index-key diagnostics were corrected using stable front/back court-row identities, rotation numbers, metric-column labels and fixed empty-form slots. Archive rows retain their stored identity and metadata, history entries carry their source event or alert identity, and repeated rally trail text remains visible. The presentation helper `withOccurrenceKeys` assigns a per-identity occurrence suffix so duplicate historical identities stay distinct without depending on the positions of unrelated entries. It does not modify persisted records, event IDs, display order or selection values.
+
+Four regression tests cover duplicate keys, history filtering, rendered repeated history entries and every player statistic column including empty groups. The ESLint baseline falls from 69 to 53 and three obsolete Prettier fingerprints are removed (138 to 135). Fallow dead-code remains at zero. A comparison against the same-formatted Git base attributes 622 additions and 224 deletions to pure formatting of the three older files, with 101 additions and 84 deletions in the subsequent existing-source changes. The new key utility has ten lines. All existing quality gates retain their settings.
+
 ## Fallow static analysis (IDS-196)
 
 Fallow 3.59.1 is pinned as a local MIT-licensed dev dependency with platform-specific signed binaries from the npm registry. The repository launcher disables telemetry and update checks on all platforms; no cloud, agent installation, AI calls, automatic fixes or extra PR posting permissions are required.

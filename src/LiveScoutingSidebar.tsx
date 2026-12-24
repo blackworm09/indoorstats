@@ -1,3 +1,4 @@
+import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { formatPercent as pct } from './shared/ui/formatPercent';
 import { useMemo, useState } from 'react';
 import { computeAlerts, N_MIN } from './alerts';
@@ -56,7 +57,11 @@ function AlertsPanel({
   const keep = (id: string) => filter === 'all' || alertCat(id) === filter;
   const now = all.filter((a) => keep(a.id));
   const shown = showAll ? now : now.slice(0, 3);
-  const log = showAll ? [...(gameState.alertLog ?? [])].filter((a) => keep(a.id)).reverse() : [];
+  const log = showAll
+    ? withOccurrenceKeys(gameState.alertLog ?? [], (a) => JSON.stringify([a.id, a.set, a.time, a.own, a.opponent]))
+        .filter(({ item }) => keep(item.id))
+        .reverse()
+    : [];
   const tagTone = () => 'text-mute';
   return (
     <div className={`flex flex-col p-4 lg:px-5 lg:py-4 min-h-0 ${showAll ? 'flex-1' : ''}`}>
@@ -121,12 +126,8 @@ function AlertsPanel({
             <div className="pt-3 pb-1 font-display text-[11px] font-bold tracking-[0.14em] uppercase text-mute">
               {t('Earlier')}
             </div>
-            {log.map((a, k) => (
-              <div
-                key={`${a.id}-${a.time}-${k}`}
-                data-alert-log
-                className="flex gap-3 items-start py-1.5 border-t border-line"
-              >
+            {log.map(({ key, item: a }) => (
+              <div key={key} data-alert-log className="flex gap-3 items-start py-1.5 border-t border-line">
                 <span className="w-[70px] shrink-0 pt-0.5 font-display text-[11px] font-bold tracking-[0.06em] text-mute whitespace-nowrap">
                   {t('SET')} {a.set} · {a.own}:{a.opponent}
                 </span>
@@ -152,7 +153,8 @@ const DOT_BG: Record<Tone, string> = {
   mid: '#10B981',
   top: '#047857',
 };
-const FORM_N = 5;
+const FORM_SLOTS = [1, 2, 3, 4, 5] as const;
+const FORM_N = FORM_SLOTS.length;
 const toneOfStat = (e: StatEvent): Tone => {
   const c = e.code;
   if (e.skill === 'attack') {
@@ -178,8 +180,11 @@ function Dots({ list }: { list: StatEvent[] }) {
   const last = list.slice(-FORM_N);
   return (
     <div className="flex gap-1.5 justify-center" data-dots={last.map(toneOfStat).join(',')}>
-      {Array.from({ length: FORM_N - last.length }).map((_, i) => (
-        <span key={`e${i}`} className="w-[18px] h-[18px] rounded-full border-[1.5px] border-dashed border-[#2E333B]" />
+      {FORM_SLOTS.slice(0, FORM_N - last.length).map((slot) => (
+        <span
+          key={`empty-${slot}`}
+          className="w-[18px] h-[18px] rounded-full border-[1.5px] border-dashed border-[#2E333B]"
+        />
       ))}
       {last.map((e) => (
         <span key={e.id} className="w-[18px] h-[18px] rounded-full" style={{ background: DOT_BG[toneOfStat(e)] }} />
