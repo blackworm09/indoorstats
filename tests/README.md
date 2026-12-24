@@ -42,6 +42,12 @@ The 48 occurrences of `flushSync` in the twelve explicitly named historical brow
 
 The Flat Config disables only `@eslint-react/dom-no-flush-sync` for the twelve exact file paths. Production code and newly added test files retain the rule as an error. The corresponding 48 temporary suppressions were removed (131 ? 83). The existing harness source and assertions are preserved. No new dependencies or other configuration changes are required.
 
+### Intentional object-rest exclusions (IDS-205 R15-D2)
+
+The JavaScript and TypeScript unused-variable rules use the documented [`ignoreRestSiblings` option](https://eslint.org/docs/latest/rules/no-unused-vars#ignorerestsiblings). Destructuring with a rest object intentionally omits fields in match persistence, opponent start rotations, synthetic teams and malformed or legacy test fixtures. Twelve previously suppressed diagnostics represent these deliberate omissions. Other unused locals, parameters, underscore-prefixed names and unused rest objects remain errors, verified using synthetic positive and negative inputs in JS, CJS and TS.
+
+The obsolete no-op `flash` callback and its unused completed-rally message path were removed. The active notification path, pending rally trail and domain commit remain in use. The baseline falls from 83 to 69 suppressions, including one React Hooks purity diagnostic that is no longer emitted after the no-op callback removal. The remaining seven unused historical browser-fixture helpers need a separate duplicate-code cleanup. The product edits remove eight net source lines before formatting. The existing required formatting of `useLiveMatchActions.ts` adds 215 and removes 64 lines compared with the edited pre-format source, retiring its one obsolete fingerprint (139 to 138). Three targeted regression tests exercise the rally snapshot handoff, score correction and set completion persistence/retry path.
+
 ## Fallow static analysis (IDS-196)
 
 Fallow 3.59.1 is pinned as a local MIT-licensed dev dependency with platform-specific signed binaries from the npm registry. The repository launcher disables telemetry and update checks on all platforms; no cloud, agent installation, AI calls, automatic fixes or extra PR posting permissions are required.

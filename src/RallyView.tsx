@@ -73,7 +73,7 @@ interface RallyViewProps {
   onSelection?: (selection: RallySelection) => void;
   onDismissRestoredEditor?: (editor: RallyEditor, selection: RallySelection) => boolean;
   setPending: (p: PendingRally | null) => void;
-  commitRally: (events: MatchEvent[], message: string, snapshot?: PendingRally) => void;
+  commitRally: (events: MatchEvent[], snapshot?: PendingRally) => void;
   onSub: (inId: string, outId: string) => void;
   onBack: () => void; // last action
   canBack: boolean;
@@ -343,12 +343,12 @@ export default function RallyView({
     );
     if (!result) return;
 
-    const message = rallyMessage(result.message, nameOf);
     if (result.kind === 'pending') {
+      const message = rallyMessage(result.message, nameOf);
       const { pending } = result;
       setPending({ ...pending, trail: [...(pending.trail ?? []), message] });
     } else {
-      commitRally(result.events, message, result.snapshot);
+      commitRally(result.events, result.snapshot);
     }
   };
 
