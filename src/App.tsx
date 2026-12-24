@@ -65,7 +65,7 @@ export default function App({
   const [opponentRosterOpen, setOpponentRosterOpen] = useState(false); // opened from the opponent's team view
   const [preparationRosterOpen, setPreparationRosterOpen] = useState(false); // own roster from the set overview
   // IDS-146 RV-B03: confirmations belong to one committed UI snapshot.
-  const setCompletionScope = useMemo(() => ({}), [view, gameState]);
+  const setCompletionScope = useMemo(() => ({ view, gameState }), [view, gameState]);
   const latestSetCompletionScope = useRef<object | null>(setCompletionScope);
   useLayoutEffect(() => {
     latestSetCompletionScope.current = setCompletionScope;

@@ -1,6 +1,6 @@
 import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { t } from './i18n';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { currentSetNumber } from './scoring';
 import { legalSubsIn, returnFor, subsUsed } from './substitutions';
@@ -318,10 +318,10 @@ export default function RallyView({
   const dismissRestored = (candidate?: RallyEditor) =>
     !candidate || onDismissRestoredEditor?.(candidate, { own: pick, opponent: currentOppPick }) !== false;
 
-  // A sub paused in an older version has no sheet any more: release it, so the roster stays editable.
-  useEffect(() => {
-    if (editor?.kind === 'quick' || editor?.kind === 'opponent-change') dismissRestored(editor);
-  }, []);
+  const releaseLegacyEditorOnMount = useEffectEvent(() => {
+    if (editor && ['quick', 'opponent-change'].includes(editor.kind)) dismissRestored(editor);
+  });
+  useEffect(() => releaseLegacyEditorOnMount(), []);
 
   const roleOf = (id: string) => gameState.players.find((p) => p.id === id)?.role;
   const nameOf = (id: string) => {

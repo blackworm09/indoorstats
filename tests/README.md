@@ -54,6 +54,12 @@ The 16 existing array-index-key diagnostics were corrected using stable front/ba
 
 Four regression tests cover duplicate keys, history filtering, rendered repeated history entries and every player statistic column including empty groups. The ESLint baseline falls from 69 to 53 and three obsolete Prettier fingerprints are removed (138 to 135). Fallow dead-code remains at zero. A comparison against the same-formatted Git base attributes 622 additions and 224 deletions to pure formatting of the three older files, with 101 additions and 84 deletions in the subsequent existing-source changes. The new key utility has ten lines. All existing quality gates retain their settings.
 
+### Complete React effect dependencies (IDS-205 R15-D4)
+
+The eight existing exhaustive-deps diagnostics were corrected in the match completion token, legacy rally editor hydration, roster pointer and focus lifecycle, live alert/lineup/set completion effects, and undo/redo controller. The legacy editor still releases only at the explicit RallyView mount boundary using the already installed React version's documented [Effect Event](https://react.dev/reference/react/useEffectEvent). Roster timers use stable callbacks and cleanup captures the actual pending map. The alert effect reacts to the same current match and court inputs as visible alerts and preserves the existing first-render and duplicate protection. The standard [exhaustive-deps rule](https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps) stays enabled for all files.
+
+Four browser regressions exercise saved legacy editor dismissal, redo invalidation after a new score correction, exactly-once alert logging and pointer/focus retention while a jersey row is sorted. A focused unit test verifies restoring the saved text selection and row visibility only once. ESLint suppressions fall from 53 to 45. Two formatting fingerprints are retired (135 to 133). Comparison with the same-formatted Git base separates pure formatting (+34/-39 lines) from existing product edits (+26/-22 lines). No dependency or gate settings changed.
+
 ## Fallow static analysis (IDS-196)
 
 Fallow 3.59.1 is pinned as a local MIT-licensed dev dependency with platform-specific signed binaries from the npm registry. The repository launcher disables telemetry and update checks on all platforms; no cloud, agent installation, AI calls, automatic fixes or extra PR posting permissions are required.

@@ -143,12 +143,12 @@ export function useLiveMatchActions(
         })),
       ],
     }));
-  }, [gameState.events, court.rotation]);
+  }, [gameState, court.rotation, court.display, matchOver, preparationStep, setGameState, setNum]);
 
   // New set without a lineup: open the lineup screen (after the roster is closed)
   useEffect(() => {
     if (needsLineup && !showConfig && view === 'track') setShowLineup(true);
-  }, [needsLineup, showConfig, view]);
+  }, [needsLineup, showConfig, view, setShowLineup]);
 
   const openOpponentLineup = () => {
     if (
@@ -252,7 +252,7 @@ export function useLiveMatchActions(
   // Set end detection
   useEffect(() => {
     setSetEndWinner(getSetEndWinner(score, setNum, matchOver));
-  }, [score, setNum, matchOver]);
+  }, [score, setNum, matchOver, setSetEndWinner]);
 
   const handleSub = (inId: string, outId: string) => {
     const sub = substitution(gameState, setNum, roster, court, inId, outId);
