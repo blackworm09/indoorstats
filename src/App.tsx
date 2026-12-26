@@ -241,6 +241,9 @@ export default function App({
     needsOpponentLineup,
     setCompletionScope,
     latestSetCompletionScope,
+    invalidateSetCompletionScope: () => {
+      latestSetCompletionScope.current = null;
+    },
     setSetEndWinner,
     setConfirmState,
     notify,

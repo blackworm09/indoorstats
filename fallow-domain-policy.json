@@ -6,15 +6,8 @@
     {
       "id": "no-ui-imports",
       "kind": "banned-import",
-      "zones": [
-        "domain"
-      ],
-      "specifiers": [
-        "react",
-        "react-dom",
-        "motion",
-        "lucide-react"
-      ],
+      "zones": ["domain"],
+      "specifiers": ["react", "react-dom", "motion", "lucide-react"],
       "severity": "error",
       "message": "Keep the domain independent of UI libraries."
     }

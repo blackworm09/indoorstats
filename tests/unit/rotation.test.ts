@@ -15,24 +15,18 @@ describe('court rotation', () => {
   });
 
   it('rotates one position when winning a side-out', () => {
-    const court = courtState(makeGame([
-      point('p1', 'own'),
-    ]), 1);
+    const court = courtState(makeGame([point('p1', 'own')]), 1);
 
     expect(court.positions).toEqual(['B', 'C', 'D', 'E', 'F', 'A']);
     expect(court.serving).toBe('own');
   });
 
   it('does not rotate again on a point with own service', () => {
-    const court = courtState(makeGame([
-      point('p1', 'own'),
-      point('p2', 'own'),
-    ]), 1);
+    const court = courtState(makeGame([point('p1', 'own'), point('p2', 'own')]), 1);
 
     expect(court.positions).toEqual(['B', 'C', 'D', 'E', 'F', 'A']);
     expect(court.serving).toBe('own');
   });
-
 
   it('rotates on a scoring stat event and retains rotation on the next own point', () => {
     const first = attack('a1', 'kill', 'own');
@@ -109,16 +103,25 @@ describe('IDS-173 C6b shared rotation contract', () => {
     state.players.push({ id: 'L', name: 'L', number: '7', role: 'libero' });
     state.lineups[1] = { ...state.lineups[1], liberoId: 'L', liberoReplaces: ['E'] };
     expect(courtState(state, 1, 1)).toMatchObject({
-      positions: ['F', 'A', 'B', 'C', 'D', 'E'], display: ['F', 'A', 'B', 'C', 'D', 'L'],
-      rotation: 2, serving: 'opponent', liberoSlot: 6,
+      positions: ['F', 'A', 'B', 'C', 'D', 'E'],
+      display: ['F', 'A', 'B', 'C', 'D', 'L'],
+      rotation: 2,
+      serving: 'opponent',
+      liberoSlot: 6,
     });
     expect(courtState(state, 1, 2)).toMatchObject({
-      positions: ['A', 'B', 'C', 'D', 'E', 'F'], display: ['A', 'B', 'C', 'D', 'L', 'F'],
-      rotation: 1, serving: 'own', liberoSlot: 5,
+      positions: ['A', 'B', 'C', 'D', 'E', 'F'],
+      display: ['A', 'B', 'C', 'D', 'L', 'F'],
+      rotation: 1,
+      serving: 'own',
+      liberoSlot: 5,
     });
     expect(courtState(state, 1)).toMatchObject({
-      positions: ['B', 'C', 'D', 'E', 'F', 'A'], display: ['B', 'C', 'D', 'E', 'F', 'A'],
-      rotation: 6, serving: 'own', liberoSlot: null,
+      positions: ['B', 'C', 'D', 'E', 'F', 'A'],
+      display: ['B', 'C', 'D', 'E', 'F', 'A'],
+      rotation: 6,
+      serving: 'own',
+      liberoSlot: null,
     });
     expect(pointLog(state)).toEqual([
       { set: 1, rotation: 2, serving: 'opponent', winner: 'own' },
@@ -135,30 +138,53 @@ describe('IDS-173 C6b shared rotation contract', () => {
       { kind: 'oppRotate', id: 'manual', set: 1, delta: -1, timestamp: 1000 },
       point('side-out', 'opponent'),
     ]);
-    state.oppLineups = { 1: {
-      nums: ['1', '2', '3', '4', '5', '6'],
-      roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
-      libero: { mode: 'two', rec: '7', def: '8', replaces: [1] },
-      capture: { kind: 'current', afterEventId: 'anchor', at: 1000, positionOffset: 2 },
-    } };
+    state.oppLineups = {
+      1: {
+        nums: ['1', '2', '3', '4', '5', '6'],
+        roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
+        libero: { mode: 'two', rec: '7', def: '8', replaces: [1] },
+        capture: { kind: 'current', afterEventId: 'anchor', at: 1000, positionOffset: 2 },
+      },
+    };
     expect(oppCourt(state, 1, 1)).toMatchObject({
-      posSlot: [2, 3, 4, 5, 0, 1], serving: 'own', rotation: 5, liberoNum: '7', liberoPos: 6,
+      posSlot: [2, 3, 4, 5, 0, 1],
+      serving: 'own',
+      rotation: 5,
+      liberoNum: '7',
+      liberoPos: 6,
     });
     expect(oppCourt(state, 1, 2)).toMatchObject({
-      posSlot: [1, 2, 3, 4, 5, 0], serving: 'own', rotation: 6, liberoNum: '7', liberoPos: 1,
+      posSlot: [1, 2, 3, 4, 5, 0],
+      serving: 'own',
+      rotation: 6,
+      liberoNum: '7',
+      liberoPos: 1,
     });
     expect(oppCourt(state, 1)).toMatchObject({
-      posSlot: [2, 3, 4, 5, 0, 1], serving: 'opponent', rotation: 5, liberoNum: '8', liberoPos: 6,
-      nums: ['1', '2', '3', '4', '5', '6'], roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
+      posSlot: [2, 3, 4, 5, 0, 1],
+      serving: 'opponent',
+      rotation: 5,
+      liberoNum: '8',
+      liberoPos: 6,
+      nums: ['1', '2', '3', '4', '5', '6'],
+      roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
     });
-    expect(state.oppLineups[1].capture).toEqual({ kind: 'current', afterEventId: 'anchor', at: 1000, positionOffset: 2 });
+    expect(state.oppLineups[1].capture).toEqual({
+      kind: 'current',
+      afterEventId: 'anchor',
+      at: 1000,
+      positionOffset: 2,
+    });
   });
 
   it('keeps opponent target rotation and the no-setter reference fallback', () => {
     const state = makeGame();
-    state.oppLineups = { 1: {
-      ...emptyOppLineup(), roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
-    } };
+    state.oppLineups = {
+      1: {
+        ...emptyOppLineup(),
+        roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
+      },
+    };
     const court = oppCourt(state, 1);
     expect(oppAtRotation(court, 3)).toEqual([4, 5, 0, 1, 2, 3]);
     expect(oppAtRotation(court, 6)).toEqual([1, 2, 3, 4, 5, 0]);
@@ -168,10 +194,12 @@ describe('IDS-173 C6b shared rotation contract', () => {
 
   it('does not rotate an unknown capture or invalid stored offset', () => {
     const state = makeGame([point('anchor', 'own')]);
-    state.oppLineups = { 1: {
-      ...emptyOppLineup(),
-      capture: { kind: 'current', afterEventId: 'missing', at: 1000, positionOffset: 2 },
-    } };
+    state.oppLineups = {
+      1: {
+        ...emptyOppLineup(),
+        capture: { kind: 'current', afterEventId: 'missing', at: 1000, positionOffset: 2 },
+      },
+    };
     expect(oppCourt(state, 1)).toMatchObject({ has: false, posSlot: [0, 1, 2, 3, 4, 5], rotation: null });
     state.oppLineups[1].capture = { kind: 'current', afterEventId: 'anchor', at: 1000, positionOffset: 6 };
     expect(oppCourt(state, 1)).toMatchObject({ has: false, posSlot: [0, 1, 2, 3, 4, 5], rotation: null });
@@ -179,14 +207,17 @@ describe('IDS-173 C6b shared rotation contract', () => {
 });
 
 describe('IDS-87 opponent starting rotation', () => {
-  const lineup = { nums: ['1', '2', '3', '4', '5', '6'], roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'] as ('S' | 'OH' | 'MB' | 'OPP')[],
-    libero: { mode: 'one' as const, rec: '10', def: '', replaces: [2, 5] } };
+  const lineup = {
+    nums: ['1', '2', '3', '4', '5', '6'],
+    roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'] as ('S' | 'OH' | 'MB' | 'OPP')[],
+    libero: { mode: 'one' as const, rec: '10', def: '', replaces: [2, 5] },
+  };
 
   it('moves everyone one spot and keeps the libero with the same two players', () => {
     const next = rotateOppLineup(lineup, 1);
     expect(next.nums).toEqual(['2', '3', '4', '5', '6', '1']); // P2 → P1, P1 → P6
     expect(next.roles.indexOf('S')).toBe(5);
-    expect(next.libero.replaces.map(i => next.nums[i])).toEqual(['3', '6']);
+    expect(next.libero.replaces.map((i) => next.nums[i])).toEqual(['3', '6']);
   });
 
   it('is undone by the opposite step and after six steps', () => {

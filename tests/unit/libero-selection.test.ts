@@ -1,21 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import type { Player, Role, SetLineup } from '../../src/types';
-import { hasCustomLiberoReplaces, reconcileLiberoReplaces, toggleLiberoReplaceByRow, toggleReplacedSlotByRow } from '../../src/liberoSelection';
+import {
+  hasCustomLiberoReplaces,
+  reconcileLiberoReplaces,
+  toggleLiberoReplaceByRow,
+  toggleReplacedSlotByRow,
+} from '../../src/liberoSelection';
 
 const player = (id: string, role: Role): Player => ({ id, name: id, number: '', role });
 const players = [
-  player('S', 'setter'), player('A', 'outside'), player('M1', 'middle'),
-  player('D', 'opposite'), player('B', 'outside'), player('M2', 'middle'),
-  player('M3', 'middle'), player('M4', 'middle'), player('C', 'outside'),
-  player('L1', 'libero'), player('L2', 'libero'),
+  player('S', 'setter'),
+  player('A', 'outside'),
+  player('M1', 'middle'),
+  player('D', 'opposite'),
+  player('B', 'outside'),
+  player('M2', 'middle'),
+  player('M3', 'middle'),
+  player('M4', 'middle'),
+  player('C', 'outside'),
+  player('L1', 'libero'),
+  player('L2', 'libero'),
 ];
 const initial = (overrides: Partial<SetLineup> = {}): SetLineup => ({
   positions: ['S', 'A', 'M1', 'D', 'B', 'M2'],
-  liberoId: 'L1', liberoReplaces: ['M1', 'M2'], firstServe: null,
+  liberoId: 'L1',
+  liberoReplaces: ['M1', 'M2'],
+  firstServe: null,
   ...overrides,
 });
 const replaceAt = (lineup: SetLineup, slot: number, id: string | null) =>
-  lineup.positions.map((oldId, index) => index === slot ? id : oldId);
+  lineup.positions.map((oldId, index) => (index === slot ? id : oldId));
 
 describe('IDS-88: libero selection during set lineup editing', () => {
   it('recognises the standard selection regardless of its order', () => {
@@ -84,7 +98,10 @@ describe('IDS-88: libero selection during set lineup editing', () => {
 
   it('retains the selected middle identity when two existing players swap positions', () => {
     const lineup = initial({ liberoReplaces: ['A', 'M2'] });
-    expect(reconcileLiberoReplaces(lineup, ['S', 'A', 'M2', 'D', 'B', 'M1'], players, true).replaces).toEqual(['A', 'M2']);
+    expect(reconcileLiberoReplaces(lineup, ['S', 'A', 'M2', 'D', 'B', 'M1'], players, true).replaces).toEqual([
+      'A',
+      'M2',
+    ]);
   });
 
   it('transfers a custom middle selection even after clearing its slot first', () => {
@@ -94,7 +111,10 @@ describe('IDS-88: libero selection during set lineup editing', () => {
     expect(result.replaces).toEqual(['A']);
     expect(result.pending).toEqual([{ id: 'M2', slot: 5 }]);
     const next = { ...lineup, positions: cleared, liberoReplaces: result.replaces };
-    expect(reconcileLiberoReplaces(next, replaceAt(next, 5, 'M3'), players, true, result.pending)).toEqual({ replaces: ['A', 'M3'], pending: [] });
+    expect(reconcileLiberoReplaces(next, replaceAt(next, 5, 'M3'), players, true, result.pending)).toEqual({
+      replaces: ['A', 'M3'],
+      pending: [],
+    });
   });
 
   it('does not silently transfer a custom middle selection to a non-middle', () => {
@@ -115,7 +135,10 @@ describe('IDS-88: libero selection during set lineup editing', () => {
 
   it('limits suggestions to two distinct valid middle ids', () => {
     const lineup = initial({ liberoReplaces: ['missing', 'M1', 'M1'] });
-    expect(reconcileLiberoReplaces(lineup, ['S', 'A', 'M1', 'M1', 'M3', 'M4'], players, false).replaces).toEqual(['M1', 'M3']);
+    expect(reconcileLiberoReplaces(lineup, ['S', 'A', 'M1', 'M1', 'M3', 'M4'], players, false).replaces).toEqual([
+      'M1',
+      'M3',
+    ]);
   });
 });
 

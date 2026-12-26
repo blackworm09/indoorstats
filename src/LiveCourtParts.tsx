@@ -124,7 +124,7 @@ export function CourtTileText({
   pos,
   main,
   isNumber,
-  role,
+  playerRole,
   selected,
   heated = false,
   children,
@@ -133,7 +133,7 @@ export function CourtTileText({
   pos: number | null;
   main: string;
   isNumber: boolean;
-  role: string | null;
+  playerRole: string | null;
   selected: boolean;
   heated?: boolean;
   children?: ReactNode;
@@ -148,7 +148,7 @@ export function CourtTileText({
       >
         {main}
       </span>
-      {role && <span className={small}>{role}</span>}
+      {playerRole && <span className={small}>{playerRole}</span>}
       {children}
     </>
   );

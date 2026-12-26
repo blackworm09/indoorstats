@@ -15,18 +15,42 @@ import { makeGame, point } from '../fixtures/game';
 
 const MATCH = 'indoorstats_match';
 const LEGACY = 'indoorstats_matches';
-const prepared = (id: string) => ({ ...makeGame(), matchId: id, teamId: 'own', teamName: 'Synthetic team',
-  opponentName: 'Synthetic opponent', lineups: {}, templateLineup: null });
+const prepared = (id: string) => ({
+  ...makeGame(),
+  matchId: id,
+  teamId: 'own',
+  teamName: 'Synthetic team',
+  opponentName: 'Synthetic opponent',
+  lineups: {},
+  templateLineup: null,
+});
 const draft = (id = 'draft'): SetupDraft => ({
-  id, step: 2, pick: 'own', scouting: false, date: '2026-03-04', manualOpponent: 'Partly entered',
-  opponentChoice: '', newOpponentName: '', acceptedNewName: '', teamRoster: [],
+  id,
+  step: 2,
+  pick: 'own',
+  scouting: false,
+  date: '2026-03-04',
+  manualOpponent: 'Partly entered',
+  opponentChoice: '',
+  newOpponentName: '',
+  acceptedNewName: '',
+  teamRoster: [],
   pool: makeGame().players.map((p, index) => ({ ...p, number: index === 1 ? '' : p.number })),
-  selected: ['A', 'B'], nameDraft: '', opponent: { roster: [], lineup: null }, opponentDirty: false,
+  selected: ['A', 'B'],
+  nameDraft: '',
+  opponent: { roster: [], lineup: null },
+  opponentDirty: false,
 });
 const own: OwnLineupDraft = {
   lineup: { ...makeGame().lineups[1], positions: ['A', 'B', null, null, null, null], firstServe: null },
-  editor: { libMode: 2, pendingPhase: 'def', pendingLibero: null, customLiberoReplaces: true,
-    pendingLiberoReplaces: [{ id: 'B', slot: 1 }], slot: 5 },
+  editor: {
+    libMode: 2,
+    pendingPhase: 'def',
+    pendingLibero: null,
+    customLiberoReplaces: true,
+    pendingLiberoReplaces: [{ id: 'B', slot: 1 }],
+    slot: 5,
+  },
 };
 
 function syntheticStorage() {
@@ -39,7 +63,12 @@ function syntheticStorage() {
       values.set(key, value);
     },
   });
-  return { values, fail: (key: string | null) => { failure = key; } };
+  return {
+    values,
+    fail: (key: string | null) => {
+      failure = key;
+    },
+  };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -73,7 +102,7 @@ describe('IDS-146 A3.3 · safe pause and resume', () => {
     memory.fail(null);
     expect(local.createPreparedMatch(prepared('draft'))).toBe(true);
     expect(openLocalData().creationDraft).toBeNull();
-    expect(openLocalData().matches.map(match => match.id)).toEqual(['active']);
+    expect(openLocalData().matches.map((match) => match.id)).toEqual(['active']);
   });
 
   it('keeps lineup, selection and invalid roster input apart from canonical data through archive switches', () => {
@@ -87,10 +116,25 @@ describe('IDS-146 A3.3 · safe pause and resume', () => {
     expect(resumeLocation(paused)).toEqual({ page: 'starting', draft: { side: 'own', own } });
     expect(local.createPreparedMatch(prepared('B'))).toBe(true);
     const b = { ...local.active!, events: [point('recorded', 'own')] };
-    const pending = { id: 'r', set: 1, step: 'our_attack' as const, servingTeam: 'own' as const, actions: [], history: [] };
+    const pending = {
+      id: 'r',
+      set: 1,
+      step: 'our_attack' as const,
+      servingTeam: 'own' as const,
+      actions: [],
+      history: [],
+    };
     const invalidRoster = { players: draft().pool, selected: ['A', 'B'], opponent: '', date: '', subLimit: 8 };
-    expect(local.pauseActive({ ...b, pending }, { page: 'live', selection: { own: { key: 'r', id: 'C' }, opponent: null },
-      editor: { kind: 'roster', draft: invalidRoster } })).toBe(true);
+    expect(
+      local.pauseActive(
+        { ...b, pending },
+        {
+          page: 'live',
+          selection: { own: { key: 'r', id: 'C' }, opponent: null },
+          editor: { kind: 'roster', draft: invalidRoster },
+        },
+      ),
+    ).toBe(true);
     expect(local.resumeArchivedMatch('A').ok).toBe(true);
     expect(openLocalData().active).toEqual(paused);
     expect(local.resumeArchivedMatch('B').ok).toBe(true);
@@ -121,15 +165,27 @@ describe('IDS-146 A3.3 · safe pause and resume', () => {
     const local = openLocalData();
     const game = { ...prepared('live'), lineups: makeGame().lineups, events: [point('confirmed', 'own')] };
     expect(local.createPreparedMatch(prepared('live'))).toBe(true);
-    const selection = { own: { key: 'rally-step', id: 'A' }, opponent: null,
-      editor: { kind: 'opponent-sub' as const, slot: 2, number: '0', role: 'MB' as const } };
+    const selection = {
+      own: { key: 'rally-step', id: 'A' },
+      opponent: null,
+      editor: { kind: 'opponent-sub' as const, slot: 2, number: '0', role: 'MB' as const },
+    };
     expect(local.pauseActive(game, { page: 'live', selection })).toBe(true);
     const resumed = openLocalData().active!;
     expect(resumed.events).toEqual(game.events);
     expect(resumeLocation(resumed)).toEqual({ page: 'live', selection });
-    expect(resumeLocation({ ...resumed, resume: { ...resumed.resume!, location: {
-      page: 'live', selection: { ...selection, editor: { ...selection.editor, slot: 6 } },
-    } } })).toBeUndefined();
+    expect(
+      resumeLocation({
+        ...resumed,
+        resume: {
+          ...resumed.resume!,
+          location: {
+            page: 'live',
+            selection: { ...selection, editor: { ...selection.editor, slot: 6 } },
+          },
+        },
+      }),
+    ).toBeUndefined();
   });
 
   it('keeps a paused lineup when reviewing the match in the archive', () => {
@@ -142,7 +198,7 @@ describe('IDS-146 A3.3 · safe pause and resume', () => {
     expect(local.pauseActive(a, lineup)).toBe(true);
     expect(local.createPreparedMatch(prepared('B'))).toBe(true);
     expect(local.pauseSavedAnalysis('A', review)).toBe(true);
-    const archived = openLocalData().matches.find(match => match.id === 'A')!.state;
+    const archived = openLocalData().matches.find((match) => match.id === 'A')!.state;
     expect(analysisResumeLocation(archived)).toEqual(review);
     expect(resumeLocation(archived)).toEqual(lineup);
     expect(local.resumeArchivedMatch('A').ok).toBe(true);
@@ -154,11 +210,24 @@ describe('IDS-146 A3.3 · safe pause and resume', () => {
     const local = openLocalData();
     const game = prepared('A');
     expect(local.createPreparedMatch(game)).toBe(true);
-    const lineup = { ...emptyOppLineup(), nums: ['', '2', '', '', '', ''],
-      libero: { mode: 'two' as const, rec: '', def: '14', replaces: [1, 4] } };
+    const lineup = {
+      ...emptyOppLineup(),
+      nums: ['', '2', '', '', '', ''],
+      libero: { mode: 'two' as const, rec: '', def: '14', replaces: [1, 4] },
+    };
     const editor: OpponentSetupResume = {
-      kind: 'opponent-setup', step: 'roster', roster: { roster: [], lineup },
-      lineup: { lineup, slot: 2, number: '07', liberoNumber: '1', pending: '12', phase: 'rec', reapplyReplacements: true },
+      kind: 'opponent-setup',
+      step: 'roster',
+      roster: { roster: [], lineup },
+      lineup: {
+        lineup,
+        slot: 2,
+        number: '07',
+        liberoNumber: '1',
+        pending: '12',
+        phase: 'rec',
+        reapplyReplacements: true,
+      },
     };
     expect(local.pauseActive(game, { page: 'live', editor })).toBe(true);
     const resumed = openLocalData().active!;
@@ -203,20 +272,30 @@ describe('IDS-146 RV-B01 restored live editor ownership', () => {
   it('only exposes a restored editor to its owning match and set', () => {
     const state = prepared('A');
     const location: LiveResumeLocation = {
-      page: 'live', editor: { kind: 'own', draft: own }, selection,
+      page: 'live',
+      editor: { kind: 'own', draft: own },
+      selection,
     };
     const snapshot = bindRestoredLive(state, location);
     expect(readRestoredLive(state, snapshot)).toEqual(location);
     expect(readRestoredLive(prepared('B'), snapshot)).toBeUndefined();
-    expect(readRestoredLive({
-      ...state, setHistory: [{ own: 25, opponent: 10 }],
-    }, snapshot)).toBeUndefined();
+    expect(
+      readRestoredLive(
+        {
+          ...state,
+          setHistory: [{ own: 25, opponent: 10 }],
+        },
+        snapshot,
+      ),
+    ).toBeUndefined();
   });
 
   it('consumes only the confirmed editor while retaining the rally selection', () => {
     const state = prepared('A');
     const snapshot = bindRestoredLive(state, {
-      page: 'live', editor: { kind: 'own', draft: own }, selection,
+      page: 'live',
+      editor: { kind: 'own', draft: own },
+      selection,
     });
     expect(consumeRestoredEditor(state, snapshot, 'roster')).toBe(snapshot);
     const consumed = consumeRestoredEditor(state, snapshot, 'own');
@@ -231,22 +310,24 @@ describe('IDS-146 RV-B01 restored live editor ownership', () => {
       editor: { kind: 'opponent-setup', roster: { roster: [], lineup: null } },
     });
     expect(consumeRestoredEditor(state, snapshot, 'own')).toBe(snapshot);
-    expect(readRestoredLive(state, consumeRestoredEditor(
-      state, snapshot, 'opponent', 'opponent-setup',
-    ))?.editor).toBeUndefined();
+    expect(
+      readRestoredLive(state, consumeRestoredEditor(state, snapshot, 'opponent', 'opponent-setup'))?.editor,
+    ).toBeUndefined();
   });
 
   it('retains the saved draft on write failure and uses the confirmed lineup for the next set', () => {
     const memory = syntheticStorage();
     const local = openLocalData();
     const state = {
-      ...prepared('A'), lineups: makeGame().lineups,
+      ...prepared('A'),
+      lineups: makeGame().lineups,
       sets: { own: 1, opponent: 0 },
       setHistory: [{ own: 25, opponent: 10 }],
     };
     expect(local.createPreparedMatch(prepared('A'))).toBe(true);
     const location: LiveResumeLocation = {
-      page: 'live', editor: { kind: 'own', draft: own },
+      page: 'live',
+      editor: { kind: 'own', draft: own },
     };
     expect(local.pauseActive(state, location)).toBe(true);
     const paused = local.active!;
@@ -257,7 +338,8 @@ describe('IDS-146 RV-B01 restored live editor ownership', () => {
       firstServe: 'own' as const,
     };
     const confirmed = {
-      ...paused, lineups: { ...paused.lineups, 2: accepted },
+      ...paused,
+      lineups: { ...paused.lineups, 2: accepted },
       templateLineup: accepted,
     };
     memory.fail(MATCH);
@@ -278,9 +360,15 @@ describe('IDS-146 RV-B01 restored live editor ownership', () => {
     expect(readRestoredLive(third, restored)).toBeUndefined();
     expect(defaultLineup(third, 3).positions).toEqual(accepted.positions);
     expect(defaultLineup(third, 3).firstServe).toBe('opponent');
-    expect(defaultLineup({
-      ...third, lineups: { ...third.lineups, 4: accepted },
-    }, 5).firstServe).toBeNull();
+    expect(
+      defaultLineup(
+        {
+          ...third,
+          lineups: { ...third.lineups, 4: accepted },
+        },
+        5,
+      ).firstServe,
+    ).toBeNull();
   });
 });
 
@@ -363,11 +451,13 @@ describe('IDS-146 B06 Live-first resume and analysis preservation', () => {
       filter: null,
     };
 
-    expect(local.pauseActive(local.active!, {
-      page: 'live',
-      editor: { kind: 'own', draft: own },
-      analysis: latest,
-    })).toBe(true);
+    expect(
+      local.pauseActive(local.active!, {
+        page: 'live',
+        editor: { kind: 'own', draft: own },
+        analysis: latest,
+      }),
+    ).toBe(true);
 
     expect(analysisResumeLocation(local.active!)).toEqual(latest);
   });
@@ -416,24 +506,30 @@ describe('IDS-146 B06 Live-first resume and analysis preservation', () => {
     const local = openLocalData();
 
     expect(local.createPreparedMatch(prepared('B06'))).toBe(true);
-    expect(local.pauseActive(running(), {
-      page: 'live',
-      analysis: review,
-    })).toBe(true);
+    expect(
+      local.pauseActive(running(), {
+        page: 'live',
+        analysis: review,
+      }),
+    ).toBe(true);
 
     const paused = local.active!;
 
     expect(analysisResumeLocation(paused)).toEqual(review);
 
-    expect(analysisResumeLocation({
-      ...paused,
-      matchId: 'other-match',
-    })).toBeUndefined();
+    expect(
+      analysisResumeLocation({
+        ...paused,
+        matchId: 'other-match',
+      }),
+    ).toBeUndefined();
 
-    expect(analysisResumeLocation({
-      ...paused,
-      setHistory: [{ own: 25, opponent: 10 }],
-    })).toBeUndefined();
+    expect(
+      analysisResumeLocation({
+        ...paused,
+        setHistory: [{ own: 25, opponent: 10 }],
+      }),
+    ).toBeUndefined();
   });
 
   it('preserves the last saved analysis and editor on a failed pause', () => {
@@ -442,18 +538,22 @@ describe('IDS-146 B06 Live-first resume and analysis preservation', () => {
 
     expect(local.createPreparedMatch(prepared('B06'))).toBe(true);
 
-    expect(local.pauseActive(running(), {
-      page: 'live',
-      editor: { kind: 'own', draft: own },
-      analysis: review,
-    })).toBe(true);
+    expect(
+      local.pauseActive(running(), {
+        page: 'live',
+        editor: { kind: 'own', draft: own },
+        analysis: review,
+      }),
+    ).toBe(true);
 
     const before = new Map(memory.values);
     memory.fail(MATCH);
 
-    expect(local.pauseActive(local.active!, {
-      page: 'live',
-    })).toBe(false);
+    expect(
+      local.pauseActive(local.active!, {
+        page: 'live',
+      }),
+    ).toBe(false);
 
     expect(memory.values).toEqual(before);
     expect(analysisResumeLocation(local.active!)).toEqual(review);

@@ -7,9 +7,9 @@ export const emptyOpponentDraft = (): OpponentDraft => ({ roster: [], lineup: nu
 export function newMatchOpponentDraft(source: readonly OpponentRosterPlayer[] = []): OpponentDraft {
   const prefix = source.length ? newId('opp') : '';
   const roster = source.map(({ number, name, role }, index) => ({ id: `${prefix}-${index}`, number, name, role }));
-  return { roster, selected: roster.map(player => player.id), lineup: null };
+  return { roster, selected: roster.map((player) => player.id), lineup: null };
 }
 
 export function selectedOpponentRoster({ roster, selected }: OpponentDraft) {
-  return selected === undefined ? roster : roster.filter(p => selected.includes(p.id));
+  return selected === undefined ? roster : roster.filter((p) => selected.includes(p.id));
 }

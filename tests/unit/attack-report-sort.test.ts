@@ -30,40 +30,66 @@ describe('IDS-92 attack report sorting', () => {
     const state = fixture();
     const rows = attackBreakdown(state, null);
     const result = sortAttackRows(rows, state.players, 'number', false, 'de');
-    expect(result.map(r => r.id)).toEqual(['team', 'B', 'C', 'F', 'A', 'D', 'E', 'missing']);
-    expect(result.find(r => r.id === 'F')).toMatchObject({ number: '5', displayName: '–' });
-    expect(result.find(r => r.id === 'missing')).toMatchObject({ number: '', role: undefined });
+    expect(result.map((r) => r.id)).toEqual(['team', 'B', 'C', 'F', 'A', 'D', 'E', 'missing']);
+    expect(result.find((r) => r.id === 'F')).toMatchObject({ number: '5', displayName: '–' });
+    expect(result.find((r) => r.id === 'missing')).toMatchObject({ number: '', role: undefined });
   });
 
   it('sorts full names alphabetically and groups independently by role', () => {
     const state = fixture();
     const rows = attackBreakdown(state, null);
-    expect(sortAttackRows(rows, state.players, 'name', false, 'en').map(r => r.id))
-      .toEqual(['team', 'B', 'C', 'D', 'E', 'A', 'F', 'missing']);
+    expect(sortAttackRows(rows, state.players, 'name', false, 'en').map((r) => r.id)).toEqual([
+      'team',
+      'B',
+      'C',
+      'D',
+      'E',
+      'A',
+      'F',
+      'missing',
+    ]);
     const result = sortAttackRows(rows, state.players, 'name', true, 'en');
-    expect(result.map(r => r.id)).toEqual(['team', 'B', 'D', 'C', 'A', 'E', 'F', 'missing']);
-    expect(sortAttackRows(rows, state.players, 'number', true, 'en').map(r => r.id))
-      .toEqual(['team', 'B', 'D', 'C', 'A', 'E', 'F', 'missing']);
+    expect(result.map((r) => r.id)).toEqual(['team', 'B', 'D', 'C', 'A', 'E', 'F', 'missing']);
+    expect(sortAttackRows(rows, state.players, 'number', true, 'en').map((r) => r.id)).toEqual([
+      'team',
+      'B',
+      'D',
+      'C',
+      'A',
+      'E',
+      'F',
+      'missing',
+    ]);
   });
 
   it('preserves qualified efficiency ranking and every statistic', () => {
     const state = fixture();
     const rows = attackBreakdown(state, null);
     const result = sortAttackRows(rows, state.players, 'efficiency', false, 'en');
-    expect(result.map(r => r.id).slice(0, 3)).toEqual(['team', 'A', 'B']);
-    expect(result.map(r => r.id)).toEqual(rows.map(r => r.id));
-    expect(sortAttackRows(rows, state.players, 'efficiency', true, 'en').map(r => r.id))
-      .toEqual(['team', 'B', 'D', 'A', 'C', 'E', 'F', 'missing']);
+    expect(result.map((r) => r.id).slice(0, 3)).toEqual(['team', 'A', 'B']);
+    expect(result.map((r) => r.id)).toEqual(rows.map((r) => r.id));
+    expect(sortAttackRows(rows, state.players, 'efficiency', true, 'en').map((r) => r.id)).toEqual([
+      'team',
+      'B',
+      'D',
+      'A',
+      'C',
+      'E',
+      'F',
+      'missing',
+    ]);
     for (const row of result) {
-      expect(row).toMatchObject(rows.find(original => original.id === row.id)!);
+      expect(row).toMatchObject(rows.find((original) => original.id === row.id)!);
     }
-    expect(rows.map(r => r.id).slice(0, 3)).toEqual(['team', 'A', 'B']);
+    expect(rows.map((r) => r.id).slice(0, 3)).toEqual(['team', 'A', 'B']);
   });
 
   it('uses only rows in the selected set and preserves empty results', () => {
     const state = fixture();
-    expect(sortAttackRows(attackBreakdown(state, 2), state.players, 'number', true, 'de').map(r => r.id))
-      .toEqual(['team', 'D']);
+    expect(sortAttackRows(attackBreakdown(state, 2), state.players, 'number', true, 'de').map((r) => r.id)).toEqual([
+      'team',
+      'D',
+    ]);
     expect(sortAttackRows(attackBreakdown(state, 3), state.players, 'number', false, 'de')).toEqual([]);
   });
 });

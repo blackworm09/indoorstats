@@ -25,16 +25,25 @@ const count = (line: Tally, winner: TeamSide) => {
 
 export function analysisSets(state: GameState) {
   const completed = state.setHistory.map((_, index) => index + 1);
-  return [...new Set([1, ...completed, ...Object.keys(state.lineups ?? {}).map(Number), ...state.events.map(event => event.set)])]
-    .sort((a, b) => a - b);
+  return [
+    ...new Set([
+      1,
+      ...completed,
+      ...Object.keys(state.lineups ?? {}).map(Number),
+      ...state.events.map((event) => event.set),
+    ]),
+  ].sort((a, b) => a - b);
 }
 
 export function analysisScore(state: GameState, set: number | null) {
   if (set !== null) return state.setHistory[set - 1] ?? scoreForSet(state.events, set);
-  return analysisSets(state).reduce((sum, number) => {
-    const score = analysisScore(state, number);
-    return { own: sum.own + score.own, opponent: sum.opponent + score.opponent };
-  }, { own: 0, opponent: 0 });
+  return analysisSets(state).reduce(
+    (sum, number) => {
+      const score = analysisScore(state, number);
+      return { own: sum.own + score.own, opponent: sum.opponent + score.opponent };
+    },
+    { own: 0, opponent: 0 },
+  );
 }
 
 // Why: In Quick, opponent positions are known only after a verified capture.
@@ -53,17 +62,27 @@ export function quickPoints(state: GameState, set: number | null) {
   const previous = new Map<number, TeamSide | null>();
   const uncertain = new Map<number, { team: TeamSide; index: number }>();
   const lastConflict = new Map<number, number>();
-  const boundaries = new Map(analysisSets(state).map(number => [
-    number, opponentCaptureBoundary(state.events, number, state.oppLineups?.[number]?.capture),
-  ] as const));
+  const boundaries = new Map(
+    analysisSets(state).map(
+      (number) => [number, opponentCaptureBoundary(state.events, number, state.oppLineups?.[number]?.capture)] as const,
+    ),
+  );
   // The capture's original event may itself be deduplicated. Translate the original boundary,
   // not its ID or timestamp in the filtered replay.
-  const replayBoundaries = new Map([...boundaries].map(([number, boundary]) => [number,
-    boundary === null ? null : [...replayIndices.keys()].filter(index => index < boundary).length,
-  ] as const));
+  const replayBoundaries = new Map(
+    [...boundaries].map(
+      ([number, boundary]) =>
+        [
+          number,
+          boundary === null ? null : [...replayIndices.keys()].filter((index) => index < boundary).length,
+        ] as const,
+    ),
+  );
   const rotations = new Map<number, QuickRotation>();
   // IDS-161: without a captured lineup the light input supplies their rotation.
-  const light = new Map(analysisSets(state).map(number => [number, lightRotationTrack(state, number).before] as const));
+  const light = new Map(
+    analysisSets(state).map((number) => [number, lightRotationTrack(state, number).before] as const),
+  );
   // IDS-162: our rotation per rally, or per event for older data without rally IDs.
   const ownByRally = new Map<string, number | null>();
   const ownByIndex = new Map<number, number | null>();
@@ -94,15 +113,21 @@ export function quickPoints(state: GameState, set: number | null) {
     const ownSetters = setterPositions(state, own.positions);
     const uncertainRotation = uncertain.get(event.set);
     const conflictIndex = lastConflict.get(event.set);
-    const ownRotation = ownSetters.length === 1 && uncertainRotation?.team !== 'own' && conflictIndex === undefined ? ownSetters[0] : null;
+    const ownRotation =
+      ownSetters.length === 1 && uncertainRotation?.team !== 'own' && conflictIndex === undefined
+        ? ownSetters[0]
+        : null;
     const boundary = boundaries.get(event.set);
     const captured = !!state.oppLineups?.[event.set]?.capture && boundary != null && index >= boundary;
-    const opponentUncertain = boundary == null ||
+    const opponentUncertain =
+      boundary == null ||
       (uncertainRotation?.team === 'opponent' && uncertainRotation.index >= boundary) ||
       (conflictIndex !== undefined && conflictIndex >= boundary);
-    const fullRotation = captured && opponent.has && !opponentUncertain
-      && opponent.roles.filter(role => role === 'S').length === 1 ? opponent.rotation : null;
-    const opponentRotation = captured ? fullRotation : light.get(event.set)?.get(index)?.rotation ?? null;
+    const fullRotation =
+      captured && opponent.has && !opponentUncertain && opponent.roles.filter((role) => role === 'S').length === 1
+        ? opponent.rotation
+        : null;
+    const opponentRotation = captured ? fullRotation : (light.get(event.set)?.get(index)?.rotation ?? null);
     if (event.rallyId) ownByRally.set(`${event.set}:${event.rallyId}`, ownRotation);
     else ownByIndex.set(index, ownRotation);
 
@@ -145,10 +170,16 @@ export function quickPoints(state: GameState, set: number | null) {
 
 export function rotationExtremes(rows: QuickRotation[]) {
   const compare = (a: QuickRotation, b: QuickRotation) => b.won * a.total - a.won * b.total;
-  const ranked = rows.filter(row => row.total > 0).sort((a, b) => compare(a, b) || a.rotation - b.rotation);
-  const tied = new Set(ranked.filter((row, index) =>
-    (index > 0 && compare(row, ranked[index - 1]) === 0)
-    || (index + 1 < ranked.length && compare(row, ranked[index + 1]) === 0)).map(row => row.rotation));
+  const ranked = rows.filter((row) => row.total > 0).sort((a, b) => compare(a, b) || a.rotation - b.rotation);
+  const tied = new Set(
+    ranked
+      .filter(
+        (row, index) =>
+          (index > 0 && compare(row, ranked[index - 1]) === 0) ||
+          (index + 1 < ranked.length && compare(row, ranked[index + 1]) === 0),
+      )
+      .map((row) => row.rotation),
+  );
   if (ranked.length < 2 || compare(ranked[0], ranked[ranked.length - 1]) === 0) {
     return { strongest: [], weakest: [], observations: ranked, tied };
   }

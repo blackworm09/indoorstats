@@ -6,8 +6,9 @@ import type { GameState, OppLineup, OppRole, PendingRally } from '../../src/type
 import { attack, makeGame, point } from '../fixtures/game';
 
 const lineup = (rotation: number): OppLineup => ({
-  ...emptyOppLineup(), nums: ['11', '12', '13', '14', '15', '16'],
-  roles: Array.from({ length: 6 }, (_, index): OppRole => index === rotation - 1 ? 'S' : 'OH'),
+  ...emptyOppLineup(),
+  nums: ['11', '12', '13', '14', '15', '16'],
+  roles: Array.from({ length: 6 }, (_, index): OppRole => (index === rotation - 1 ? 'S' : 'OH')),
   libero: { mode: 'one', rec: '17', def: '', replaces: [2, 5] },
 });
 const setup = (events: GameState['events']): GameState => {
@@ -25,7 +26,12 @@ describe('IDS-119 RV-B01a: rewind a captured opponent court', () => {
     expect(oppCourt(state, 1).rotation).toBe(6);
     const next = rewindOpponentCapture(state, { ...state, events: state.events.slice(0, -1) })!;
     expect(next).not.toBeNull();
-    expect(oppCourt(next, 1)).toMatchObject({ rotation: 1, posSlot: [5, 0, 1, 2, 3, 4], nums: captured.nums, roles: captured.roles });
+    expect(oppCourt(next, 1)).toMatchObject({
+      rotation: 1,
+      posSlot: [5, 0, 1, 2, 3, 4],
+      nums: captured.nums,
+      roles: captured.roles,
+    });
     expect(next.oppLineups![1].libero.replaces).toEqual(captured.libero.replaces);
     expect(next.oppLineups![1].capture).toMatchObject({ kind: 'current', afterEventId: 'before', positionOffset: 5 });
     const replayed = { ...next, events: [...next.events, { ...sideOut, id: 'replacement', timestamp: 3000 }] };
@@ -38,16 +44,33 @@ describe('IDS-119 RV-B01a: rewind a captured opponent court', () => {
   it('handles Back with a restored compatible pending action without changing its identity', () => {
     const state = setup([point('before', 'own'), { ...point('end', 'opponent'), rallyId: 'r' }]);
     state.oppLineups = { 1: captureOpponentLineup(state, 1, lineup(6), 2000) };
-    const pending: PendingRally = { id: 'r', set: 1, servingTeam: 'own', step: 'opp_attack', history: [], actions: [
-      { ...attack('serve', 'play'), skill: 'serve', code: '+', oppPass: '+', oppPassSlot: 1, oppPassNum: '12' },
-    ] };
-    const next = rewindOpponentCapture(state, { ...state, events: state.events.slice(0, -1), pending, lastRally: null });
+    const pending: PendingRally = {
+      id: 'r',
+      set: 1,
+      servingTeam: 'own',
+      step: 'opp_attack',
+      history: [],
+      actions: [
+        { ...attack('serve', 'play'), skill: 'serve', code: '+', oppPass: '+', oppPassSlot: 1, oppPassNum: '12' },
+      ],
+    };
+    const next = rewindOpponentCapture(state, {
+      ...state,
+      events: state.events.slice(0, -1),
+      pending,
+      lastRally: null,
+    });
     expect(next?.pending).toEqual(pending);
     expect(next && oppCourt(next, 1).rotation).toBe(1);
-    const incompatible: PendingRally = { ...pending, actions: [
-      { ...attack('serve', 'play'), skill: 'serve', code: '+', oppPass: '+', oppPassSlot: 1, oppPassNum: '99' },
-    ] };
-    expect(rewindOpponentCapture(state, { ...state, events: state.events.slice(0, -1), pending: incompatible })).toBeNull();
+    const incompatible: PendingRally = {
+      ...pending,
+      actions: [
+        { ...attack('serve', 'play'), skill: 'serve', code: '+', oppPass: '+', oppPassSlot: 1, oppPassNum: '99' },
+      ],
+    };
+    expect(
+      rewindOpponentCapture(state, { ...state, events: state.events.slice(0, -1), pending: incompatible }),
+    ).toBeNull();
   });
 
   it('leaves normal undo after the anchor intact and reverses a known manual rotation', () => {
@@ -80,18 +103,26 @@ describe('IDS-119 RV-B01b: do not infer rotation across winner conflicts', () =>
       point('known-before', 'own'),
       { ...point('conflict-a', 'own'), rallyId: 'conflict' },
       { ...point('conflict-b', 'opponent'), rallyId: 'conflict' },
-      point('after-1', 'own'), point('after-2', 'own'), point('after-3', 'opponent'),
+      point('after-1', 'own'),
+      point('after-2', 'own'),
+      point('after-3', 'opponent'),
       point('new-set', 'own', 2),
     ]);
     state.lineups[2] = { ...state.lineups[1], firstServe: 'own' };
-    state.oppLineups = { 1: { ...lineup(1), capture: { kind: 'start' } }, 2: { ...lineup(2), capture: { kind: 'start' } } };
+    state.oppLineups = {
+      1: { ...lineup(1), capture: { kind: 'start' } },
+      2: { ...lineup(2), capture: { kind: 'start' } },
+    };
     const one = quickPoints(state, 1);
     expect(one.phaseTotals).toEqual({ so: { won: 0, total: 0 }, bp: { won: 2, total: 3 }, unknown: 1 });
     expect(one.unknownRotation).toBe(3);
     expect(one.rotations).toHaveLength(1);
     expect(one.rotations[0]).toMatchObject({ rotation: 1, won: 1, total: 1 });
     expect(pointDistribution(state, 1)).toMatchObject({ totals: { own: 3, opponent: 1 }, conflicts: 1 });
-    expect(quickPoints(state, 2)).toMatchObject({ unknownRotation: 0, phaseTotals: { bp: { won: 1, total: 1 }, unknown: 0 } });
+    expect(quickPoints(state, 2)).toMatchObject({
+      unknownRotation: 0,
+      phaseTotals: { bp: { won: 1, total: 1 }, unknown: 0 },
+    });
     expect(quickPoints(state, null).unknownRotation).toBe(3);
   });
 
@@ -107,6 +138,10 @@ describe('IDS-119 RV-B01b: do not infer rotation across winner conflicts', () =>
     expect(result.unknownRotation).toBe(0);
     expect(result.unknownOpponent).toBe(1);
     expect(result.rotations[0].bp.opponents.get(3)).toEqual({ won: 1, total: 1 });
-    expect(pointDistribution(state, 1)).toMatchObject({ totals: { own: 2, opponent: 0 }, unknown: { own: 2, opponent: 0 }, conflicts: 1 });
+    expect(pointDistribution(state, 1)).toMatchObject({
+      totals: { own: 2, opponent: 0 },
+      unknown: { own: 2, opponent: 0 },
+      conflicts: 1,
+    });
   });
 });

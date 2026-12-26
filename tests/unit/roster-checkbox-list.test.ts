@@ -5,14 +5,26 @@ import { MatchRosterLimitNotice, RosterEditor } from '../../src/RosterEditor';
 import type { Player } from '../../src/types';
 
 const player = (id: string, number: string): Player => ({ id, number, name: id, role: 'outside' });
-const render = (players: Player[], selected: string[], statisticIds?: ReadonlySet<string>, opponent = false, toggleOnRowTap = false) => {
+const render = (
+  players: Player[],
+  selected: string[],
+  statisticIds?: ReadonlySet<string>,
+  opponent = false,
+  toggleOnRowTap = false,
+) => {
   const props = {
-    players, selected, statisticIds, checkboxList: true, toggleOnRowTap,
-    onChange: () => {}, onAdd: () => {}, onToggle: () => {},
+    players,
+    selected,
+    statisticIds,
+    checkboxList: true,
+    toggleOnRowTap,
+    onChange: () => {},
+    onAdd: () => {},
+    onToggle: () => {},
   };
   return renderToStaticMarkup(createElement(RosterEditor, { ...props, opponent }));
 };
-const rows = (html: string) => Array.from(html.matchAll(/data-roster-row="([^"]+)"/g), m => m[1]);
+const rows = (html: string) => Array.from(html.matchAll(/data-roster-row="([^"]+)"/g), (m) => m[1]);
 
 describe('IDS-125 / IDS-129 full match roster selection', () => {
   it('renders every player in the same numeric order across successive selections', () => {
@@ -26,37 +38,47 @@ describe('IDS-125 / IDS-129 full match roster selection', () => {
     }
   });
 
-  it.each([false, true])('shows duplicate hints only for active errors and keeps row order (opponent: %s)', opponent => {
-    const pool = [player('A', '5'), player('B', '05'), player('C', '8')];
-    const before = render(pool, ['A'], undefined, opponent);
-    const after = render(pool, ['A', 'B'], undefined, opponent);
-    const resolved = render(pool, ['B'], undefined, opponent);
-    expect(rows(before)).toEqual(rows(after));
-    expect(rows(resolved)).toEqual(rows(after));
-    for (const id of ['A', 'B']) {
-      expect(before).not.toContain(`id="jersey-${id}"`);
-      expect(after).toContain(`id="jersey-${id}" class="text-xs text-bad">Duplicate jersey number`);
-      expect(resolved).not.toContain(`id="jersey-${id}"`);
-    }
-    expect(after.match(/aria-invalid="true"/g)).toHaveLength(2);
-    expect(resolved).not.toContain('aria-invalid="true"');
-  });
+  it.each([false, true])(
+    'shows duplicate hints only for active errors and keeps row order (opponent: %s)',
+    (opponent) => {
+      const pool = [player('A', '5'), player('B', '05'), player('C', '8')];
+      const before = render(pool, ['A'], undefined, opponent);
+      const after = render(pool, ['A', 'B'], undefined, opponent);
+      const resolved = render(pool, ['B'], undefined, opponent);
+      expect(rows(before)).toEqual(rows(after));
+      expect(rows(resolved)).toEqual(rows(after));
+      for (const id of ['A', 'B']) {
+        expect(before).not.toContain(`id="jersey-${id}"`);
+        expect(after).toContain(`id="jersey-${id}" class="text-xs text-bad">Duplicate jersey number`);
+        expect(resolved).not.toContain(`id="jersey-${id}"`);
+      }
+      expect(after.match(/aria-invalid="true"/g)).toHaveLength(2);
+      expect(resolved).not.toContain('aria-invalid="true"');
+    },
+  );
 
-  it.each([false, true])('links free row space to the same native checkbox only when enabled (opponent: %s)', opponent => {
-    const pool = [player('A', '5'), player('B', '6')];
-    const html = render(pool, ['B'], undefined, opponent, true);
-    const labels = Array.from(html.matchAll(/<label for="([^"]+)" aria-hidden="true" data-roster-row-tap/g), match => match[1]);
-    expect(labels).toHaveLength(2);
-    expect(new Set(labels).size).toBe(2);
-    for (const id of labels) expect(html).toContain(`<input id="${id}" type="checkbox"`);
-    expect(html.match(/type="checkbox"/g)).toHaveLength(2);
-    expect(html.match(/checked=""/g)).toHaveLength(1);
-    expect(html.match(/data-roster-checkbox-target="true"/g)).toHaveLength(2);
-    expect(render(pool, ['B'], undefined, opponent)).not.toContain('data-roster-row-tap');
-  });
+  it.each([false, true])(
+    'links free row space to the same native checkbox only when enabled (opponent: %s)',
+    (opponent) => {
+      const pool = [player('A', '5'), player('B', '6')];
+      const html = render(pool, ['B'], undefined, opponent, true);
+      const labels = Array.from(
+        html.matchAll(/<label for="([^"]+)" aria-hidden="true" data-roster-row-tap/g),
+        (match) => match[1],
+      );
+      expect(labels).toHaveLength(2);
+      expect(new Set(labels).size).toBe(2);
+      for (const id of labels) expect(html).toContain(`<input id="${id}" type="checkbox"`);
+      expect(html.match(/type="checkbox"/g)).toHaveLength(2);
+      expect(html.match(/checked=""/g)).toHaveLength(1);
+      expect(html.match(/data-roster-checkbox-target="true"/g)).toHaveLength(2);
+      expect(render(pool, ['B'], undefined, opponent)).not.toContain('data-roster-row-tap');
+    },
+  );
 
   it('uses the same advisory warning on both sides only from 15 selections', () => {
-    const renderNotice = (count: number, own: boolean) => renderToStaticMarkup(createElement(MatchRosterLimitNotice, { count, own }));
+    const renderNotice = (count: number, own: boolean) =>
+      renderToStaticMarkup(createElement(MatchRosterLimitNotice, { count, own }));
     expect(renderNotice(14, true)).toBe('');
     expect(renderNotice(14, false)).toBe('');
     for (const count of [15, 18]) {

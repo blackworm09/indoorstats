@@ -80,6 +80,7 @@ export function useLiveMatchActions(
     needsOpponentLineup,
     setCompletionScope,
     latestSetCompletionScope,
+    invalidateSetCompletionScope,
     setSetEndWinner,
     setConfirmState,
     notify,
@@ -94,6 +95,7 @@ export function useLiveMatchActions(
     needsOpponentLineup: boolean;
     setCompletionScope: object;
     latestSetCompletionScope: RefObject<object | null>;
+    invalidateSetCompletionScope: () => void;
     setSetEndWinner: (winner: TeamSide | null) => void;
     setConfirmState: (confirmation: MatchConfirmation) => void;
     notify: (message: string) => void;
@@ -318,7 +320,7 @@ export function useLiveMatchActions(
     // Persist first so another click on the old dialog cannot complete the next set.
     if (!persistMatch(next)) return;
 
-    latestSetCompletionScope.current = null;
+    invalidateSetCompletionScope();
     clearRestoredLive();
     setSetEndWinner(null);
     setShowLineup(false);

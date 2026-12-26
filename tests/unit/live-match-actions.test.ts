@@ -46,6 +46,9 @@ function renderActions(state: GameState) {
         needsOpponentLineup: false,
         setCompletionScope: scope,
         latestSetCompletionScope,
+        invalidateSetCompletionScope: () => {
+          latestSetCompletionScope.current = null;
+        },
         setSetEndWinner,
         setConfirmState: vi.fn(),
         notify,

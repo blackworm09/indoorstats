@@ -1,26 +1,8 @@
-import { createRoot, type Root } from 'react-dom/client';
+import { createBrowserHarness, result, mount, expect, equal } from './ids146ResumeHarness';
 import { flushSync } from 'react-dom';
 import type { OppLineup, OpponentRosterPlayer, OppLineupDraft } from '../../src/types';
 
-const result = document.getElementById('result')!;
-const mount = document.getElementById('mount')!;
-const memory = new Map<string, string>();
-
-const syntheticStorage = {
-  getItem: (key: string) => memory.get(key) ?? null,
-  setItem: (key: string, value: string) => {
-    memory.set(key, String(value));
-  },
-  removeItem: (key: string) => { memory.delete(key); },
-  clear: () => { memory.clear(); },
-  key: (i: number) => [...memory.keys()][i] ?? null,
-  get length() { return memory.size; },
-};
-
-const roles = [
-  'setter', 'outside', 'middle', 'opposite',
-  'outside', 'middle', 'outside', 'libero',
-] as const;
+const roles = ['setter', 'outside', 'middle', 'opposite', 'outside', 'middle', 'outside', 'libero'] as const;
 
 const roster: OpponentRosterPlayer[] = roles.map((role, i) => ({
   id: `synthetic-opp-${i + 1}`,
@@ -34,24 +16,17 @@ function fixture(full: boolean): OppLineup {
     nums: ['1', '2', '3', '4', full ? '5' : '', '6'],
     roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
     libero: {
-      mode: 'one', rec: '8', def: '', replaces: [2, 5],
+      mode: 'one',
+      rec: '8',
+      def: '',
+      replaces: [2, 5],
     },
   };
 }
 
-function expect(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(message);
-}
-
-function equal(actual: unknown, expected: unknown, message: string) {
-  expect(JSON.stringify(actual) === JSON.stringify(expected),
-    message + ': ' + JSON.stringify(actual));
-}
-
 function click(selector: string) {
   const el = mount.querySelector(selector);
-  expect(el instanceof HTMLButtonElement && !el.disabled,
-    'Unavailable button: ' + selector);
+  expect(el instanceof HTMLButtonElement && !el.disabled, 'Unavailable button: ' + selector);
   flushSync(() => el.click());
 }
 
@@ -72,32 +47,10 @@ function pos(position: number) {
 }
 
 async function main() {
-  if (location.hostname !== '127.0.0.1' || location.port !== '41731') {
-    throw new Error('STOP: dedicated loopback origin required');
-  }
-
-  const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
-  Object.defineProperty(window, 'localStorage', {
-    configurable: true, value: syntheticStorage,
-  });
-
-  let root: Root | undefined;
-
-  function unmount() {
-    if (root) {
-      flushSync(() => root!.unmount());
-      root = undefined;
-    }
-  }
+  const { render: renderRoot, unmount, dispose } = createBrowserHarness();
 
   try {
-    expect(window.localStorage === syntheticStorage, 'Storage isolation failed');
-
-    const [
-      { OppLineupSheet },
-      { setLang },
-      { validOpponentLineup },
-    ] = await Promise.all([
+    const [{ OppLineupSheet }, { setLang }, { validOpponentLineup }] = await Promise.all([
       import('../../src/OppViews'),
       import('../../src/i18n'),
       import('../../src/opponentRoster'),
@@ -113,8 +66,7 @@ async function main() {
       captured.draft = undefined;
       captured.saved = undefined;
 
-      root = createRoot(mount);
-      flushSync(() => root!.render(
+      renderRoot(
         <OppLineupSheet
           setNum={2}
           initial={initial}
@@ -122,10 +74,14 @@ async function main() {
           editor={editor}
           current={current}
           onClose={() => {}}
-          onPause={draft => { captured.draft = structuredClone(draft); }}
-          onSave={lineup => { captured.saved = structuredClone(lineup); }}
+          onPause={(draft) => {
+            captured.draft = structuredClone(draft);
+          }}
+          onSave={(lineup) => {
+            captured.saved = structuredClone(lineup);
+          }}
         />,
-      ));
+      );
     }
 
     const cases = [
@@ -162,12 +118,9 @@ async function main() {
           click('[data-pause-home]');
           expect(captured.draft, 'Draft unavailable');
 
-          const restored = JSON.parse(
-            JSON.stringify(captured.draft),
-          ) as OppLineupDraft;
+          const restored = JSON.parse(JSON.stringify(captured.draft)) as OppLineupDraft;
 
-          equal(restored.lineup.libero.replaces, [4, 5],
-            'Replacement reference lost');
+          equal(restored.lineup.libero.replaces, [4, 5], 'Replacement reference lost');
 
           render(initial, restored);
 
@@ -178,12 +131,9 @@ async function main() {
           click('[data-opp-go]');
 
           expect(captured.saved, 'Lineup not saved');
-          equal(captured.saved.nums, ['1', '2', '7', '4', '3', '6'],
-            'Wrong saved lineup');
-          equal(captured.saved.libero.replaces, [4, 5],
-            'Wrong replacement slots');
-          expect(validOpponentLineup(captured.saved, roster),
-            'Invalid confirmed lineup');
+          equal(captured.saved.nums, ['1', '2', '7', '4', '3', '6'], 'Wrong saved lineup');
+          equal(captured.saved.libero.replaces, [4, 5], 'Wrong replacement slots');
+          expect(validOpponentLineup(captured.saved, roster), 'Invalid confirmed lineup');
         },
       },
       {
@@ -200,21 +150,16 @@ async function main() {
             reapplyReplacements: false,
           });
 
-          expect(card(2)?.getAttribute('aria-pressed') === 'true',
-            'Edited player not selected');
+          expect(card(2)?.getAttribute('aria-pressed') === 'true', 'Edited player not selected');
 
           clickCard(3);
           click('[data-opp-go]');
 
           expect(captured.saved, 'Swapped lineup not saved');
-          equal(captured.saved.nums, ['1', '3', '2', '4', '5', '6'],
-            'Wrong swapped positions');
-          equal(captured.saved.roles, ['S', 'MB', 'OH', 'OPP', 'OH', 'MB'],
-            'Roles not swapped');
-          equal(captured.saved.libero.replaces, [1, 5],
-            'Libero reference not moved');
-          expect(validOpponentLineup(captured.saved, roster),
-            'Invalid swapped lineup');
+          equal(captured.saved.nums, ['1', '3', '2', '4', '5', '6'], 'Wrong swapped positions');
+          equal(captured.saved.roles, ['S', 'MB', 'OH', 'OPP', 'OH', 'MB'], 'Roles not swapped');
+          equal(captured.saved.libero.replaces, [1, 5], 'Libero reference not moved');
+          expect(validOpponentLineup(captured.saved, roster), 'Invalid swapped lineup');
         },
       },
       {
@@ -249,19 +194,14 @@ async function main() {
       }
     }
 
-    result.textContent = lines.join('\n') +
+    result.textContent =
+      lines.join('\n') +
       `\n\n${pass === 8 && fail === 0 ? 'MANUAL-B05 BROWSER GREEN PASS' : 'STOP'}: ${pass} pass, ${fail} fail`;
   } finally {
-    unmount();
-
-    if (original) {
-      Object.defineProperty(window, 'localStorage', original);
-    } else {
-      Reflect.deleteProperty(window, 'localStorage');
-    }
+    dispose();
   }
 }
 
-main().catch(error => {
+main().catch((error) => {
   result.textContent = 'STOP: ' + String(error);
 });

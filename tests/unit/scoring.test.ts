@@ -27,12 +27,9 @@ describe('set and match scoring', () => {
     [15, 14, 5, false],
     [16, 14, 5, true],
     [14, 16, 5, true],
-  ] as const)(
-    '%i:%i in set %i: won = %s',
-    (own, opponent, set, won) => {
-      expect(isSetWon({ own, opponent }, set)).toBe(won);
-    },
-  );
+  ] as const)('%i:%i in set %i: won = %s', (own, opponent, set, won) => {
+    expect(isSetWon({ own, opponent }, set)).toBe(won);
+  });
 
   it('requires three set wins', () => {
     expect(SETS_TO_WIN).toBe(3);
@@ -123,7 +120,9 @@ describe('IDS-172 C6a point winner contract', () => {
       { set: 1, rotation: 6, serving: 'own', winner: 'opponent' },
     ]);
     expect(courtState(state, 1)).toMatchObject({
-      positions: ['B', 'C', 'D', 'E', 'F', 'A'], rotation: 6, serving: 'opponent',
+      positions: ['B', 'C', 'D', 'E', 'F', 'A'],
+      rotation: 6,
+      serving: 'opponent',
     });
     const result = terminalPoints(events, null);
     expect([...result.points]).toEqual([
@@ -149,17 +148,19 @@ describe('IDS-172 C6a point winner contract', () => {
   });
 
   it('keeps opponent serving and rotation across the capture boundary', () => {
-    const state = makeGame([
-      point('anchor', 'own'),
-      attack('non-point', 'kill'),
-      point('side-out', 'opponent'),
-    ]);
+    const state = makeGame([point('anchor', 'own'), attack('non-point', 'kill'), point('side-out', 'opponent')]);
     state.oppLineups = { 1: { ...emptyOppLineup(), capture: { kind: 'current', afterEventId: 'anchor', at: 1000 } } };
     expect(oppCourt(state, 1, 2)).toMatchObject({
-      has: true, posSlot: [0, 1, 2, 3, 4, 5], serving: 'own', rotation: 1,
+      has: true,
+      posSlot: [0, 1, 2, 3, 4, 5],
+      serving: 'own',
+      rotation: 1,
     });
     expect(oppCourt(state, 1)).toMatchObject({
-      has: true, posSlot: [1, 2, 3, 4, 5, 0], serving: 'opponent', rotation: 6,
+      has: true,
+      posSlot: [1, 2, 3, 4, 5, 0],
+      serving: 'opponent',
+      rotation: 6,
     });
   });
 });

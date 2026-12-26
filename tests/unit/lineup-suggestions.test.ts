@@ -17,7 +17,7 @@ const roster: OpponentRosterPlayer[] = [
 ];
 
 describe('IDS-146 A3.2 starting lineup suggestions', () => {
-  it.each([0, 1, 2, 3, 4, 5])('follows all positions from an OH anchor at P%i (zero-based)', first => {
+  it.each([0, 1, 2, 3, 4, 5])('follows all positions from an OH anchor at P%i (zero-based)', (first) => {
     const positions = Array<Anchor>(6).fill(undefined);
     expect(options(positions, first)).toEqual(['S']);
     positions[first] = 'OH';
@@ -25,7 +25,10 @@ describe('IDS-146 A3.2 starting lineup suggestions', () => {
     expect(sequence.map((_, i) => options(positions, (first + i + 1) % 6))).toEqual(sequence);
   });
 
-  it.each([['OPP', 'S'], ['S', 'OPP']] as const)('resolves %s to the opposing %s after the ambiguous slot is filled', (picked, counterpart) => {
+  it.each([
+    ['OPP', 'S'],
+    ['S', 'OPP'],
+  ] as const)('resolves %s to the opposing %s after the ambiguous slot is filled', (picked, counterpart) => {
     const positions: Anchor[] = ['OH', 'MB', undefined, 'OH', 'MB', undefined];
     expect(options(positions, 2)).toEqual(['OPP', 'S']);
     positions[2] = picked;
@@ -56,22 +59,25 @@ describe('IDS-146 A3.2 starting lineup suggestions', () => {
 
   it('renders both options for a known opponent and leaves unknown opponents on the keypad', () => {
     const roles: OppRole[] = ['OH', 'MB', 'S', 'OH', 'MB', 'OPP'];
-    const props = { setNum: 1, initial: { ...emptyOppLineup(), roles, nums: ['1', '2', '', '', '', ''] },
-      onSave: () => {}, onClose: () => {} };
+    const props = {
+      setNum: 1,
+      initial: { ...emptyOppLineup(), roles, nums: ['1', '2', '', '', '', ''] },
+      onSave: () => {},
+      onClose: () => {},
+    };
     const html = renderToStaticMarkup(createElement(OppLineupSheet, { ...props, roster }));
-    const suggested = [...html.matchAll(/data-lineup-player-card="opponent" data-lineup-suggested="1"[^]*?<\/button>/g)];
+    const suggested = [
+      ...html.matchAll(/data-lineup-player-card="opponent" data-lineup-suggested="1"[^]*?<\/button>/g),
+    ];
     expect(suggested).toHaveLength(2);
-    expect(suggested.map(match => /#(\d+)/.exec(match[0])?.[1])).toEqual(['3', '4']);
+    expect(suggested.map((match) => /#(\d+)/.exec(match[0])?.[1])).toEqual(['3', '4']);
     const manual = renderToStaticMarkup(createElement(OppLineupSheet, props));
     expect(manual).toContain('data-keypad');
     expect(manual).not.toContain('data-lineup-suggested');
   });
 });
 
-const b05Roles = [
-  'setter', 'outside', 'middle', 'opposite',
-  'outside', 'middle', 'outside', 'libero',
-] as const;
+const b05Roles = ['setter', 'outside', 'middle', 'opposite', 'outside', 'middle', 'outside', 'libero'] as const;
 
 const b05Roster: OpponentRosterPlayer[] = b05Roles.map((role, i) => ({
   id: `opp-b05-${i + 1}`,
@@ -91,22 +97,22 @@ const b05Full = {
 };
 
 function b05Card(html: string, number: number) {
-  return [...html.matchAll(
-    /data-lineup-player-card="opponent"[^]*?<\/button>/g,
-  )].map(match => match[0]).find(
-    card => card.includes(`title="Player ${number}"`),
-  );
+  return [...html.matchAll(/data-lineup-player-card="opponent"[^]*?<\/button>/g)]
+    .map((match) => match[0])
+    .find((card) => card.includes(`title="Player ${number}"`));
 }
 
 describe('IDS-146 RV-B05 occupied opponent starters', () => {
   it('B05_RED occupied suggested card remains available', () => {
-    const html = renderToStaticMarkup(createElement(OppLineupSheet, {
-      setNum: 2,
-      initial: b05Partial,
-      roster: b05Roster,
-      onSave: () => {},
-      onClose: () => {},
-    }));
+    const html = renderToStaticMarkup(
+      createElement(OppLineupSheet, {
+        setNum: 2,
+        initial: b05Partial,
+        roster: b05Roster,
+        onSave: () => {},
+        onClose: () => {},
+      }),
+    );
 
     const occupied = b05Card(html, 2);
 
@@ -128,24 +134,40 @@ describe('IDS-146 RV-B05 safe opponent position changes', () => {
   };
 
   it('keeps already assigned players excluded in current-court mode', () => {
-    const html = renderToStaticMarkup(createElement(OppLineupSheet, {
-      setNum: 2, initial: b05Partial, roster: b05Roster,
-      current: true, onSave: () => {}, onClose: () => {},
-    }));
+    const html = renderToStaticMarkup(
+      createElement(OppLineupSheet, {
+        setNum: 2,
+        initial: b05Partial,
+        roster: b05Roster,
+        current: true,
+        onSave: () => {},
+        onClose: () => {},
+      }),
+    );
 
     expect(b05Card(html, 2)).toBeUndefined();
     expect(b05Card(html, 5)).toBeDefined();
   });
 
   it('keeps the player of the edited slot selected and undimmed', () => {
-    const html = renderToStaticMarkup(createElement(OppLineupSheet, {
-      setNum: 2, initial: b05Full, roster: b05Roster,
-      editor: {
-        lineup: b05Full, slot: 1, number: '', liberoNumber: '',
-        pending: null, phase: null, reapplyReplacements: false,
-      },
-      onSave: () => {}, onClose: () => {},
-    }));
+    const html = renderToStaticMarkup(
+      createElement(OppLineupSheet, {
+        setNum: 2,
+        initial: b05Full,
+        roster: b05Roster,
+        editor: {
+          lineup: b05Full,
+          slot: 1,
+          number: '',
+          liberoNumber: '',
+          pending: null,
+          phase: null,
+          reapplyReplacements: false,
+        },
+        onSave: () => {},
+        onClose: () => {},
+      }),
+    );
 
     const selected = b05Card(html, 2);
     expect(selected).toBeDefined();

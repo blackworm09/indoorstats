@@ -59,6 +59,16 @@ export default defineConfig(
     extends: [jsxA11y.configs.recommended],
   },
   {
+    // The named scroll region must remain keyboard reachable.
+    files: ['src/QuickPlayerTable.tsx'],
+    rules: { 'jsx-a11y-x/no-noninteractive-tabindex': ['error', { roles: ['region'] }] },
+  },
+  {
+    // WebKit can drop the native list role when list styling is removed.
+    files: ['src/PointHistory.tsx'],
+    rules: { 'jsx-a11y-x/no-redundant-roles': ['error', { ol: ['list'] }] },
+  },
+  {
     // Historical browser harnesses require synchronous DOM updates for imperative assertions.
     // Keep this exception file-specific so production and new tests retain the rule.
     files: [
@@ -74,6 +84,8 @@ export default defineConfig(
       'tests/browser/ids-146-set-end.tsx',
       'tests/browser/ids-146-team-resume.tsx',
       'tests/browser/ids-156-rally.tsx',
+      // Shared implementation of the same synchronous IDS-146 harness steps.
+      'tests/browser/ids146ResumeHarness.tsx',
     ],
     rules: {
       '@eslint-react/dom-no-flush-sync': 'off',

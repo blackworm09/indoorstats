@@ -1,95 +1,149 @@
 <!doctype html>
 <!-- Serve via local Vite; open this fixture at mobile, tablet and desktop widths and verify IDS-137 PASS. -->
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IDS-137 score labels regression</title></head>
-<body>
-<div id="mount"></div><pre id="result">RUNNING</pre>
-<script type="module">
-import { createElement } from 'react';
-import { createRoot } from 'react-dom/client';
-import { flushSync } from 'react-dom';
-import { MatchHeader } from '../../src/MatchHeader.tsx';
-import { setLang } from '../../src/i18n.ts';
-import { scoreForSet } from '../../src/scoring.ts';
-import { makeGame, point } from '../fixtures/game.ts';
-import '../../src/index.css';
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IDS-137 score labels regression</title>
+  </head>
+  <body>
+    <div id="mount"></div>
+    <pre id="result">RUNNING</pre>
+    <script type="module">
+      import { createElement } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { flushSync } from 'react-dom';
+      import { MatchHeader } from '../../src/MatchHeader.tsx';
+      import { setLang } from '../../src/i18n.ts';
+      import { scoreForSet } from '../../src/scoring.ts';
+      import { makeGame, point } from '../fixtures/game.ts';
+      import '../../src/index.css';
 
-const root = createRoot(document.getElementById('mount'));
-const result = document.getElementById('result');
-const noop = () => {};
-const openedTeams = [];
-const assert = (condition, message) => { if (!condition) throw Error(message); };
-const render = (oppScout, needsOpponentLineup, lang, events, teamButtons = false, view = 'track') => {
-  setLang(lang);
-  const gameState = { ...makeGame(events), oppScout };
-  flushSync(() => root.render(createElement(MatchHeader, {
-    view, gameState, setNum: 1, setLimit: 25,
-    headerScore: scoreForSet(gameState.events, 1),
-    analysisMode: 'quick', analysisSet: null, matchExists: true, matchOver: false,
-    needsOpponentLineup, nextSetAvailable: false,
-    pauseHome: noop, resumeTracking: noop, showAnalysis: noop,
-    handleUndo: noop, redoLast: noop, canRedo: false, timeoutsUsed: () => 0,
-    callTimeout: noop, manualEndSet: noop,
-    openTeam: teamButtons ? team => openedTeams.push(team) : undefined,
-  })));
-};
-function verify(lang, own, opponent, teamButtons = false) {
-  const header = document.querySelector('header');
-  const label = (text) => [...header.querySelectorAll('span')].find(el => el.textContent === text);
-  const ownLabel = teamButtons ? header.querySelector('[data-open-team="own"]') : label(lang === 'de' ? 'WIR' : 'US');
-  const oppLabel = teamButtons ? header.querySelector('[data-open-team="opponent"]') : label(lang === 'de' ? 'GEGNER' : 'THEM');
-  if (teamButtons) {
-    assert(ownLabel?.getBoundingClientRect().width === oppLabel?.getBoundingClientRect().width, 'team button widths differ');
-    assert(ownLabel.scrollWidth <= ownLabel.clientWidth && oppLabel.scrollWidth <= oppLabel.clientWidth, 'team button text clipped');
-    assert(ownLabel?.textContent === (lang === 'de' ? 'Wir' : 'Us'), 'own button label changed');
-    assert(oppLabel?.textContent === (lang === 'de' ? 'Gegner' : 'Them'), 'opponent button label changed');
-  }
-  for (const [el, color] of [[ownLabel, 'text-primary'], [oppLabel, 'text-secondary']]) {
-    assert(el, 'team label missing');
-    const rect = el.getBoundingClientRect();
-    assert(rect.width > 0 && rect.height > 0, 'team label hidden at width ' + innerWidth);
-    assert(rect.left >= 0 && rect.right <= document.documentElement.clientWidth, 'team label clipped at width ' + innerWidth);
-    assert(el.classList.contains(color), 'team color changed');
-  }
-  const ownScore = teamButtons ? ownLabel.nextElementSibling?.nextElementSibling : ownLabel.nextElementSibling;
-  const opponentScore = teamButtons ? oppLabel.previousElementSibling?.previousElementSibling : oppLabel.previousElementSibling;
-  assert(ownScore?.textContent === String(own), 'own score misattributed');
-  assert(opponentScore?.textContent === String(opponent), 'opponent score misattributed');
-  if (teamButtons) {
-    assert(ownLabel.previousElementSibling?.getAttribute('data-score-change') === 'own:-1', 'own decrement position');
-    assert(ownLabel.nextElementSibling?.getAttribute('data-score-change') === 'own:1', 'own increment position');
-    assert(oppLabel.previousElementSibling?.getAttribute('data-score-change') === 'opponent:1', 'opponent increment position');
-    assert(oppLabel.nextElementSibling?.getAttribute('data-score-change') === 'opponent:-1', 'opponent decrement position');
-  }
-  assert(ownLabel.getBoundingClientRect().right <= oppLabel.getBoundingClientRect().left, 'team labels out of order');
-  if (teamButtons) {
-    openedTeams.length = 0;
-    ownLabel.click();
-    oppLabel.click();
-    assert(openedTeams.join(',') === 'own,opponent', 'team buttons invoke incorrect team');
-  }
-}
-try {
-  const ownPoint = point('p1', 'own');
-  const oppPoint = point('p2', 'opponent');
-  for (const lang of ['en', 'de']) {
-    for (const oppScout of [false, true]) {
-      render(oppScout, false, lang, [ownPoint]);
-      verify(lang, 1, 0);
-      render(oppScout, false, lang, [ownPoint, oppPoint, point('p3', 'opponent')]);
-      verify(lang, 1, 2);
-      render(oppScout, false, lang, [ownPoint, oppPoint, point('p3', 'opponent')], true);
-      verify(lang, 1, 2, true);
-    }
-    render(true, true, lang, [ownPoint, oppPoint]);
-    verify(lang, 1, 1);
-    render(true, false, lang, [ownPoint, oppPoint], false, 'report');
-    verify(lang, 1, 1);
-  }
-  result.textContent = 'IDS-137 PASS width=' + innerWidth;
-} catch (error) {
-  result.textContent = 'IDS-137 FAIL: ' + error.message;
-}
-</script>
-</body>
+      const root = createRoot(document.getElementById('mount'));
+      const result = document.getElementById('result');
+      const noop = () => {};
+      const openedTeams = [];
+      const assert = (condition, message) => {
+        if (!condition) throw Error(message);
+      };
+      const render = (oppScout, needsOpponentLineup, lang, events, teamButtons = false, view = 'track') => {
+        setLang(lang);
+        const gameState = { ...makeGame(events), oppScout };
+        flushSync(() =>
+          root.render(
+            createElement(MatchHeader, {
+              view,
+              gameState,
+              setNum: 1,
+              setLimit: 25,
+              headerScore: scoreForSet(gameState.events, 1),
+              analysisMode: 'quick',
+              analysisSet: null,
+              matchExists: true,
+              matchOver: false,
+              needsOpponentLineup,
+              nextSetAvailable: false,
+              pauseHome: noop,
+              resumeTracking: noop,
+              showAnalysis: noop,
+              handleUndo: noop,
+              redoLast: noop,
+              canRedo: false,
+              timeoutsUsed: () => 0,
+              callTimeout: noop,
+              manualEndSet: noop,
+              openTeam: teamButtons ? (team) => openedTeams.push(team) : undefined,
+            }),
+          ),
+        );
+      };
+      function verify(lang, own, opponent, teamButtons = false) {
+        const header = document.querySelector('header');
+        const label = (text) => [...header.querySelectorAll('span')].find((el) => el.textContent === text);
+        const ownLabel = teamButtons
+          ? header.querySelector('[data-open-team="own"]')
+          : label(lang === 'de' ? 'WIR' : 'US');
+        const oppLabel = teamButtons
+          ? header.querySelector('[data-open-team="opponent"]')
+          : label(lang === 'de' ? 'GEGNER' : 'THEM');
+        if (teamButtons) {
+          assert(
+            ownLabel?.getBoundingClientRect().width === oppLabel?.getBoundingClientRect().width,
+            'team button widths differ',
+          );
+          assert(
+            ownLabel.scrollWidth <= ownLabel.clientWidth && oppLabel.scrollWidth <= oppLabel.clientWidth,
+            'team button text clipped',
+          );
+          assert(ownLabel?.textContent === (lang === 'de' ? 'Wir' : 'Us'), 'own button label changed');
+          assert(oppLabel?.textContent === (lang === 'de' ? 'Gegner' : 'Them'), 'opponent button label changed');
+        }
+        for (const [el, color] of [
+          [ownLabel, 'text-primary'],
+          [oppLabel, 'text-secondary'],
+        ]) {
+          assert(el, 'team label missing');
+          const rect = el.getBoundingClientRect();
+          assert(rect.width > 0 && rect.height > 0, 'team label hidden at width ' + innerWidth);
+          assert(
+            rect.left >= 0 && rect.right <= document.documentElement.clientWidth,
+            'team label clipped at width ' + innerWidth,
+          );
+          assert(el.classList.contains(color), 'team color changed');
+        }
+        const ownScore = teamButtons ? ownLabel.nextElementSibling?.nextElementSibling : ownLabel.nextElementSibling;
+        const opponentScore = teamButtons
+          ? oppLabel.previousElementSibling?.previousElementSibling
+          : oppLabel.previousElementSibling;
+        assert(ownScore?.textContent === String(own), 'own score misattributed');
+        assert(opponentScore?.textContent === String(opponent), 'opponent score misattributed');
+        if (teamButtons) {
+          assert(
+            ownLabel.previousElementSibling?.getAttribute('data-score-change') === 'own:-1',
+            'own decrement position',
+          );
+          assert(ownLabel.nextElementSibling?.getAttribute('data-score-change') === 'own:1', 'own increment position');
+          assert(
+            oppLabel.previousElementSibling?.getAttribute('data-score-change') === 'opponent:1',
+            'opponent increment position',
+          );
+          assert(
+            oppLabel.nextElementSibling?.getAttribute('data-score-change') === 'opponent:-1',
+            'opponent decrement position',
+          );
+        }
+        assert(
+          ownLabel.getBoundingClientRect().right <= oppLabel.getBoundingClientRect().left,
+          'team labels out of order',
+        );
+        if (teamButtons) {
+          openedTeams.length = 0;
+          ownLabel.click();
+          oppLabel.click();
+          assert(openedTeams.join(',') === 'own,opponent', 'team buttons invoke incorrect team');
+        }
+      }
+      try {
+        const ownPoint = point('p1', 'own');
+        const oppPoint = point('p2', 'opponent');
+        for (const lang of ['en', 'de']) {
+          for (const oppScout of [false, true]) {
+            render(oppScout, false, lang, [ownPoint]);
+            verify(lang, 1, 0);
+            render(oppScout, false, lang, [ownPoint, oppPoint, point('p3', 'opponent')]);
+            verify(lang, 1, 2);
+            render(oppScout, false, lang, [ownPoint, oppPoint, point('p3', 'opponent')], true);
+            verify(lang, 1, 2, true);
+          }
+          render(true, true, lang, [ownPoint, oppPoint]);
+          verify(lang, 1, 1);
+          render(true, false, lang, [ownPoint, oppPoint], false, 'report');
+          verify(lang, 1, 1);
+        }
+        result.textContent = 'IDS-137 PASS width=' + innerWidth;
+      } catch (error) {
+        result.textContent = 'IDS-137 FAIL: ' + error.message;
+      }
+    </script>
+  </body>
 </html>

@@ -1,11 +1,4 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   loadTeams,
@@ -42,12 +35,14 @@ describe('local data storage', () => {
   });
 
   it('saves and loads a synthetic team', () => {
-    const teams: Team[] = [{
-      id: 'team-a',
-      name: 'Synthetic team',
-      players: [],
-      subLimit: 6,
-    }];
+    const teams: Team[] = [
+      {
+        id: 'team-a',
+        name: 'Synthetic team',
+        players: [],
+        subLimit: 6,
+      },
+    ];
 
     expect(saveTeams(teams)).toBe(true);
     expect(loadTeams()).toEqual(teams);
@@ -55,7 +50,13 @@ describe('local data storage', () => {
 
   it('initializes only missing test teams and preserves existing teams and match history', () => {
     const active = makeGame();
-    const saved: Team = { id: 'existing', name: 'Existing default', isDefault: true, subLimit: 9, players: active.players };
+    const saved: Team = {
+      id: 'existing',
+      name: 'Existing default',
+      isDefault: true,
+      subLimit: 9,
+      players: active.players,
+    };
     const edited = { ...createTestTeams()[1], name: 'Edited template' };
     expect(saveTeams([saved, edited])).toBe(true);
     memory.set('indoorstats_match', JSON.stringify(active));
@@ -66,7 +67,7 @@ describe('local data storage', () => {
     expect(local.initializeTestTeams()).toBe('ready');
     const reloaded = openLocalData();
     expect(reloaded.teams?.slice(0, 2)).toEqual([saved, edited]);
-    expect(reloaded.teams?.filter(team => team.isDefault)).toEqual([saved]);
+    expect(reloaded.teams?.filter((team) => team.isDefault)).toEqual([saved]);
     expect(reloaded.teams).toHaveLength(4);
     expect(memory.get('indoorstats_match')).toBe(before.get('indoorstats_match'));
     expect(memory.get('indoorstats_matches')).toBe(before.get('indoorstats_matches'));
@@ -79,7 +80,11 @@ describe('local data storage', () => {
   it('leaves storage intact on quota failure and rejects stale or invalid snapshots', () => {
     const local = openLocalData();
     const templates = createTestTeams();
-    const quota = vi.fn().mockImplementationOnce(() => { throw new DOMException('quota', 'QuotaExceededError'); })
+    const quota = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new DOMException('quota', 'QuotaExceededError');
+      })
       .mockImplementation((key: string, value: string) => memory.set(key, value));
     vi.stubGlobal('localStorage', { getItem: (key: string) => memory.get(key) ?? null, setItem: quota });
     expect(local.initializeTestTeams()).toBe('failed');
@@ -113,7 +118,7 @@ describe('local data storage', () => {
     expect(local.saveTeams([legacy])).toBe(true);
     expect(local.initializeTestTeams()).toBe('ready');
     expect(local.teams?.[0]).toEqual(legacy);
-    expect(local.teams?.some(team => team.isDefault)).toBe(false);
+    expect(local.teams?.some((team) => team.isDefault)).toBe(false);
     expect(local.teams).toHaveLength(4);
     for (const [key, bytes] of original) expect(memory.get(key)).toBe(bytes);
   });
@@ -125,17 +130,19 @@ describe('local data storage', () => {
     expect(memory.has('indoorstats_teams')).toBe(false);
     expect(openLocalData().initializeTestTeams()).toBe('ready');
     expect(loadTeams()).toHaveLength(3);
-    expect(loadTeams().some(team => team.isDefault)).toBe(false);
+    expect(loadTeams().some((team) => team.isDefault)).toBe(false);
   });
 
   it('saves and loads a synthetic match', () => {
-    const matches: SavedMatch[] = [{
-      id: 'match-a',
-      teamId: 'team-a',
-      teamName: 'Synthetic team',
-      savedAt: 1000,
-      state: makeGame(),
-    }];
+    const matches: SavedMatch[] = [
+      {
+        id: 'match-a',
+        teamId: 'team-a',
+        teamName: 'Synthetic team',
+        savedAt: 1000,
+        state: makeGame(),
+      },
+    ];
 
     expect(saveMatches(matches)).toBe(true);
     expect(loadMatches()).toEqual(matches);
@@ -166,10 +173,7 @@ describe('local data storage', () => {
     vi.stubGlobal('localStorage', {
       getItem: () => null,
       setItem: () => {
-        throw new DOMException(
-          'Synthetic quota limit',
-          'QuotaExceededError',
-        );
+        throw new DOMException('Synthetic quota limit', 'QuotaExceededError');
       },
     });
 
@@ -180,9 +184,18 @@ describe('local data storage', () => {
 
   // IDS-82 AK82-03/06: replacement is atomic and legacy archive bytes are preserved.
   it('keeps the previous match on quota failure and archives it once on retry', () => {
-    const old = { ...makeGame(), opponentName: 'First opponent', pending: {
-      id: 'r', set: 1, servingTeam: 'own', step: 'our_attack', actions: [], history: [],
-    } } as ReturnType<typeof makeGame>;
+    const old = {
+      ...makeGame(),
+      opponentName: 'First opponent',
+      pending: {
+        id: 'r',
+        set: 1,
+        servingTeam: 'own',
+        step: 'our_attack',
+        actions: [],
+        history: [],
+      },
+    } as ReturnType<typeof makeGame>;
     const legacy = JSON.stringify([{ id: 'old', teamId: null, teamName: 'Other team', savedAt: 1, state: makeGame() }]);
     memory.set('indoorstats_match', JSON.stringify(old));
     memory.set('indoorstats_matches', legacy);
@@ -199,12 +212,12 @@ describe('local data storage', () => {
     });
     expect(local.saveActive(next, archive)).toBe(false);
     expect(openLocalData().active).toEqual(old);
-    expect(openLocalData().matches.map(m => m.id)).toEqual(['old']);
+    expect(openLocalData().matches.map((m) => m.id)).toEqual(['old']);
     quota = false;
     expect(local.saveActive(next, archive)).toBe(true);
     const reloaded = openLocalData();
     expect(reloaded.active).toEqual(next);
-    expect(reloaded.matches.map(m => m.id)).toEqual(['first', 'old']);
+    expect(reloaded.matches.map((m) => m.id)).toEqual(['first', 'old']);
     expect(reloaded.matches[0].state).toEqual(old);
     expect(memory.get('indoorstats_matches')).toBe(legacy);
   });
@@ -232,8 +245,13 @@ describe('local data storage', () => {
     memory.set('indoorstats_match', JSON.stringify(old));
     const local = openLocalData();
     expect(local.roster).toEqual(old.players);
-    const newTeam: Team = { id: 'sixteen', name: 'Team A', isDefault: true, subLimit: 9,
-      players: Array.from({ length: 16 }, (_, i) => ({ id: String(i), name: '', number: '5', role: 'outside' })) };
+    const newTeam: Team = {
+      id: 'sixteen',
+      name: 'Team A',
+      isDefault: true,
+      subLimit: 9,
+      players: Array.from({ length: 16 }, (_, i) => ({ id: String(i), name: '', number: '5', role: 'outside' })),
+    };
     expect(local.saveTeams([newTeam])).toBe(true);
     const loaded = openLocalData();
     expect(loaded.teams).toEqual([newTeam]);
@@ -248,7 +266,9 @@ describe('local data storage', () => {
     const other = { ...selected, id: 'other', isDefault: false };
     expect(saveTeams([selected, other])).toBe(true);
     memory.set('indoorstats_match', JSON.stringify(active));
-    const history = JSON.stringify([{ id: 'archive', teamId: 'selected', teamName: 'Before', savedAt: 1, state: active }]);
+    const history = JSON.stringify([
+      { id: 'archive', teamId: 'selected', teamName: 'Before', savedAt: 1, state: active },
+    ]);
     memory.set('indoorstats_matches', history);
 
     expect(openLocalData().renameTeam({ ...selected, players: [] }, '  New name  ')).toBe(true);
@@ -270,8 +290,17 @@ describe('local data storage', () => {
   it('saves the entire new team for reload and leaves snapshots and the default team intact', () => {
     const active = makeGame();
     const own: Team = { id: 'own', name: 'Same name', players: active.players, subLimit: 9, isDefault: true };
-    const opponent: Team = { id: 'opponent', name: own.name, subLimit: 8,
-      players: Array.from({ length: 18 }, (_, i) => ({ id: `stem-${i}`, number: String(i + 1), name: '', role: 'outside' })) };
+    const opponent: Team = {
+      id: 'opponent',
+      name: own.name,
+      subLimit: 8,
+      players: Array.from({ length: 18 }, (_, i) => ({
+        id: `stem-${i}`,
+        number: String(i + 1),
+        name: '',
+        role: 'outside',
+      })),
+    };
     memory.set('indoorstats_match', JSON.stringify(active));
     memory.set('indoorstats_matches', JSON.stringify([{ id: 'historical', state: active }]));
     const matchBytes = memory.get('indoorstats_match');
@@ -283,10 +312,10 @@ describe('local data storage', () => {
     const reloaded = openLocalData();
     expect(reloaded.teams).toEqual([own, opponent]);
     const draft = newMatchOpponentDraft(reloaded.teams![1].players);
-    const selected = draft.roster.slice(0, 6).map(p => p.id);
+    const selected = draft.roster.slice(0, 6).map((p) => p.id);
     const snapshot = selectedOpponentRoster({ ...draft, selected });
-    expect(snapshot.map(p => p.number)).toEqual(['1', '2', '3', '4', '5', '6']);
-    expect(snapshot.some(p => opponent.players.map(old => old.id).includes(p.id))).toBe(false);
+    expect(snapshot.map((p) => p.number)).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(snapshot.some((p) => opponent.players.map((old) => old.id).includes(p.id))).toBe(false);
     snapshot[0].number = '99';
     expect(openLocalData().teams).toEqual([own, opponent]);
     expect(memory.get('indoorstats_match')).toBe(matchBytes);
@@ -294,7 +323,8 @@ describe('local data storage', () => {
   });
 
   it.each(['indoorstats_roster', 'indoorstats_match', 'indoorstats_team', 'indoorstats_matches'])(
-    'rejects a stale fallback before saving the first team when %s changes', (key) => {
+    'rejects a stale fallback before saving the first team when %s changes',
+    (key) => {
       const game = makeGame();
       const own: Team = { id: 'legacy', name: 'Legacy', players: game.players, subLimit: 8 };
       const opponent: Team = { ...own, id: 'opponent', name: 'New opponent' };
@@ -302,7 +332,7 @@ describe('local data storage', () => {
       memory.set('indoorstats_team', JSON.stringify(own.id));
       if (key === 'indoorstats_roster') memory.set(key, JSON.stringify(game.players));
       const stale = openLocalData();
-      const players = game.players.map((p, i) => i === 0 ? { ...p, name: 'Updated elsewhere' } : p);
+      const players = game.players.map((p, i) => (i === 0 ? { ...p, name: 'Updated elsewhere' } : p));
       const changes: Record<string, string> = {
         indoorstats_roster: JSON.stringify(players),
         indoorstats_match: JSON.stringify({ ...game, players }),
@@ -315,7 +345,11 @@ describe('local data storage', () => {
       expect(memory).toEqual(before);
       const fresh = openLocalData();
       expect(fresh.teams).toBeNull();
-      const freshOwn = { ...own, id: fresh.legacyTeamId ?? own.id, players: fresh.roster ?? fresh.active?.players ?? [] };
+      const freshOwn = {
+        ...own,
+        id: fresh.legacyTeamId ?? own.id,
+        players: fresh.roster ?? fresh.active?.players ?? [],
+      };
       expect(fresh.addSetupTeam(opponent, [freshOwn])).toBe(true);
       expect(openLocalData().teams).toEqual([freshOwn, opponent]);
       for (const [source, bytes] of before) expect(memory.get(source)).toBe(bytes);
@@ -323,7 +357,8 @@ describe('local data storage', () => {
   );
 
   it.each(['indoorstats_roster', 'indoorstats_match', 'indoorstats_team', 'indoorstats_matches'])(
-    'rejects promotion of an invalid fallback source %s', (key) => {
+    'rejects promotion of an invalid fallback source %s',
+    (key) => {
       const own: Team = { id: 'legacy', name: 'Legacy', players: makeGame().players, subLimit: 8 };
       memory.set(key, '{invalid');
       const before = new Map(memory);
@@ -349,7 +384,12 @@ describe('local data storage', () => {
     expect(writer.addSetupTeam(next, [])).toBe(false);
     expect(loadTeams()).toEqual([own]);
     quota = false;
-    expect(writer.addSetupTeam({ ...next, players: [...next.players, { ...next.players[0], id: 'extra', number: '01' }] }, [])).toBe(false);
+    expect(
+      writer.addSetupTeam(
+        { ...next, players: [...next.players, { ...next.players[0], id: 'extra', number: '01' }] },
+        [],
+      ),
+    ).toBe(false);
     expect(writer.addSetupTeam(next, [])).toBe(true);
     expect(stale.addSetupTeam({ ...next, id: 'stale' }, [])).toBe(false);
     expect(loadTeams()).toEqual([own, next]);

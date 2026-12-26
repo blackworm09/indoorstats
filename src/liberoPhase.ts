@@ -7,15 +7,17 @@ export function nextLiberoPhase(rec?: string | null, def?: string | null): Liber
 }
 
 export function pickPhaseLibero(
-  eligible: readonly string[], rec: string | null | undefined, def: string | null | undefined,
-  phase: LiberoPhase, id: string,
+  eligible: readonly string[],
+  rec: string | null | undefined,
+  def: string | null | undefined,
+  phase: LiberoPhase,
+  id: string,
 ): Pair | null {
   const pool = [...new Set(eligible.filter(Boolean))];
   if (pool.length < 2 || !pool.includes(id)) return null;
   const other = phase === 'rec' ? def : rec;
   // Exactly two eligible identities make the complementary role unambiguous.
-  const complement = pool.length === 2 ? pool.find(p => p !== id)!
-    : other && pool.includes(other) ? other : null;
+  const complement = pool.length === 2 ? pool.find((p) => p !== id)! : other && pool.includes(other) ? other : null;
   if (complement === id) return null;
   return phase === 'rec' ? { rec: id, def: complement } : { rec: complement, def: id };
 }

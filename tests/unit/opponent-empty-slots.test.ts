@@ -5,20 +5,21 @@ import { OppLineupSheet } from '../../src/OppViews';
 import { emptyOppLineup } from '../../src/opp';
 import type { OpponentRosterPlayer } from '../../src/types';
 
-const roster: OpponentRosterPlayer[] = [
-  { id: 'synthetic-17', number: '17', name: '', role: 'setter' },
-];
+const roster: OpponentRosterPlayer[] = [{ id: 'synthetic-17', number: '17', name: '', role: 'setter' }];
 
 for (const known of [true, false]) {
   it(`IDS-146: hides empty opponent roles, known roster=${known}`, () => {
     const initial = emptyOppLineup();
-    const render = () => renderToStaticMarkup(createElement(OppLineupSheet, {
-      setNum: 1,
-      initial,
-      roster: known ? roster : undefined,
-      onSave: () => {},
-      onClose: () => {},
-    }));
+    const render = () =>
+      renderToStaticMarkup(
+        createElement(OppLineupSheet, {
+          setNum: 1,
+          initial,
+          roster: known ? roster : undefined,
+          onSave: () => {},
+          onClose: () => {},
+        }),
+      );
 
     const empty = render();
     expect(empty).not.toContain('data-opp-starting-role');

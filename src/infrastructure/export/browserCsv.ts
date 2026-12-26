@@ -1,11 +1,9 @@
-export function deliverCsv({ contents, fileName, title }: {
-  contents: string;
-  fileName: string;
-  title: string;
-}): void {
+export function deliverCsv({ contents, fileName, title }: { contents: string; fileName: string; title: string }): void {
   const file = new File([contents], fileName, { type: 'text/csv' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file], title }).catch(() => { /* Keep cancellation on the share path. */ });
+    navigator.share({ files: [file], title }).catch(() => {
+      /* Keep cancellation on the share path. */
+    });
     return;
   }
 

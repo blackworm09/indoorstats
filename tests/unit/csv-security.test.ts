@@ -17,15 +17,26 @@ function parseCsv(text: string): string[][] {
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (ch === '"') quoted = false;
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === ',') { row.push(cell); cell = ''; }
-    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else cell += ch;
+    else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n') {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += ch;
   }
-  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  if (cell !== '' || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
   return rows;
 }
 
@@ -59,7 +70,7 @@ describe('csvText (untrusted free text)', () => {
     ['leading tab', '\tAnna'],
     ['leading line break', '\nAnna'],
     ['leading zero-width space', '​=1'],
-    ['leading byte order mark', '﻿@x'],
+    ['leading byte order mark', '\uFEFF@x'],
     ['leading no-break space', ' +1'],
   ])('adds the visible prefix for a %s start', (_label, input) => {
     expect(one(csvText(input))).toEqual([`Text: ${input}`]);
@@ -113,10 +124,10 @@ describe('createMatchCsv with risky free text', () => {
     alertLabel: 'Alert',
     formatEventTime: () => '18:04:05',
   }).contents;
-  const rows = parseCsv(contents.replace(/^﻿/, ''));
+  const rows = parseCsv(contents.replace(/^\uFEFF/, ''));
 
   it('keeps the BOM and LF line ends', () => {
-    expect(contents.startsWith('﻿')).toBe(true);
+    expect(contents.startsWith('\uFEFF')).toBe(true);
     expect(contents.includes('\r')).toBe(false);
   });
 
@@ -127,26 +138,27 @@ describe('createMatchCsv with risky free text', () => {
   });
 
   it('neutralizes a formula-like player name and keeps every player row at 19 columns', () => {
-    const header = rows.findIndex(r => r[0] === 'Player' && r[1] === 'Role');
+    const header = rows.findIndex((r) => r[0] === 'Player' && r[1] === 'Role');
     const players = rows.slice(header + 1, header + 1 + state.players.length + 1);
-    expect(players.every(r => r.length === 19)).toBe(true);
+    expect(players.every((r) => r.length === 19)).toBe(true);
     expect(players[0][0]).toBe('Text: =1+1');
-    expect(players.some(r => r[0] === '#2 Müller, Anna')).toBe(true);
+    expect(players.some((r) => r[0] === '#2 Müller, Anna')).toBe(true);
     expect(players.at(-1)![0]).toBe('TEAM');
   });
 
   it('keeps event text whole, including commas, and neutralizes it when needed', () => {
-    const header = rows.findIndex(r => r.join(',') === 'Time,Set,Score,Event');
-    const log = rows.slice(header + 1).filter(r => r.length > 1);
-    expect(log.every(r => r.length === 4)).toBe(true);
-    expect(log.some(r => r[3] === 'Alert: =1+1, check')).toBe(true);
+    const header = rows.findIndex((r) => r.join(',') === 'Time,Set,Score,Event');
+    const log = rows.slice(header + 1).filter((r) => r.length > 1);
+    expect(log.every((r) => r.length === 4)).toBe(true);
+    expect(log.some((r) => r[3] === 'Alert: =1+1, check')).toBe(true);
   });
 
   it('never leaves a cell starting with a formula character', () => {
-    for (const r of rows) for (const cell of r) {
-      if (/^-\d+%$/.test(cell)) continue; // app-computed negative percentages stay numbers
-      if (['=', '+', '-'].includes(cell)) continue; // fixed rating-scale column headers, not user input
-      expect(cell).not.toMatch(/^[=+@＝＋－＠\t\r]/u);
-    }
+    for (const r of rows)
+      for (const cell of r) {
+        if (/^-\d+%$/.test(cell)) continue; // app-computed negative percentages stay numbers
+        if (['=', '+', '-'].includes(cell)) continue; // fixed rating-scale column headers, not user input
+        expect(cell).not.toMatch(/^[=+@＝＋－＠\t\r]/u);
+      }
   });
 });

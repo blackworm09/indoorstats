@@ -1,68 +1,101 @@
 <!doctype html>
 <!-- Serve via local Vite; open this fixture and verify the IDS-92 PASS marker. -->
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IDS-92 attack sort regression</title></head>
-<body>
-<div id="mount"></div><pre id="result">RUNNING</pre>
-<script type="module">
-import { createElement } from 'react';
-import { createRoot } from 'react-dom/client';
-import { flushSync } from 'react-dom';
-import ReportView from '../../src/ReportView.tsx';
-import { setLang } from '../../src/i18n.ts';
-import { attack, makeGame } from '../fixtures/game.ts';
-import '../../src/index.css';
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IDS-92 attack sort regression</title>
+  </head>
+  <body>
+    <div id="mount"></div>
+    <pre id="result">RUNNING</pre>
+    <script type="module">
+      import { createElement } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { flushSync } from 'react-dom';
+      import ReportView from '../../src/ReportView.tsx';
+      import { setLang } from '../../src/i18n.ts';
+      import { attack, makeGame } from '../fixtures/game.ts';
+      import '../../src/index.css';
 
-const state = makeGame([
-  ...Array.from({ length: 5 }, (_, i) => ({ ...attack('a' + i, 'kill'), playerId: 'A' })),
-  ...Array.from({ length: 5 }, (_, i) => ({ ...attack('b' + i, 'play'), playerId: 'B' })),
-  { ...attack('c', 'kill', null, 2), playerId: 'C' },
-]);
-state.players = [
-  { id: 'A', name: 'Zoe', number: '10', role: 'middle' },
-  { id: 'B', name: 'Anna', number: '2', role: 'outside' },
-  { id: 'C', name: 'Clara', number: '5', role: 'middle' },
-];
-const root = createRoot(document.getElementById('mount'));
-const result = document.getElementById('result');
-const render = (filter, past = false) => flushSync(() => root.render(createElement(ReportView, {
-  gameState: state, setFilter: filter, past, onSetFilter() {}, onExport() {}, onReset() {},
-})));
-const card = () => document.querySelector('[data-card="players"]');
-const rows = () => [...card().querySelectorAll('[data-attack-row]')];
-const names = () => rows().map(row => row.getAttribute('data-attack-row'));
-const assert = (condition, message) => { if (!condition) throw Error(message); };
-const equal = (actual, expected) => assert(JSON.stringify(actual) === JSON.stringify(expected), JSON.stringify({actual, expected}));
-const choose = value => flushSync(() => {
-  const select = card().querySelector('select');
-  select.value = value;
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-});
-try {
-  setLang('en');
-  render(null);
-  equal(names(), ['Team', 'Anna', 'Clara', 'Zoe']);
-  equal(rows().slice(1).map(row => row.firstElementChild.textContent), ['2','5','10']);
-  choose('name');
-  equal(names(), ['Team','Anna','Clara','Zoe']);
-  choose('efficiency');
-  equal(names(), ['Team','Zoe','Anna','Clara']);
-  flushSync(() => card().querySelector('input[type="checkbox"]').click());
-  equal(names(), ['Team','Anna','Zoe','Clara']);
-  assert(card().textContent.includes('Outside') && card().textContent.includes('Middle'), 'role headings missing');
-  choose('number');
-  equal(names(), ['Team','Anna','Clara','Zoe']);
-  render(2, true);
-  equal(names(), ['Team','Clara']);
-  setLang('de');
-  render(null, true);
-  assert(card().textContent.includes('Sortieren nach') && card().textContent.includes('Nach Position gruppieren'), 'German controls missing');
-  const controls = card().querySelector('select').parentElement.parentElement;
-  assert(controls.getBoundingClientRect().right <= document.documentElement.clientWidth, 'sort controls overflow viewport');
-  result.textContent = 'IDS-92 PASS';
-} catch (error) {
-  result.textContent = 'IDS-92 FAIL: ' + error.message;
-}
-</script>
-</body>
+      const state = makeGame([
+        ...Array.from({ length: 5 }, (_, i) => ({ ...attack('a' + i, 'kill'), playerId: 'A' })),
+        ...Array.from({ length: 5 }, (_, i) => ({ ...attack('b' + i, 'play'), playerId: 'B' })),
+        { ...attack('c', 'kill', null, 2), playerId: 'C' },
+      ]);
+      state.players = [
+        { id: 'A', name: 'Zoe', number: '10', role: 'middle' },
+        { id: 'B', name: 'Anna', number: '2', role: 'outside' },
+        { id: 'C', name: 'Clara', number: '5', role: 'middle' },
+      ];
+      const root = createRoot(document.getElementById('mount'));
+      const result = document.getElementById('result');
+      const render = (filter, past = false) =>
+        flushSync(() =>
+          root.render(
+            createElement(ReportView, {
+              gameState: state,
+              setFilter: filter,
+              past,
+              onSetFilter() {},
+              onExport() {},
+              onReset() {},
+            }),
+          ),
+        );
+      const card = () => document.querySelector('[data-card="players"]');
+      const rows = () => [...card().querySelectorAll('[data-attack-row]')];
+      const names = () => rows().map((row) => row.getAttribute('data-attack-row'));
+      const assert = (condition, message) => {
+        if (!condition) throw Error(message);
+      };
+      const equal = (actual, expected) =>
+        assert(JSON.stringify(actual) === JSON.stringify(expected), JSON.stringify({ actual, expected }));
+      const choose = (value) =>
+        flushSync(() => {
+          const select = card().querySelector('select');
+          select.value = value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+      try {
+        setLang('en');
+        render(null);
+        equal(names(), ['Team', 'Anna', 'Clara', 'Zoe']);
+        equal(
+          rows()
+            .slice(1)
+            .map((row) => row.firstElementChild.textContent),
+          ['2', '5', '10'],
+        );
+        choose('name');
+        equal(names(), ['Team', 'Anna', 'Clara', 'Zoe']);
+        choose('efficiency');
+        equal(names(), ['Team', 'Zoe', 'Anna', 'Clara']);
+        flushSync(() => card().querySelector('input[type="checkbox"]').click());
+        equal(names(), ['Team', 'Anna', 'Zoe', 'Clara']);
+        assert(
+          card().textContent.includes('Outside') && card().textContent.includes('Middle'),
+          'role headings missing',
+        );
+        choose('number');
+        equal(names(), ['Team', 'Anna', 'Clara', 'Zoe']);
+        render(2, true);
+        equal(names(), ['Team', 'Clara']);
+        setLang('de');
+        render(null, true);
+        assert(
+          card().textContent.includes('Sortieren nach') && card().textContent.includes('Nach Position gruppieren'),
+          'German controls missing',
+        );
+        const controls = card().querySelector('select').parentElement.parentElement;
+        assert(
+          controls.getBoundingClientRect().right <= document.documentElement.clientWidth,
+          'sort controls overflow viewport',
+        );
+        result.textContent = 'IDS-92 PASS';
+      } catch (error) {
+        result.textContent = 'IDS-92 FAIL: ' + error.message;
+      }
+    </script>
+  </body>
 </html>

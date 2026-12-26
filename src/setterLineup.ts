@@ -12,6 +12,6 @@ export function setterFor(state: GameState, attackerId: string): string | null {
 }
 
 export function setterPositions(state: GameState, positions: (string | null)[]): number[] {
-  const setters = new Set(state.players.filter(player => player.role === 'setter').map(player => player.id));
-  return positions.flatMap((id, index) => id && setters.has(id) ? [index + 1] : []);
+  const setters = new Set(state.players.filter((player) => player.role === 'setter').map((player) => player.id));
+  return positions.flatMap((id, index) => (id && setters.has(id) ? [index + 1] : []));
 }

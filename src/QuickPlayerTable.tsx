@@ -123,7 +123,7 @@ export function PlayerTable({ gameState, attacks, passes, serves, setters, balan
   return (
     <>
       {players.length ? (
-        <div className="max-h-[36rem] overflow-y-auto" tabIndex={0} aria-label={t('Players')}>
+        <div role="region" className="max-h-[36rem] overflow-y-auto" tabIndex={0} aria-label={t('Players')}>
           <div role="table" aria-label={t('Players')}>
             <div role="rowgroup" className="sticky top-0 z-10 hidden bg-background @2xl:block">
               <div role="row" className={`grid ${playerGrid} text-center`}>
@@ -142,13 +142,13 @@ export function PlayerTable({ gameState, attacks, passes, serves, setters, balan
                 <span role="columnheader" className={`${caption} text-left text-mute`}>
                   {t('Player')}
                 </span>
-                <abbr
+                <span
                   role="columnheader"
                   className={`${caption} no-underline text-mute`}
                   aria-describedby="quick-action-balance"
                 >
                   W–L
-                </abbr>
+                </span>
                 {groups.map((group) =>
                   group.columns.map((label, index) => (
                     <span

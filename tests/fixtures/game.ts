@@ -1,11 +1,4 @@
-import type {
-  GameState,
-  MatchEvent,
-  PointEvent,
-  StatEvent,
-  TeamSide,
-  AttackCode,
-} from '../../src/types';
+import type { GameState, MatchEvent, PointEvent, StatEvent, TeamSide, AttackCode } from '../../src/types';
 
 export function makeGame(events: MatchEvent[] = []): GameState {
   return {
@@ -34,11 +27,7 @@ export function makeGame(events: MatchEvent[] = []): GameState {
   };
 }
 
-export function point(
-  id: string,
-  team: TeamSide,
-  set = 1,
-): PointEvent {
+export function point(id: string, team: TeamSide, set = 1): PointEvent {
   return {
     kind: 'point',
     id,
@@ -48,12 +37,7 @@ export function point(
   };
 }
 
-export function attack(
-  id: string,
-  code: AttackCode,
-  awardedPoint: TeamSide | null = null,
-  set = 1,
-): StatEvent {
+export function attack(id: string, code: AttackCode, awardedPoint: TeamSide | null = null, set = 1): StatEvent {
   return {
     kind: 'stat',
     id,
@@ -61,11 +45,7 @@ export function attack(
     playerId: 'A',
     skill: 'attack',
     code,
-    grade: code === 'kill'
-      ? 'plus'
-      : code === 'err' || code === 'blk'
-        ? 'minus'
-        : 'zero',
+    grade: code === 'kill' ? 'plus' : code === 'err' || code === 'blk' ? 'minus' : 'zero',
     point: awardedPoint,
     timestamp: 1000,
   };
@@ -84,4 +64,11 @@ export function attackSample(): StatEvent[] {
     attack('a9', 'play'),
     attack('a10', 'play'),
   ];
+}
+
+export function pointsForSetScores(scores: GameState['setHistory']): PointEvent[] {
+  return scores.flatMap((score, i) => [
+    ...Array.from({ length: score.own }, (_, j) => point('s' + (i + 1) + '-own-' + j, 'own', i + 1)),
+    ...Array.from({ length: score.opponent }, (_, j) => point('s' + (i + 1) + '-opp-' + j, 'opponent', i + 1)),
+  ]);
 }

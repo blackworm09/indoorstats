@@ -149,7 +149,7 @@ export function OpponentLightCourt({
                     pos={attacking ? null : position}
                     main={t(role)}
                     isNumber
-                    role={null}
+                    playerRole={null}
                     selected={role === 'S'}
                   />
                 </div>

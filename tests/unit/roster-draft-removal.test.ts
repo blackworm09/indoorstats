@@ -7,8 +7,15 @@ const added: Player = { id: 'draft-only', name: '', number: '', role: 'outside',
 function fixture(selected = false) {
   const state = makeGame();
   const base = createRosterDraft(state, []);
-  return { state, base, draft: { ...base, players: [...base.players, added],
-    selected: selected ? [...base.selected, added.id] : base.selected } };
+  return {
+    state,
+    base,
+    draft: {
+      ...base,
+      players: [...base.players, added],
+      selected: selected ? [...base.selected, added.id] : base.selected,
+    },
+  };
 }
 
 describe('IDS-146 RV-B08: explicitly remove only an unconfirmed draft identity', () => {
@@ -34,13 +41,22 @@ describe('IDS-146 RV-B08: explicitly remove only an unconfirmed draft identity',
   it('rejects confirmed, inactive, team-pool and absent identities', () => {
     const { state, draft } = fixture();
     expect(removeUnconfirmedRosterPlayer(state, draft, [], 'A')).toBeUndefined();
-    expect(removeUnconfirmedRosterPlayer({ ...state, players: [...state.players, added], activeRosterIds: state.players.map(p => p.id) }, draft, [], added.id)).toBeUndefined();
+    expect(
+      removeUnconfirmedRosterPlayer(
+        { ...state, players: [...state.players, added], activeRosterIds: state.players.map((p) => p.id) },
+        draft,
+        [],
+        added.id,
+      ),
+    ).toBeUndefined();
     expect(removeUnconfirmedRosterPlayer(state, draft, [added], added.id)).toBeUndefined();
     expect(removeUnconfirmedRosterPlayer(state, draft, [], 'missing')).toBeUndefined();
   });
   it('rejects ambiguous duplicate identities', () => {
     const { state, draft } = fixture();
-    expect(removeUnconfirmedRosterPlayer(state, { ...draft, players: [...draft.players, added] }, [], added.id)).toBeUndefined();
+    expect(
+      removeUnconfirmedRosterPlayer(state, { ...draft, players: [...draft.players, added] }, [], added.id),
+    ).toBeUndefined();
   });
   it('rejects historical and template references even if the registry is incomplete', () => {
     const { state, draft } = fixture();

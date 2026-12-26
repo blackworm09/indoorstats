@@ -1,51 +1,28 @@
+import {
+  createMatchHarness,
+  renderMatch,
+  seedMatch,
+  memory,
+  MATCH,
+  result,
+  mount,
+  expect,
+  visible,
+  tick,
+  settle,
+  setFailWrites,
+  writeCount,
+  resetWriteCount,
+} from './ids146ResumeHarness';
 // IDS-146 RV-B03: real React confirmation handlers with synthetic storage.
-import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { GameState } from '../../src/types';
-import { makeGame, point } from '../fixtures/game';
+import { makeGame, pointsForSetScores } from '../fixtures/game';
 
 type Score = GameState['sets'];
-const MATCH = 'indoorstats_match';
-const memory = new Map<string, string>();
-let failWrite = false;
-let writes = 0;
-
-const syntheticStorage = {
-  getItem: (key: string) => memory.get(key) ?? null,
-  setItem: (key: string, value: string) => {
-    if (key === MATCH && failWrite) {
-      throw new DOMException('Synthetic quota failure', 'QuotaExceededError');
-    }
-    memory.set(key, String(value));
-    if (key === MATCH) writes++;
-  },
-  removeItem: (key: string) => {
-    memory.delete(key);
-  },
-  clear: () => {
-    memory.clear();
-  },
-  key: (index: number) => [...memory.keys()][index] ?? null,
-  get length() {
-    return memory.size;
-  },
-};
-
-const result = document.getElementById('result')!;
-const mount = document.getElementById('mount')!;
 const auto = '[data-set-end-confirm]';
 const manual = '[data-manual-end-set]';
 const confirm = '[aria-labelledby="app-confirm-message"] button:last-child';
-
-function expect(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(message);
-}
-
-function visible(selector: string): HTMLElement | undefined {
-  return [...mount.querySelectorAll<HTMLElement>(selector)].find(
-    (el) => el.getClientRects().length > 0 && !el.closest('.hidden'),
-  );
-}
 
 function button(selector: string): HTMLButtonElement {
   const el = visible(selector);
@@ -65,16 +42,9 @@ function repeat(el: HTMLButtonElement) {
   });
 }
 
-const tick = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 450));
-
 function fixture(history: Score[], current: Score): GameState {
   const scores = [...history, current];
-  const events = scores.flatMap((score, i) => [
-    ...Array.from({ length: score.own }, (_, j) => point(`s${i + 1}-own-${j}`, 'own', i + 1)),
-    ...Array.from({ length: score.opponent }, (_, j) => point(`s${i + 1}-opp-${j}`, 'opponent', i + 1)),
-  ]);
+  const events = pointsForSetScores(scores);
 
   const base = makeGame(events);
   const lineups: GameState['lineups'] = {};
@@ -128,50 +98,19 @@ function checkDisplayedScore(own: number, opponent: number) {
 }
 
 async function main() {
-  if (location.hostname !== '127.0.0.1' || location.port !== '41731') {
-    throw new Error('STOP: dedicated loopback origin required');
-  }
-
-  const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
-  Object.defineProperty(window, 'localStorage', {
-    configurable: true,
-    value: syntheticStorage,
-  });
-
-  let root: Root | undefined;
+  const { render: renderRoot, unmount, dispose, App, openLocalData, setLang } = await createMatchHarness();
 
   try {
-    expect(window.localStorage === syntheticStorage, 'Storage isolation failed');
-
-    const [{ default: App }, { openLocalData }, { setLang }] = await Promise.all([
-      import('../../src/App'),
-      import('../../src/storage'),
-      import('../../src/i18n'),
-    ]);
-
     async function start(lang: 'de' | 'en', history: Score[], score: Score) {
-      memory.clear();
-      failWrite = false;
-      setLang(lang);
+      setFailWrites(false);
+      seedMatch(setLang, lang, fixture(history, score));
 
-      memory.set(
-        MATCH,
-        JSON.stringify({
-          ...fixture(history, score),
-          archivedMatches: [],
-        }),
-      );
-
-      const local = openLocalData();
-      expect(!local.invalid && local.isLifecycleCurrent(), 'Synthetic fixture rejected');
-
-      root = createRoot(mount);
-      flushSync(() => root!.render(<App local={local} testTeamInitialization="ready" />));
+      renderMatch(renderRoot, App, openLocalData);
 
       await tick();
       click('[data-resume-btn]');
       await tick();
-      writes = 0;
+      resetWriteCount();
     }
 
     const ownWin = { own: 25, opponent: 2 };
@@ -194,7 +133,7 @@ async function main() {
           await tick();
           checkState(2, 0, 2);
           checkDisplayedScore(25, 10);
-          expect(writes === 1, 'Expected exactly one confirmed write');
+          expect(writeCount() === 1, 'Expected exactly one confirmed write');
           expect(visible('[data-next-set]'), 'Missing next set action');
         },
       },
@@ -209,7 +148,7 @@ async function main() {
           await tick();
 
           checkState(2, 0, 2);
-          expect(writes === 1, 'Manual confirmation written more than once');
+          expect(writeCount() === 1, 'Manual confirmation written more than once');
           expect(stored().setHistory[1].own === 10, 'Manual early completion changed score');
           checkDisplayedScore(10, 8);
         },
@@ -224,7 +163,7 @@ async function main() {
 
           checkState(2, 3, 5);
           checkDisplayedScore(84, 70);
-          expect(writes === 1, 'Final set written more than once');
+          expect(writeCount() === 1, 'Final set written more than once');
           expect(!visible('[data-next-set]'), 'Next set offered after match end');
         },
       },
@@ -234,17 +173,17 @@ async function main() {
           await start(lang, [ownWin], { own: 25, opponent: 10 });
 
           const before = memory.get(MATCH);
-          failWrite = true;
+          setFailWrites(true, 'Synthetic quota failure');
 
           click(auto);
           await tick();
 
           expect(memory.get(MATCH) === before, 'Failed write changed stored match');
-          expect(writes === 0, 'Unexpected successful write');
+          expect(writeCount() === 0, 'Unexpected successful write');
           expect(visible('[data-nav="track"][aria-current="page"]'), 'Navigated away after failed write');
           checkDisplayedScore(25, 10);
 
-          failWrite = false;
+          setFailWrites(false);
           click(confirm);
           await settle();
 
@@ -253,7 +192,7 @@ async function main() {
 
           checkState(2, 0, 2);
           checkDisplayedScore(25, 10);
-          expect(Number(writes) === 1, 'Retry did not produce exactly one write');
+          expect(Number(writeCount()) === 1, 'Retry did not produce exactly one write');
         },
       },
       {
@@ -279,12 +218,12 @@ async function main() {
           click('[data-resume-btn]');
           await tick();
 
-          writes = 0;
+          resetWriteCount();
           click(auto);
           await tick();
 
           checkState(2, 0, 2);
-          expect(writes === 1, 'Fresh resume confirmation failed');
+          expect(writeCount() === 1, 'Fresh resume confirmation failed');
         },
       },
     ];
@@ -303,11 +242,8 @@ async function main() {
           lines.push(`FAIL ${lang} ${test.name}: ${String(error)}`);
           fail++;
         } finally {
-          failWrite = false;
-          if (root) {
-            flushSync(() => root!.unmount());
-            root = undefined;
-          }
+          setFailWrites(false);
+          unmount();
           result.textContent = lines.join('\n');
         }
       }
@@ -317,12 +253,7 @@ async function main() {
       lines.join('\n') +
       `\n\n${pass === 10 && fail === 0 ? 'MANUAL-B03 BROWSER GREEN PASS' : 'STOP'}: ${pass} pass, ${fail} fail`;
   } finally {
-    if (root) flushSync(() => root!.unmount());
-    if (original) {
-      Object.defineProperty(window, 'localStorage', original);
-    } else {
-      Reflect.deleteProperty(window, 'localStorage');
-    }
+    dispose();
   }
 }
 
