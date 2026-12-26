@@ -3,9 +3,8 @@ import {
   renderMatch,
   seedMatch,
   createChecks,
-  memory,
-  MATCH,
   result,
+  stored,
   expect,
   visible,
   click,
@@ -13,7 +12,7 @@ import {
   settle,
 } from './ids146ResumeHarness';
 import { flushSync } from 'react-dom';
-import { makeGame, point, pointsForSetScores } from '../fixtures/game';
+import { makeGame, point, pointsForSetScores, setsFromHistory } from '../fixtures/game';
 import type { GameState, OppLineup } from '../../src/types';
 
 type Score = GameState['sets'];
@@ -79,20 +78,11 @@ function fixture(set: number, scout: boolean, ownReady = false, startedLegacy = 
     lineups: ownLineups,
     templateLineup: base.lineups[1],
     setHistory: history,
-    sets: {
-      own: history.filter((s) => s.own > s.opponent).length,
-      opponent: history.filter((s) => s.opponent > s.own).length,
-    },
+    sets: setsFromHistory(history),
     oppScout: scout,
     oppRoster: scout ? opponentRoster : undefined,
     oppLineups: opponentLineups,
   };
-}
-
-function stored(): GameState {
-  const raw = memory.get(MATCH);
-  expect(raw, 'No synthetic active match');
-  return JSON.parse(raw);
 }
 
 function requireOpponentEditor() {

@@ -370,7 +370,7 @@ export default function App({
   );
   if (view === 'home' || view === 'setup' || view === 'starting' || view === 'teams') {
     return (
-      <div lang={lang} className="flex h-[100dvh] flex-col">
+      <div lang={lang} className="flex h-dvh flex-col">
         {storageNotice}
         {lifecycleNotice}
         {testTeamNotice}
@@ -474,7 +474,7 @@ export default function App({
       <div
         lang={lang}
         inert={!!confirmState}
-        className="h-[100dvh] flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black"
+        className="h-dvh flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black"
       >
         <MatchHeader
           view={view}
@@ -512,7 +512,7 @@ export default function App({
             <div className={view === 'track' ? 'flex-1 flex flex-col bg-background min-h-0 w-full' : 'hidden'}>
               {matchOver ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-6 p-6 text-center">
-                  <span className="font-display text-sm font-bold tracking-[0.14em] uppercase text-mute">
+                  <span className="font-display text-sm font-bold tracking-display-wide uppercase text-mute">
                     {t('Match over')}
                   </span>
                   <span
@@ -520,25 +520,25 @@ export default function App({
                   >
                     {gameState.sets.own}–{gameState.sets.opponent}
                   </span>
-                  <span className="font-display text-lg font-semibold tracking-[0.08em] text-mute">
+                  <span className="font-display text-lg font-semibold tracking-label-wide text-mute">
                     {gameState.setHistory.map((x) => `${x.own}:${x.opponent}`).join('  ·  ')}
                   </span>
                   <div className="flex flex-wrap justify-center gap-2 mt-2">
                     <button
                       onClick={() => openLiveAnalysis()}
-                      className="h-14 px-6 rounded-lg bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg"
+                      className="h-14 px-6 rounded-lg bg-ink text-on-accent font-display font-bold uppercase tracking-display text-lg"
                     >
                       {t('Analysis')}
                     </button>
                     <button
                       onClick={newMatch}
-                      className="h-14 px-6 rounded-lg border border-line font-display font-bold uppercase tracking-[0.12em]"
+                      className="h-14 px-6 rounded-lg border border-line font-display font-bold uppercase tracking-display"
                     >
                       {t('New match')}
                     </button>
                     <button
                       onClick={reopenLastSet}
-                      className="h-14 px-6 rounded-lg border border-line text-mute font-display font-bold uppercase tracking-[0.12em]"
+                      className="h-14 px-6 rounded-lg border border-line text-mute font-display font-bold uppercase tracking-display"
                     >
                       {t('Reopen set {n}', { n: gameState.setHistory.length })}
                     </button>

@@ -78,7 +78,7 @@ export function LayoutControls({ layout }: { layout: Pick<Layout<string>, 'editi
       {layout.editing && (
         <button
           onClick={layout.reset}
-          className="h-9 px-3.5 rounded-md border border-line font-display text-sm font-bold tracking-[0.1em] uppercase text-mute"
+          className="h-9 px-3.5 rounded-md border border-line font-display text-sm font-bold tracking-widest uppercase text-mute"
         >
           {t('Reset')}
         </button>
@@ -86,7 +86,7 @@ export function LayoutControls({ layout }: { layout: Pick<Layout<string>, 'editi
       <button
         onClick={layout.toggle}
         data-layout-edit
-        className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-[0.1em] uppercase mr-2 ${layout.editing ? 'bg-ink text-[#0D0F12] border border-line' : 'border border-line text-ink'}`}
+        className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-widest uppercase mr-2 ${layout.editing ? 'bg-ink text-on-accent border border-line' : 'border border-line text-ink'}`}
       >
         {layout.editing ? t('Done') : t('Edit layout')}
       </button>
@@ -111,7 +111,7 @@ export function LayoutSlot<Id extends string>({
   const quick = quickPlacement !== undefined;
   const over = layout.overId === id && layout.dragId !== null && layout.dragId !== id;
   const btn =
-    'w-10 h-10 rounded-lg border border-[#3A404A] flex items-center justify-center text-ink disabled:opacity-40';
+    'w-10 h-10 rounded-lg border border-line-strong flex items-center justify-center text-ink disabled:opacity-40';
   const detailClasses = `self-start ${wide ? 'xl:col-span-2' : ''} ${layout.editing ? `rounded-xl p-3 cursor-grab outline-offset-0 ${over ? 'outline outline-2 outline-ink' : 'outline-dashed outline-1 outline-[#4A515C]'}` : ''}`;
   const quickClasses = `@container flex flex-col gap-3 rounded-xl border-2 p-4 ${over ? 'border-ink' : 'border-ink/25'} ${layout.editing ? 'cursor-grab' : ''} ${quickPlacement}`;
   return (
@@ -152,7 +152,7 @@ export function LayoutSlot<Id extends string>({
       {children}
       {layout.editing && (
         <div
-          className={`flex items-center gap-1.5 p-1.5 rounded-xl bg-background/95 border border-[#3A404A] ${quick ? 'order-first self-start max-w-full' : 'absolute top-2 right-2 z-10'}`}
+          className={`flex items-center gap-1.5 p-1.5 rounded-xl bg-background/95 border border-line-strong ${quick ? 'order-first self-start max-w-full' : 'absolute top-2 right-2 z-10'}`}
         >
           <GripVertical className="w-4 h-4 text-mute mx-1" aria-hidden="true" />
           <button
@@ -174,7 +174,7 @@ export function LayoutSlot<Id extends string>({
           <button
             onClick={() => layout.resize(id)}
             data-resize={id}
-            className="h-10 px-3 rounded-lg border border-[#3A404A] font-display font-bold text-xs tracking-[0.08em] uppercase"
+            className="h-10 px-3 rounded-lg border border-line-strong font-display font-bold text-xs tracking-label-wide uppercase"
           >
             {wide ? t('Narrow') : t('Wide')}
           </button>

@@ -55,7 +55,7 @@ export function LiveTeamSheet({
   return (
     <div
       {...backdrop}
-      className="fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-black/70"
+      className="fixed inset-0 z-140 flex items-end sm:items-center justify-center bg-black/70"
       data-live-team={team}
     >
       <div className="bg-surface border border-line p-5 rounded-t-2xl sm:rounded-2xl w-full max-w-xl shadow-2xl max-h-[94dvh] overflow-y-auto space-y-4">
@@ -65,7 +65,7 @@ export function LiveTeamSheet({
               type="button"
               onClick={onRoster}
               data-team-roster
-              className={`min-h-11 px-4 rounded-lg border border-line inline-flex items-center gap-2 font-display font-bold uppercase tracking-[0.1em] text-sm ${own ? 'text-primary' : 'text-secondary'}`}
+              className={`min-h-11 px-4 rounded-lg border border-line inline-flex items-center gap-2 font-display font-bold uppercase tracking-widest text-sm ${own ? 'text-primary' : 'text-secondary'}`}
             >
               <Users aria-hidden="true" className="w-4 h-4" /> {t('Team Roster')}
             </button>
@@ -276,7 +276,7 @@ function OpponentTeam({
   if (!oppOn)
     return (
       <div className="space-y-3" data-team-opp-off>
-        <span className="font-display text-xs font-bold uppercase tracking-[0.12em] text-mute">{t('Rotation')}</span>
+        <span className="font-display text-xs font-bold uppercase tracking-display text-mute">{t('Rotation')}</span>
         <RotationPicker value={light.rotation} onPick={light.onRotation} label={t('Rotation')} />
         {light.doubleSwitch && <div className="flex">{light.doubleSwitch}</div>}
       </div>
@@ -438,7 +438,7 @@ function NumberEntry({ role: initial, onDone }: { role: OppRole; onDone: (num: s
 
 function Line({ left, right }: { left: ReactNode; right?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">
+    <div className="flex items-center justify-between font-display text-xs font-bold tracking-display uppercase text-mute">
       <span>{left}</span>
       {right}
     </div>
@@ -513,7 +513,7 @@ function Tile({
         : libero
           ? 'border border-dashed border-mute'
           : 'border border-line';
-  const small = `font-display text-[11px] font-semibold tracking-[0.1em] ${selected && fixing ? '' : 'text-mute'}`;
+  const small = `font-display text-caption font-semibold tracking-widest ${selected && fixing ? '' : 'text-mute'}`;
   return (
     <button
       type="button"

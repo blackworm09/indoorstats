@@ -41,7 +41,7 @@ export function InfoDot({ text, light }: { text: string; light?: boolean }) {
             e.stopPropagation();
             setOpen(false);
           }}
-          className="absolute right-0 bottom-[calc(100%+8px)] z-20 w-52 rounded-lg bg-ink text-[#0B0C0E] px-3 py-2 text-[13px] font-bold leading-snug shadow-2xl normal-case tracking-normal text-left font-sans"
+          className="absolute right-0 bottom-[calc(100%+8px)] z-20 w-52 rounded-lg bg-ink text-background px-3 py-2 text-detail font-bold leading-snug shadow-2xl normal-case tracking-normal text-left font-sans"
         >
           {text}
         </button>

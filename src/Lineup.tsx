@@ -1,3 +1,4 @@
+import { LiberoPhaseButtons } from './LiberoPicker';
 import { t } from './i18n';
 import { useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
@@ -300,7 +301,7 @@ export function LineupSheet({
 
   const label = (text: string, accent = false) => (
     <span
-      className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${accent ? 'text-primary' : 'text-mute'}`}
+      className={`font-display text-xs font-bold tracking-display-wide uppercase ${accent ? 'text-primary' : 'text-mute'}`}
     >
       {text}
     </span>
@@ -312,9 +313,9 @@ export function LineupSheet({
         onClick={onClick}
         disabled={disabled}
         data-libmode={value}
-        className={`w-full rounded-lg p-3.5 text-left flex flex-col gap-1 disabled:opacity-35 ${on ? 'border-[1.5px] border-primary' : 'border border-line'}`}
+        className={`w-full rounded-lg p-3.5 text-left flex flex-col gap-1 disabled:opacity-35 ${on ? 'border-emphasis border-primary' : 'border border-line'}`}
       >
-        <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t(title)}</span>
+        <span className="font-display text-xs font-bold tracking-display-wide uppercase text-mute">{t(title)}</span>
         <span className="font-display text-xl font-bold uppercase">{t(value)}</span>
       </button>
       {info && (
@@ -341,7 +342,7 @@ export function LineupSheet({
     .join(` ${t('and')} `);
 
   return (
-    <div className="fixed inset-0 z-[120] bg-background flex flex-col" data-own-lineup>
+    <div className="fixed inset-0 z-120 bg-background flex flex-col" data-own-lineup>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -408,7 +409,7 @@ export function LineupSheet({
                   <RotateCw className="w-4 h-4" /> +1
                 </button>
                 {!stats && (
-                  <span className="font-display text-xs font-bold tracking-[0.12em] uppercase text-mute ml-1">
+                  <span className="font-display text-xs font-bold tracking-display uppercase text-mute ml-1">
                     {t('Rotation')}
                   </span>
                 )}
@@ -425,7 +426,7 @@ export function LineupSheet({
                 data-libero-open
                 aria-pressed={liberoOpen}
                 onClick={() => setLiberoOpen((open) => !open)}
-                className={`min-h-11 rounded-lg px-3 text-left font-display font-bold ${liberoOpen ? 'border-[1.5px] border-primary text-primary' : liberoComplete ? 'border border-line' : 'border-[1.5px] border-bad text-bad'}`}
+                className={`min-h-11 rounded-lg px-3 text-left font-display font-bold ${liberoOpen ? 'border-emphasis border-primary text-primary' : liberoComplete ? 'border border-line' : 'border-emphasis border-bad text-bad'}`}
               >
                 {liberoOpen ? (
                   t('Back to statistics')
@@ -446,7 +447,7 @@ export function LineupSheet({
             {!setup && filled > 0 && slot !== null && (
               <button
                 onClick={clearAll}
-                className="self-start h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase text-mute"
+                className="self-start h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-display uppercase text-mute"
               >
                 {t('Clear all')}
               </button>
@@ -461,12 +462,12 @@ export function LineupSheet({
             {slot !== null && (
               <>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">P{slot}</span>
+                  <span className="font-display text-3xl font-bold tracking-label uppercase">P{slot}</span>
                   <div className="flex gap-2">
                     {lineup.positions[slot - 1] && (
                       <button
                         onClick={clearSpot}
-                        className="h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase text-mute"
+                        className="h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-display uppercase text-mute"
                       >
                         {t('Clear')} P{slot}
                       </button>
@@ -477,7 +478,7 @@ export function LineupSheet({
                           setSlot(null);
                         }}
                         data-picker-done
-                        className="h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase"
+                        className="h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-display uppercase"
                       >
                         {t('Done')}
                       </button>
@@ -490,7 +491,7 @@ export function LineupSheet({
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {suggested.map((p) => pickBtn(p, true))}
                     </div>
-                    <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute mt-2">
+                    <span className="font-display text-xs font-bold tracking-display-wide uppercase text-mute mt-2">
                       {t('Others')}
                     </span>
                   </>
@@ -504,12 +505,12 @@ export function LineupSheet({
             {showLibero && (
               <div className="flex flex-col gap-3" data-libero-panel>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{t('Libero')}</span>
+                  <span className="font-display text-3xl font-bold tracking-label uppercase">{t('Libero')}</span>
                   {libMode > 0 && (
                     <button
                       onClick={() => chooseMode(0)}
                       data-libero-reset
-                      className="h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-[0.12em] uppercase text-mute"
+                      className="h-9 px-3 rounded-lg border border-line font-display text-xs font-bold tracking-display uppercase text-mute"
                     >
                       {t('Reset')}
                     </button>
@@ -533,20 +534,7 @@ export function LineupSheet({
                     {libMode === 2 && !pendingLibero && (
                       <>
                         {label(t('Choose role'), true)}
-                        <div className="grid grid-cols-2 gap-2">
-                          {(['def', 'rec'] as const).map((role) => (
-                            <button
-                              key={role}
-                              type="button"
-                              onClick={() => setSelectedPhase(role)}
-                              data-libero-role={role}
-                              aria-pressed={phase === role}
-                              className={`h-14 rounded-lg border font-display text-lg font-bold uppercase ${phase === role ? 'border-primary bg-primary/10' : 'border-line'}`}
-                            >
-                              {t(role === 'rec' ? 'Receive' : 'Defence')}
-                            </button>
-                          ))}
-                        </div>
+                        <LiberoPhaseButtons team="own" phase={phase} onPick={setSelectedPhase} />
                       </>
                     )}
                     {libMode > 0 && (libMode === 1 || phase || anyLibero || pendingLibero) && (
@@ -587,7 +575,7 @@ export function LineupSheet({
                                     liberos.length > 2 &&
                                     (phase === 'rec' ? lineup.libero2Id : lineup.liberoId) === l.id
                                   }
-                                  className={`min-w-[140px] max-w-full h-14 px-4 rounded-lg flex flex-col items-start justify-center disabled:opacity-40 ${on ? 'border-[1.5px] border-primary bg-primary/10' : 'border border-line'}`}
+                                  className={`min-w-[140px] max-w-full h-14 px-4 rounded-lg flex flex-col items-start justify-center disabled:opacity-40 ${on ? 'border-emphasis border-primary bg-primary/10' : 'border border-line'}`}
                                 >
                                   <span
                                     title={playerLabel(l, players.indexOf(l))}
@@ -596,7 +584,7 @@ export function LineupSheet({
                                     {playerLabel(l, players.indexOf(l))}
                                   </span>
                                   {tag && (
-                                    <span className="font-display text-[11px] font-bold tracking-[0.1em] uppercase text-primary">
+                                    <span className="font-display text-caption font-bold tracking-widest uppercase text-primary">
                                       {tag}
                                     </span>
                                   )}
@@ -616,14 +604,14 @@ export function LineupSheet({
                           <button
                             onClick={() => pickRole('rec')}
                             data-libero-role="rec"
-                            className="h-14 rounded-lg border-[1.5px] border-primary font-display text-lg font-bold tracking-[0.08em] uppercase"
+                            className="h-14 rounded-lg border-emphasis border-primary font-display text-lg font-bold tracking-label-wide uppercase"
                           >
                             {t('Receive')}
                           </button>
                           <button
                             onClick={() => pickRole('def')}
                             data-libero-role="def"
-                            className="h-14 rounded-lg border-[1.5px] border-primary font-display text-lg font-bold tracking-[0.08em] uppercase"
+                            className="h-14 rounded-lg border-emphasis border-primary font-display text-lg font-bold tracking-label-wide uppercase"
                           >
                             {t('Defence')}
                           </button>
@@ -637,7 +625,7 @@ export function LineupSheet({
                           setSelectedPhase(null);
                         }}
                         data-libero-swap
-                        className="self-start h-11 px-4 rounded-lg border border-line font-display text-sm font-bold tracking-[0.1em] uppercase text-mute"
+                        className="self-start h-11 px-4 rounded-lg border border-line font-display text-sm font-bold tracking-widest uppercase text-mute"
                       >
                         ⇄ {t('Swap')}
                       </button>
@@ -708,7 +696,7 @@ export function LineupSheet({
               teamName={setup.nextOpponent}
               onClick={() => canGo && onSave(lineup, true)}
               disabled={!canGo}
-              className="min-h-14 min-w-0 px-3 rounded-lg border-[1.5px] border-secondary text-secondary font-display font-bold uppercase disabled:opacity-35"
+              className="min-h-14 min-w-0 px-3 rounded-lg border-emphasis border-secondary text-secondary font-display font-bold uppercase disabled:opacity-35"
             />
           )}
           {!preparation && !setup && !requiredOpponent && (
@@ -716,7 +704,7 @@ export function LineupSheet({
               onClick={() => canGo && onSave(lineup, true)}
               disabled={!canGo}
               data-scout-opp
-              className="flex-1 min-h-14 min-w-0 break-words px-3 rounded-lg border-[1.5px] border-secondary text-secondary font-display text-base font-bold tracking-[0.1em] uppercase disabled:opacity-35"
+              className="flex-1 min-h-14 min-w-0 break-words px-3 rounded-lg border-emphasis border-secondary text-secondary font-display text-base font-bold tracking-widest uppercase disabled:opacity-35"
             >
               {t('Scout opponent')}
             </button>
@@ -737,7 +725,7 @@ export function LineupSheet({
               onClick={() => canGo && onSave(lineup, false)}
               disabled={!canGo}
               data-lineup-go
-              className={`flex-1 h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35`}
+              className={`flex-1 h-14 rounded-lg bg-ink text-on-accent font-display text-lg font-bold tracking-display uppercase disabled:opacity-35`}
             >
               {filled < 6 ? `${t('Go')} · ${filled}/6` : requiredOpponent ? t('Opponent starting lineup') : t('Go')}
             </button>
@@ -785,13 +773,13 @@ export function OwnStartingSix({
                   active
                     ? 'border-2 border-primary'
                     : lib
-                      ? 'border-[1.5px] border-primary bg-primary/10'
+                      ? 'border-emphasis border-primary bg-primary/10'
                       : id
                         ? 'border border-line'
                         : 'border border-dashed border-mute'
                 }`}
               >
-                <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
+                <span className="font-display text-caption font-semibold tracking-widest text-mute">P{pos}</span>
                 {p ? (
                   <>
                     <span
@@ -801,7 +789,7 @@ export function OwnStartingSix({
                       {playerLabel(p, players.indexOf(p))}
                     </span>
                     <span
-                      className={`font-display text-[11px] font-bold tracking-[0.1em] ${lib ? 'text-primary' : 'text-mute'}`}
+                      className={`font-display text-caption font-bold tracking-widest ${lib ? 'text-primary' : 'text-mute'}`}
                     >
                       {t(ROLE_SHORT[p.role])}
                       {lib ? ' · L ✓' : ''}

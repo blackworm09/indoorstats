@@ -5,21 +5,34 @@
 @theme {
   --color-primary: #ee6b2f;
   --color-secondary: #b27bff;
-  --color-accent: #9a9ea6;
   --color-surface: #111215;
   --color-background: #0b0c0e;
   --color-card: #17191c;
   --color-line: #24272c;
+  --color-line-strong: #3a404a;
   --color-ink: #ecedee;
+  --color-on-accent: #0d0f12;
   --color-mute: #9a9ea6;
   --color-good: #10b981;
   --color-bad: #f43f5e;
-  --color-danger: #f43f5e;
-  --color-success: #10b981;
 
   --font-sans: 'Lato', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Rajdhani', 'Lato', ui-sans-serif, sans-serif;
-  --font-mono: 'Rajdhani', ui-monospace, monospace;
+
+  /* Existing compact display typography, shared across cards and controls. */
+  --text-caption: 11px;
+  --text-detail: 13px;
+  --tracking-label-compact: 0.04em;
+  --tracking-label: 0.06em;
+  --tracking-label-wide: 0.08em;
+  --tracking-display: 0.12em;
+  --tracking-display-wide: 0.14em;
+}
+
+/* Shared selected/control border preserves the existing fractional width. */
+@utility border-emphasis {
+  border-style: var(--tw-border-style);
+  border-width: 1.5px;
 }
 
 /* Mobile-first base */
@@ -117,36 +130,11 @@ body {
   border-radius: 10px;
 }
 
-/* Shake animation */
-@keyframes shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-4px);
-  }
-  75% {
-    transform: translateX(4px);
-  }
-}
-
-.animate-shake {
-  animation: shake 0.2s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-}
-
 /* Mobile touch targets */
 @media (hover: none) and (pointer: coarse) {
   button,
   [role='button'] {
     min-height: 44px;
     min-width: 44px;
-  }
-}
-
-/* Safe area for notched phones */
-@supports (padding-bottom: env(safe-area-inset-bottom)) {
-  .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom, 12px);
   }
 }

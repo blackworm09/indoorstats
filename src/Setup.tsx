@@ -422,7 +422,7 @@ export function Setup(props: SetupProps) {
         {screen}
       </div>
       {confirmation && (
-        <div {...confirmBackdrop} className="fixed inset-0 z-[145] bg-black/80 text-ink grid place-items-center p-5">
+        <div {...confirmBackdrop} className="fixed inset-0 z-145 bg-black/80 text-ink grid place-items-center p-5">
           <div
             ref={confirmDialog}
             role="dialog"

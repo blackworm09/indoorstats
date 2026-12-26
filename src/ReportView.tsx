@@ -58,7 +58,7 @@ function Card({
   return (
     <section className={`border-t border-line pt-4 flex flex-col gap-4 min-w-0 ${className}`}>
       <div className="flex items-center justify-between">
-        <span className="font-display text-base font-bold tracking-[0.14em] uppercase">{title}</span>
+        <span className="font-display text-base font-bold tracking-display-wide uppercase">{title}</span>
         <InfoDot light text={info} />
       </div>
       {children}
@@ -71,7 +71,7 @@ function RatingBadge({ r }: { r: Rating }) {
   const cls = r === 'pos' ? 'bg-good/15 text-good' : r === 'neg' ? 'bg-bad/15 text-bad' : 'bg-card text-mute';
   return (
     <span
-      className={`justify-self-start px-2.5 py-1 rounded-full font-display text-sm font-bold uppercase tracking-[0.04em] ${cls}`}
+      className={`justify-self-start px-2.5 py-1 rounded-full font-display text-sm font-bold uppercase tracking-label-compact ${cls}`}
     >
       {r === 'pos' ? t('Positive') : r === 'neg' ? t('Negative') : t('Neutral')}
     </span>
@@ -86,12 +86,12 @@ function HeatCell({ line }: { line: EffLine }) {
   const v = line.eff!;
   const cls =
     v >= 0.4
-      ? 'bg-[rgba(16,185,129,0.85)] text-[#0B0C0E]'
+      ? 'bg-good/85 text-background'
       : v >= 0.25
-        ? 'bg-[rgba(16,185,129,0.35)]'
+        ? 'bg-good/35'
         : v >= 0
           ? 'bg-card'
-          : 'bg-[rgba(244,63,94,0.85)] text-[#0B0C0E]';
+          : 'bg-bad/85 text-background';
   return (
     <div
       className={`h-14 rounded-md flex flex-col items-center justify-center leading-none ${cls} ${line.att < N_MIN ? 'opacity-55' : ''}`}
@@ -196,7 +196,7 @@ export default function ReportView({
   const setters = useMemo(() => setterRows(gameState, setFilter), [gameState, setFilter]);
   const points = useMemo(() => pointDistribution(gameState, setFilter), [gameState, setFilter]);
 
-  const th = 'font-display text-[13px] font-bold tracking-[0.12em] uppercase text-mute';
+  const th = 'font-display text-detail font-bold tracking-display uppercase text-mute';
   const name = 'font-display text-lg font-bold uppercase truncate';
   const layout = useAnalysisLayout(LAYOUT_KEY, DEFAULT_ORDER, DEFAULT_WIDE);
 
@@ -250,7 +250,7 @@ export default function ReportView({
                   className={`h-6 rounded-sm flex items-center justify-center gap-1 font-display text-xs font-bold ${TONE_CLASS[sc.tone]}`}
                   title={t(sc.label)}
                 >
-                  {sc.sym} <span className="hidden xl:inline uppercase tracking-[0.04em]">{t(sc.label)}</span>
+                  {sc.sym} <span className="hidden xl:inline uppercase tracking-label-compact">{t(sc.label)}</span>
                 </span>
               ))}
               {setFilter === null &&
@@ -335,7 +335,7 @@ export default function ReportView({
               {heat.rows.map((r) => (
                 <div key={r.id} className="contents" data-heat={r.name}>
                   <span className={name}>
-                    {r.name} <span className="text-[11px] text-mute">{t(ROLE_SHORT[r.role as Role])}</span>
+                    {r.name} <span className="text-caption text-mute">{t(ROLE_SHORT[r.role as Role])}</span>
                   </span>
                   {ROTATIONS.map((rotation) => (
                     <HeatCell key={rotation} line={r.byRot[rotation - 1]} />
@@ -528,13 +528,13 @@ export default function ReportView({
                 className={`flex items-center gap-3 py-2 border-t border-line text-base lg:text-lg ${h.kind !== 'point' ? 'text-mute' : ''}`}
               >
                 {(i === 0 || history[i - 1].set !== h.set) && setFilter === null ? (
-                  <span className="font-display text-xs font-bold tracking-[0.12em] text-mute w-12 shrink-0">
+                  <span className="font-display text-xs font-bold tracking-display text-mute w-12 shrink-0">
                     {t('SET')} {h.set}
                   </span>
                 ) : (
                   <span className="w-12 shrink-0" />
                 )}
-                <span className="font-display text-sm text-mute w-[4.5rem] shrink-0 tabular-nums whitespace-nowrap">
+                <span className="font-display text-sm text-mute w-18 shrink-0 tabular-nums whitespace-nowrap">
                   {new Date(h.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
                 {h.kind === 'alert' ? (
@@ -575,7 +575,7 @@ export default function ReportView({
               </span>
               {impact.result !== 'open' && (
                 <span
-                  className={`px-3 py-1.5 rounded-full font-display text-sm font-bold uppercase tracking-[0.08em] ${impact.result === 'won' ? 'bg-good/15 text-good' : 'bg-bad/15 text-bad'}`}
+                  className={`px-3 py-1.5 rounded-full font-display text-sm font-bold uppercase tracking-label-wide ${impact.result === 'won' ? 'bg-good/15 text-good' : 'bg-bad/15 text-bad'}`}
                 >
                   {setFilter === null
                     ? impact.result === 'won'
@@ -681,14 +681,14 @@ export default function ReportView({
       <div className="flex flex-wrap gap-2 border-t border-line pt-5">
         <button
           onClick={onExport}
-          className="h-11 px-4 rounded-lg border border-line font-display font-bold tracking-[0.1em] uppercase text-sm flex items-center gap-2"
+          className="h-11 px-4 rounded-lg border border-line font-display font-bold tracking-widest uppercase text-sm flex items-center gap-2"
         >
           <Download className="w-4 h-4" /> {t('Export (CSV)')}
         </button>
         <button
           onClick={onReset}
           disabled={resetDisabled}
-          className="h-11 px-4 rounded-lg border border-bad/40 disabled:opacity-40 text-bad font-display font-bold tracking-[0.1em] uppercase text-sm flex items-center gap-2"
+          className="h-11 px-4 rounded-lg border border-bad/40 disabled:opacity-40 text-bad font-display font-bold tracking-widest uppercase text-sm flex items-center gap-2"
         >
           {past ? <Trash2 className="w-4 h-4" /> : <RotateCcw className="w-4 h-4" />}{' '}
           {past ? t('Delete match') : t('New match')}

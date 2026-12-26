@@ -37,7 +37,7 @@ const defaultPlacement: Record<(typeof defaultOrder)[number], string> = {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="min-w-0 flex flex-col gap-4">
-      <h2 className="font-display text-lg font-bold tracking-[0.14em] uppercase [overflow-wrap:anywhere]">
+      <h2 className="font-display text-lg font-bold tracking-display-wide uppercase [overflow-wrap:anywhere]">
         {t(title)}
       </h2>
       {children}

@@ -15,11 +15,11 @@ export default function PointsDistribution({ result, compact }: Props) {
         className={`grid items-center ${compact ? 'grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)_2rem] gap-x-2 gap-y-1' : 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_2.5rem] gap-x-3 gap-y-2.5'}`}
         data-points
       >
-        <span className="font-display text-[13px] font-bold tracking-[0.12em] uppercase text-right text-primary">
+        <span className="font-display text-detail font-bold tracking-display uppercase text-right text-primary">
           {t('Us')}
         </span>
         <span />
-        <span className="font-display text-[13px] font-bold tracking-[0.12em] uppercase text-secondary">
+        <span className="font-display text-detail font-bold tracking-display uppercase text-secondary">
           {t('Them')}
         </span>
         <span />
@@ -38,7 +38,7 @@ export default function PointsDistribution({ result, compact }: Props) {
                 />
               </div>
               <span
-                className={`font-display text-sm lg:text-[15px] font-bold tracking-[0.06em] uppercase text-center px-1 ${compact ? '[overflow-wrap:anywhere]' : 'whitespace-nowrap'}`}
+                className={`font-display text-sm lg:text-[15px] font-bold tracking-label uppercase text-center px-1 ${compact ? '[overflow-wrap:anywhere]' : 'whitespace-nowrap'}`}
               >
                 {t(label)}
               </span>

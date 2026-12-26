@@ -5,6 +5,7 @@ import {
   memory,
   MATCH,
   result,
+  stored,
   mount,
   expect,
   visible,
@@ -17,7 +18,7 @@ import {
 // IDS-146 RV-B03: real React confirmation handlers with synthetic storage.
 import { flushSync } from 'react-dom';
 import type { GameState } from '../../src/types';
-import { makeGame, pointsForSetScores } from '../fixtures/game';
+import { makeGame, pointsForSetScores, setsFromHistory } from '../fixtures/game';
 
 type Score = GameState['sets'];
 const auto = '[data-set-end-confirm]';
@@ -63,10 +64,7 @@ function fixture(history: Score[], current: Score): GameState {
     lineups,
     templateLineup: base.lineups[1],
     setHistory: history,
-    sets: {
-      own: history.filter((s) => s.own > s.opponent).length,
-      opponent: history.filter((s) => s.opponent > s.own).length,
-    },
+    sets: setsFromHistory(history),
     resume: {
       version: 1,
       matchId: 'synthetic-b03',
@@ -74,12 +72,6 @@ function fixture(history: Score[], current: Score): GameState {
       location: { page: 'live' },
     },
   };
-}
-
-function stored(): GameState {
-  const raw = memory.get(MATCH);
-  expect(raw, 'No synthetic active match');
-  return JSON.parse(raw);
 }
 
 function checkState(own: number, opponent: number, sets: number) {

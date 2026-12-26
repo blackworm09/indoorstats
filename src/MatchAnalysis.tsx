@@ -49,7 +49,7 @@ export function MatchAnalysis({
         value={reportMatchId ?? ''}
         onChange={(e) => selectReportMatch(e.target.value || null)}
         aria-label={t('Match')}
-        className="h-10 max-w-full bg-card border border-line rounded-lg px-3 font-display font-bold uppercase tracking-[0.06em] text-sm outline-none focus:border-ink"
+        className="h-10 max-w-full bg-card border border-line rounded-lg px-3 font-display font-bold uppercase tracking-label text-sm outline-none focus:border-ink"
       >
         <option value="" disabled={!!preparationStep}>
           {t('This match')}

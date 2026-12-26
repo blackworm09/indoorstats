@@ -57,7 +57,7 @@ export function Keypad({
           onClick={onOk}
           disabled={!value}
           data-key="ok"
-          className={`${key} border-secondary bg-secondary text-[#0D0F12] text-lg disabled:opacity-35`}
+          className={`${key} border-secondary bg-secondary text-on-accent text-lg disabled:opacity-35`}
         >
           {okLabel}
         </button>
@@ -66,7 +66,7 @@ export function Keypad({
         <button
           onClick={unknown}
           data-key="unknown"
-          className="w-full h-12 rounded-lg border border-line font-display text-sm font-bold tracking-[0.1em] uppercase"
+          className="w-full h-12 rounded-lg border border-line font-display text-sm font-bold tracking-widest uppercase"
         >
           ? {t('Unknown')}
         </button>
@@ -82,7 +82,7 @@ export const RoleChips = ({ value, onPick }: { value: OppRole; onPick: (r: OppRo
         key={r}
         onClick={() => onPick(r)}
         data-role={r}
-        className={`h-12 rounded-lg font-display text-base font-bold tracking-[0.08em] ${value === r ? 'border-[1.5px] border-secondary text-secondary' : 'border border-line'}`}
+        className={`h-12 rounded-lg font-display text-base font-bold tracking-label-wide ${value === r ? 'border-emphasis border-secondary text-secondary' : 'border border-line'}`}
       >
         {t(r)}
       </button>
@@ -113,7 +113,7 @@ export function OppPlayerCards({
             p.number === current
               ? 'border-2 border-secondary bg-secondary/10 text-secondary'
               : suggested
-                ? 'border-[1.5px] border-secondary'
+                ? 'border-emphasis border-secondary'
                 : 'border border-line'
           }`}
         >

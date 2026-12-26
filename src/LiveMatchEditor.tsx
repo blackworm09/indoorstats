@@ -268,7 +268,7 @@ export function LiveMatchEditor({
   return (
     <div
       role="presentation"
-      className="fixed inset-0 z-[100] bg-black/80 flex items-end sm:items-center justify-center"
+      className="fixed inset-0 z-100 bg-black/80 flex items-end sm:items-center justify-center"
       onPointerDown={(e) => {
         backdrop.current =
           e.target === e.currentTarget ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null;
@@ -403,7 +403,7 @@ export function LiveMatchEditor({
         </footer>
       </div>
       {decision && (
-        <div {...decisionBackdrop} className="fixed inset-0 z-[110] bg-black/80 grid place-items-center p-5">
+        <div {...decisionBackdrop} className="fixed inset-0 z-110 bg-black/80 grid place-items-center p-5">
           <div
             ref={confirmation}
             role="dialog"

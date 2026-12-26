@@ -1,3 +1,4 @@
+import { LiberoPhaseButtons } from './LiberoPicker';
 import { t } from './i18n';
 import { useState } from 'react';
 import { motion } from 'motion/react';
@@ -240,7 +241,7 @@ export function OppLineupSheet({
   const setterSpots = lu.roles.flatMap((role, i) => (role === 'S' ? [i + 1] : []));
   const label = (text: string, accent = false) => (
     <span
-      className={`font-display text-xs font-bold tracking-[0.14em] uppercase ${accent ? 'text-secondary' : 'text-mute'}`}
+      className={`font-display text-xs font-bold tracking-display-wide uppercase ${accent ? 'text-secondary' : 'text-mute'}`}
     >
       {text}
     </span>
@@ -250,9 +251,9 @@ export function OppLineupSheet({
       onClick={() => chooseMode(mode)}
       disabled={disabled}
       data-libmode={mode}
-      className={`flex-1 rounded-lg p-3 text-left flex flex-col gap-0.5 disabled:opacity-40 ${lib.mode === mode ? 'border-[1.5px] border-secondary' : 'border border-line'}`}
+      className={`flex-1 rounded-lg p-3 text-left flex flex-col gap-0.5 disabled:opacity-40 ${lib.mode === mode ? 'border-emphasis border-secondary' : 'border border-line'}`}
     >
-      <span className="font-display text-[11px] font-bold tracking-[0.14em] uppercase text-mute">{t(title)}</span>
+      <span className="font-display text-caption font-bold tracking-display-wide uppercase text-mute">{t(title)}</span>
       <span className="font-display text-lg font-bold uppercase leading-tight">{t(value)}</span>
     </button>
   );
@@ -268,7 +269,7 @@ export function OppLineupSheet({
     .map((s) => `${lu.nums[s] ? `#${lu.nums[s]}` : `P${s + 1}`} (${t(lu.roles[s])})`)
     .join(` ${t('and')} `);
   return (
-    <div className="fixed inset-0 z-[125] bg-background flex flex-col" data-opp-lineup>
+    <div className="fixed inset-0 z-125 bg-background flex flex-col" data-opp-lineup>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -342,7 +343,7 @@ export function OppLineupSheet({
             {slot !== null ? (
               <>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">P{slot + 1}</span>
+                  <span className="font-display text-3xl font-bold tracking-label uppercase">P{slot + 1}</span>
                   {filled === 6 && (
                     <button
                       className={buttonClass}
@@ -359,7 +360,7 @@ export function OppLineupSheet({
                   <>
                     {suggested.length > 0 && (
                       <div className="space-y-2">
-                        <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-secondary">
+                        <span className="font-display text-xs font-bold tracking-display-wide uppercase text-secondary">
                           {t('Suggested')} · {suggestedRoles.map((role) => t(role)).join(' / ')}
                         </span>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -370,7 +371,7 @@ export function OppLineupSheet({
                     {others.length > 0 && (
                       <div className="space-y-2">
                         {suggested.length > 0 && (
-                          <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">
+                          <span className="font-display text-xs font-bold tracking-display-wide uppercase text-mute">
                             {t('Others')}
                           </span>
                         )}
@@ -413,7 +414,7 @@ export function OppLineupSheet({
             ) : filled === 6 ? (
               <div className="flex flex-col gap-3" data-libero-panel>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-3xl font-bold tracking-[0.06em] uppercase">{t('Libero')}</span>
+                  <span className="font-display text-3xl font-bold tracking-label uppercase">{t('Libero')}</span>
                   {lib.mode !== 'none' && (
                     <button className={buttonClass} data-libero-reset onClick={() => chooseMode('none')}>
                       {t('Reset')}
@@ -427,20 +428,7 @@ export function OppLineupSheet({
                 {phaseFirst && lib.mode === 'two' && !pending && (
                   <>
                     {label(t('Choose role'), true)}
-                    <div className="grid grid-cols-2 gap-2">
-                      {(['def', 'rec'] as const).map((role) => (
-                        <button
-                          key={role}
-                          type="button"
-                          onClick={() => setSelectedPhase(role)}
-                          data-libero-role={role}
-                          aria-pressed={phase === role}
-                          className={`h-14 rounded-lg border font-display text-lg font-bold uppercase ${phase === role ? 'border-secondary bg-secondary/10' : 'border-line'}`}
-                        >
-                          {t(role === 'rec' ? 'Receive' : 'Defence')}
-                        </button>
-                      ))}
-                    </div>
+                    <LiberoPhaseButtons team="opponent" phase={phase} onPick={setSelectedPhase} />
                   </>
                 )}
                 {lib.mode !== 'none' && (!phaseFirst || lib.mode === 'one' || phase || anyLibero || pending) && (
@@ -484,7 +472,7 @@ export function OppLineupSheet({
                                   liberoCards.length > 2 &&
                                   (phase === 'rec' ? lib.def : lib.rec) === p.number
                                 }
-                                className={`min-w-[120px] max-w-full h-14 px-4 rounded-lg flex flex-col items-start justify-center disabled:opacity-40 ${on ? 'border-[1.5px] border-secondary bg-secondary/10' : 'border border-line'}`}
+                                className={`min-w-[120px] max-w-full h-14 px-4 rounded-lg flex flex-col items-start justify-center disabled:opacity-40 ${on ? 'border-emphasis border-secondary bg-secondary/10' : 'border border-line'}`}
                               >
                                 <span
                                   title={`#${p.number} ${p.name.trim()}`.trim()}
@@ -496,7 +484,7 @@ export function OppLineupSheet({
                                   ) : null}
                                 </span>
                                 {tag && (
-                                  <span className="font-display text-[11px] font-bold tracking-[0.1em] uppercase text-secondary">
+                                  <span className="font-display text-caption font-bold tracking-widest uppercase text-secondary">
                                     {tag}
                                   </span>
                                 )}
@@ -514,10 +502,10 @@ export function OppLineupSheet({
                                 key={n}
                                 onClick={() => tapNumber(n)}
                                 data-libero-pick={n}
-                                className="min-w-[120px] h-14 px-4 rounded-lg flex flex-col items-start justify-center border-[1.5px] border-secondary bg-secondary/10"
+                                className="min-w-[120px] h-14 px-4 rounded-lg flex flex-col items-start justify-center border-emphasis border-secondary bg-secondary/10"
                               >
                                 <span className="font-display text-xl font-bold leading-tight">#{n}</span>
-                                <span className="font-display text-[11px] font-bold tracking-[0.1em] uppercase text-secondary">
+                                <span className="font-display text-caption font-bold tracking-widest uppercase text-secondary">
                                   {tagFor(n)}
                                 </span>
                               </button>
@@ -545,14 +533,14 @@ export function OppLineupSheet({
                       <button
                         onClick={() => pickRole('rec')}
                         data-libero-role="rec"
-                        className="h-14 rounded-lg border-[1.5px] border-secondary font-display text-lg font-bold tracking-[0.08em] uppercase"
+                        className="h-14 rounded-lg border-emphasis border-secondary font-display text-lg font-bold tracking-label-wide uppercase"
                       >
                         {t('Receive')}
                       </button>
                       <button
                         onClick={() => pickRole('def')}
                         data-libero-role="def"
-                        className="h-14 rounded-lg border-[1.5px] border-secondary font-display text-lg font-bold tracking-[0.08em] uppercase"
+                        className="h-14 rounded-lg border-emphasis border-secondary font-display text-lg font-bold tracking-label-wide uppercase"
                       >
                         {t('Defence')}
                       </button>
@@ -639,7 +627,7 @@ export function OppLineupSheet({
               onClick={() => canGo && onSave(lu)}
               disabled={!canGo}
               data-opp-go
-              className={`${setupTitle ? 'min-w-24 px-4' : 'flex-1'} h-14 rounded-lg bg-ink text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35`}
+              className={`${setupTitle ? 'min-w-24 px-4' : 'flex-1'} h-14 rounded-lg bg-ink text-on-accent font-display text-lg font-bold tracking-display uppercase disabled:opacity-35`}
             >
               {filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}
             </button>
@@ -690,9 +678,9 @@ export function OpponentStartingSix({
                 {...(positionAction ? { onClick } : {})}
                 data-opp-pos={pos}
                 data-libero-replaced={isLib ? '1' : '0'}
-                className={`h-20 lg:h-24 rounded-lg flex flex-col items-center justify-center gap-0.5 ${active ? 'border-2 border-secondary' : isLib ? 'border-[1.5px] border-secondary bg-secondary/10' : n ? 'border border-line' : 'border border-dashed border-mute'}`}
+                className={`h-20 lg:h-24 rounded-lg flex flex-col items-center justify-center gap-0.5 ${active ? 'border-2 border-secondary' : isLib ? 'border-emphasis border-secondary bg-secondary/10' : n ? 'border border-line' : 'border border-dashed border-mute'}`}
               >
-                <span className="font-display text-[11px] font-semibold tracking-[0.1em] text-mute">P{pos}</span>
+                <span className="font-display text-caption font-semibold tracking-widest text-mute">P{pos}</span>
                 {n ? (
                   <span
                     title={name ? `#${n} ${name}` : undefined}
@@ -708,7 +696,7 @@ export function OpponentStartingSix({
                 {n && (
                   <span
                     data-opp-starting-role
-                    className={`font-display text-[11px] font-bold tracking-[0.1em] ${isLib ? 'text-secondary' : 'text-mute'}`}
+                    className={`font-display text-caption font-bold tracking-widest ${isLib ? 'text-secondary' : 'text-mute'}`}
                   >
                     {t(lu.roles[i])}
                     {ordinals[i] ?? ''}

@@ -1,6 +1,6 @@
 import { courtState, positionOf } from '../../court';
 import { catAt, oppCourt, type OppCourt } from '../../opp';
-import { opponentCourtRole } from '../../opponentRoster';
+import { mapOpponentEventIdentity, opponentCourtRole } from '../../opponentRoster';
 import { activePlayers } from '../../roster';
 import type { GameState, MatchEvent, OppLibero, OppLineup, SetLineup } from '../../types';
 
@@ -30,6 +30,12 @@ function withEvents(state: GameState, events: MatchEvent[], fix: <E extends Matc
   const byId = new Map(events.map((e) => [e.id, e]));
   const actions = last.pending.actions.map((a) => (byId.get(a.id) as typeof a | undefined) ?? fix(a));
   return { ...state, events, lastRally: { ...last, pending: { ...last.pending, actions } } };
+}
+
+function correctedEvents(events: MatchEvent[], from: number, drop: number, fix: (event: MatchEvent) => MatchEvent) {
+  return events.flatMap((original, index) =>
+    index === drop ? [] : [{ original, index, event: index >= from ? fix(original) : original }],
+  );
 }
 
 export function fixOwnLineup(state: GameState, set: number, a: string, b: string, event: NewEvent): GameState | null {
@@ -99,9 +105,7 @@ export function fixOwnLineup(state: GameState, set: number, a: string, b: string
               : e;
   }
 
-  const kept = state.events.flatMap((original, index) =>
-    index === drop ? [] : [{ original, index, event: index >= from ? fix(original) : original }],
-  );
+  const kept = correctedEvents(state.events, from, drop, fix);
   const next = {
     ...state,
     lineups: { ...state.lineups, [set]: nextLineup },
@@ -219,24 +223,10 @@ export function fixOpponentLineup(
         libero: libero(lineup.libero),
       };
     fix = (e) =>
-      e.set !== set
-        ? e
-        : e.kind === 'oppAttack'
-          ? { ...e, num: num(e.num) }
-          : e.kind === 'oppSub'
-            ? { ...e, num: num(e.num), role: e.num === wrong && role ? role : e.role }
-            : e.kind === 'oppLibero'
-              ? { ...e, libero: libero(e.libero) }
-              : e.kind === 'point' && e.oppNum !== undefined
-                ? { ...e, oppNum: num(e.oppNum) }
-                : e.kind === 'stat' && e.oppPassNum !== undefined
-                  ? { ...e, oppPassNum: num(e.oppPassNum) }
-                  : e;
+      e.set !== set ? e : mapOpponentEventIdentity(e, num, (n, current) => (n === wrong && role ? role : current));
   }
 
-  const kept = state.events.flatMap((original, index) =>
-    index === drop ? [] : [{ original, index, event: index >= from ? fix(original) : original }],
-  );
+  const kept = correctedEvents(state.events, from, drop, fix);
   const next = { ...state, oppLineups: { ...state.oppLineups, [set]: nextLineup }, events: kept.map((k) => k.event) };
   const category = (c: OppCourt, slot: number) => catAt(c.roles[slot], c.posSlot.indexOf(slot));
   const events = kept.map(({ original, index, event: e }, position): MatchEvent => {

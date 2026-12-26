@@ -31,23 +31,49 @@ function pending(value: unknown) {
   return isRecord(value) && events(value.actions) && Array.isArray(value.history);
 }
 
+function hasStoredScore(value: Record<string, unknown>) {
+  return (
+    (value.events === undefined || events(value.events)) &&
+    (value.setHistory === undefined || Array.isArray(value.setHistory)) &&
+    (value.sets === undefined ||
+      (isRecord(value.sets) && typeof value.sets.own === 'number' && typeof value.sets.opponent === 'number'))
+  );
+}
+
+function hasStoredLineups(value: Record<string, unknown>) {
+  return (
+    (value.lineups == null || (isRecord(value.lineups) && Object.values(value.lineups).every(hasLineupShape))) &&
+    (value.templateLineup == null || hasLineupShape(value.templateLineup))
+  );
+}
+
+function hasStoredRally(value: Record<string, unknown>) {
+  return (
+    (value.pending == null || pending(value.pending)) &&
+    (value.lastRally == null || (isRecord(value.lastRally) && pending(value.lastRally.pending)))
+  );
+}
+
+const optionalText = (value: unknown) => value === undefined || typeof value === 'string';
+
+function hasMatchIdentity(value: Record<string, unknown>) {
+  return (
+    optionalText(value.opponentName) &&
+    optionalText(value.matchDate) &&
+    (value.matchId === undefined || (typeof value.matchId === 'string' && !!value.matchId.trim()))
+  );
+}
+
 export function hasMatchShape(value: unknown): value is GameState {
   return (
     isRecord(value) &&
     hasPlayerArrayShape(value.players) &&
-    (value.events === undefined || events(value.events)) &&
-    (value.setHistory === undefined || Array.isArray(value.setHistory)) &&
-    (value.sets === undefined ||
-      (isRecord(value.sets) && typeof value.sets.own === 'number' && typeof value.sets.opponent === 'number')) &&
-    (value.lineups == null || (isRecord(value.lineups) && Object.values(value.lineups).every(hasLineupShape))) &&
-    (value.templateLineup == null || hasLineupShape(value.templateLineup)) &&
-    (value.pending == null || pending(value.pending)) &&
-    (value.lastRally == null || (isRecord(value.lastRally) && pending(value.lastRally.pending))) &&
+    hasStoredScore(value) &&
+    hasStoredLineups(value) &&
+    hasStoredRally(value) &&
     (value.oppRoster === undefined || hasPlayerArrayShape(value.oppRoster)) &&
     (value.oppStartRotations === undefined || isRecord(value.oppStartRotations)) &&
-    (value.opponentName === undefined || typeof value.opponentName === 'string') &&
-    (value.matchDate === undefined || typeof value.matchDate === 'string') &&
-    (value.matchId === undefined || (typeof value.matchId === 'string' && !!value.matchId.trim())) &&
+    hasMatchIdentity(value) &&
     (value.activeRosterIds === undefined ||
       (Array.isArray(value.activeRosterIds) && value.activeRosterIds.every((id) => typeof id === 'string')))
   );

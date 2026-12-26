@@ -25,13 +25,15 @@ export default function PointHistory({
       aria-label={title ?? t('Point history')}
       className={analysis ? 'min-w-0 flex flex-col gap-4' : 'shrink-0 px-4 py-2 lg:px-5'}
     >
-      <h2 className={`font-display font-bold uppercase tracking-[0.14em] ${analysis ? 'text-lg' : 'mb-1.5 text-sm'}`}>
+      <h2
+        className={`font-display font-bold uppercase tracking-display-wide ${analysis ? 'text-lg' : 'mb-1.5 text-sm'}`}
+      >
         {title ?? t('Point history')}
       </h2>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-stretch gap-x-2">
         <div
           aria-hidden="true"
-          className={`grid grid-rows-[1.375rem_1.375rem] items-center gap-y-1 font-display font-bold ${analysis ? 'text-[13px] tracking-[0.12em]' : 'text-[11px]'}`}
+          className={`grid grid-rows-[1.375rem_1.375rem] items-center gap-y-1 font-display font-bold ${analysis ? 'text-detail tracking-display' : 'text-caption'}`}
         >
           <span className="text-primary">{t('US')}</span>
           <span className="text-secondary">{t('THEM')}</span>
@@ -59,7 +61,7 @@ export default function PointHistory({
             }
             const cause = entry.cause && pointHistoryCauses[entry.cause];
             const label = cause?.[lang];
-            const textSize = label && label.length > 4 ? 'text-[clamp(9px,30cqi,11px)]' : 'text-[11px]';
+            const textSize = label && label.length > 4 ? 'text-[clamp(9px,30cqi,11px)]' : 'text-caption';
             const winnerColor = own ? 'var(--color-primary)' : 'var(--color-secondary)';
             const errorColor = own ? 'var(--color-secondary)' : 'var(--color-primary)';
             const background = cause?.directError

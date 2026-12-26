@@ -30,7 +30,7 @@ export function UnforcedErrorSheet({
   return (
     <div
       role="presentation"
-      className="fixed inset-0 z-[150] flex items-end justify-center bg-black/70 sm:items-center"
+      className="fixed inset-0 z-150 flex items-end justify-center bg-black/70 sm:items-center"
       data-error-sheet={team}
       onClick={() => {
         if (Date.now() - openedAt.current > 500) onClose();
@@ -47,11 +47,11 @@ export function UnforcedErrorSheet({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div
-              className={`truncate font-display text-3xl font-bold uppercase leading-none tracking-[0.04em] ${own ? 'text-primary' : 'text-secondary'}`}
+              className={`truncate font-display text-3xl font-bold uppercase leading-none tracking-label-compact ${own ? 'text-primary' : 'text-secondary'}`}
             >
               {title}
             </div>
-            <div className="mt-1 font-display text-xs font-semibold tracking-[0.12em] text-mute">{subtitle}</div>
+            <div className="mt-1 font-display text-xs font-semibold tracking-display text-mute">{subtitle}</div>
           </div>
           <button
             type="button"
@@ -67,7 +67,7 @@ export function UnforcedErrorSheet({
             type="button"
             onClick={onError}
             data-unforced-error
-            className={`h-16 w-full rounded-xl font-display text-lg font-bold uppercase tracking-[0.12em] ${TONE_CLASS.poor} ${TONE_BORDER.poor}`}
+            className={`h-16 w-full rounded-xl font-display text-lg font-bold uppercase tracking-display ${TONE_CLASS.poor} ${TONE_BORDER.poor}`}
           >
             {t('Unforced error')}
           </button>

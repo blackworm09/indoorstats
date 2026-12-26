@@ -40,7 +40,7 @@ export function OpponentRosterSheet({
     else edit(players.filter((p) => p.id !== id));
   };
   return (
-    <div className="fixed inset-0 z-[100] bg-black/80 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-100 bg-black/80 flex items-end sm:items-center justify-center">
       <div
         ref={dialog}
         role="dialog"
