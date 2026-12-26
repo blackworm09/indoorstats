@@ -12,4 +12,6 @@ Nutze AGENTS.md für gemeinsame Regeln, Freigaben und Grenzen. Wähle diese Meth
 - **Ergebnis:** kompakte Skript-/Automatisierungsspezifikation mit reproduzierbaren Nachweisen, Grenzen und verantwortlichem Menschen.
 - **Abgrenzung:** Keine automatische Ausführung, zusätzlichen KI-Aufrufe, Dienste oder Installationen. Freigegebene Implementierung über feature-implementation; Prüfplanung/-ausführung über testing-validation. Technische Einführung in IDS-210.
 
+Vor beauftragter Repo-Arbeit: lesender Git-/Scope-Preflight mit `node scripts/dev-preflight.mjs --help`; bestehende CI- und npm-Prüfungen direkt nutzen.
+
 Beispiel: vorhandene lokale Diff-Prüfung mit Exitcode und Output wiederverwenden. Grenzfall: unbekannte Kosten oder unautorisierter Remote-Write → Stop gemäß AGENTS.md.
