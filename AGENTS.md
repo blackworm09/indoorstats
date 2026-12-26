@@ -28,6 +28,8 @@ Select only primary method required at verified Git revision; cross-references d
 | Validation | testing-validation (SK-09) |
 | Architecture decision | architecture-decisions (SK-11) |
 | Read-only status report | project-status-reporting (SK-15) |
+| Developer automation specification | developer-automation |
+| Quality strategy and coverage | quality-engineering |
 
 Use current WA/BM if skill unavailable; necessary missing source stops affected action. SKD-03/04/05, INS-06: file presence is neither client activation nor validation. No forced installations or recursive loading. SK-06 owns implementation, SK-08 review, SK-09 independent oracle/evidence; release and security boundaries in those methods; no implicit approval.
 
