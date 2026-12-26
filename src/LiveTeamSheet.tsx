@@ -212,10 +212,10 @@ function OwnTeam({
         }))}
         onPick={(inId) => {
           const from = players.find((p) => p.id === inId)?.role === 'libero' ? outId : subFor;
-          if (from) {
-            fixing ? onFix(from, inId) : onSub(inId, from);
-            setPicked(null);
-          }
+          if (!from) return;
+          if (fixing) onFix(from, inId);
+          else onSub(inId, from);
+          setPicked(null);
         }}
       />
       <LiberoPicker

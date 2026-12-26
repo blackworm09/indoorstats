@@ -14,8 +14,14 @@ const source = (id: string) => ({ id, timestamp: 2000 });
 describe('IDS-138 manual score corrections', () => {
   it('adds only the score without a player action, service change or rotation statistic', () => {
     const before = makeGame();
-    before.pending = { id: 'open', set: 1, servingTeam: 'opponent', step: 'our_attack',
-      actions: [attack('unfinished', 'play')], history: [] };
+    before.pending = {
+      id: 'open',
+      set: 1,
+      servingTeam: 'opponent',
+      step: 'our_attack',
+      actions: [attack('unfinished', 'play')],
+      history: [],
+    };
     const next = correctScore(before, 'own', 1, source('added'));
     expect(next.pending).toBeNull();
     expect(next.events).toEqual([{ kind: 'point', manual: true, set: 1, team: 'own', ...source('added') }]);
@@ -52,8 +58,11 @@ describe('IDS-138 manual score corrections', () => {
   });
 
   it('preserves the full opponent court and records no statistic', () => {
-    const before = { ...makeGame([point('own', 'own')]), oppScout: true,
-      oppLineups: { 1: { ...emptyOppLineup(), nums: ['11', '12', '13', '14', '15', '16'] } } };
+    const before = {
+      ...makeGame([point('own', 'own')]),
+      oppScout: true,
+      oppLineups: { 1: { ...emptyOppLineup(), nums: ['11', '12', '13', '14', '15', '16'] } },
+    };
     const added = correctScore(before, 'opponent', 1, source('full-side-out'));
     expect(oppCourt(added, 1).posSlot).toEqual([0, 1, 2, 3, 4, 5]);
     expect(oppCourt(added, 1).rotation).toBe(1);

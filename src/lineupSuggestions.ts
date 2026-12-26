@@ -4,7 +4,7 @@ import { OPP_DEFAULT_ROLES, type OppRole } from './types';
 export function suggestStartingRoles(assigned: readonly (OppRole | undefined)[], target: number): OppRole[] {
   const size = OPP_DEFAULT_ROLES.length;
   if (assigned.length !== size || !Number.isInteger(target) || target < 0 || target >= size) return [];
-  const anchors = assigned.map((role, slot) => slot === target ? undefined : role);
+  const anchors = assigned.map((role, slot) => (slot === target ? undefined : role));
   if (!anchors.some(Boolean)) return ['S'];
 
   const suggestions = new Set<OppRole>();

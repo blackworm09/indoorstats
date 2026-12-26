@@ -10,22 +10,22 @@ IndoorStats uses an incrementally modularized monolith. The approved Architectur
 
 ### Module map
 
-| Area | Main implementation and responsibility |
-| --- | --- |
-| Bootstrap | `src/main.tsx`: application entry, local data session and test-team initialization. |
-| App shell | `src/App.tsx`, `src/AppDialogs.tsx`, `src/MatchHeader.tsx`: composition, team context, navigation and application dialogs. |
-| Match state | `src/useMatchController.ts`: authoritative active match state, saved-state references, persistence coordination and session-local undo/redo history. |
-| Lifecycle and resume | `src/useMatchLifecycle.ts`, `src/useMatchResume.ts`, `src/resumeContext.ts`: match transitions, pause/resume and editor restoration. |
-| Home and setup | `src/Home.tsx`, `src/Setup.tsx`, `src/useSetupController.ts`, `src/PreparedLineups.tsx`: match selection, preparation and editor drafts. |
-| Live scouting | `src/RallyView.tsx`, `src/useLiveMatchActions.ts`, `src/LiveMatchDialogs.tsx`, `src/UnforcedErrorSheet.tsx`, `src/OppViews.tsx`: event capture and live interactions. `src/LiveTeamSheet.tsx` (Us / Them) holds subs, lineup fixes and liberos, `src/OpponentRosterSheet.tsx` the opponent roster. |
-| Teams and rosters | `src/TeamManagement.tsx`, `src/RosterEditor.tsx`, `src/LiveMatchEditor.tsx`, `src/OpponentRosterEditor.tsx`: team and match roster editing. |
-| Domain transitions | `src/domain/rally/rallyEngine.ts`, `src/domain/match/matchEngine.ts`, `src/domain/match/lineupFix.ts`, `src/domain/ratings/ratings.ts`: rally and match transitions and rating semantics. |
-| Domain helpers | `src/scoring.ts`, `src/court.ts`, `src/roster.ts`, `src/opp.ts`, `src/substitutions.ts` and related focused modules. |
-| Contracts and validation | `src/types.ts`, `src/setupContracts.ts`, `src/matchShape.ts`, `src/preparedMatch.ts`, `src/matchPreparation.ts`. |
-| Analysis | `src/MatchAnalysis.tsx`, `src/QuickAnalysisView.tsx`, `src/ReportView.tsx`, `src/analysis.ts`, `src/matchStats.ts`, `src/quickAnalysis.ts` and related analysis modules. |
-| Persistence | `src/storage.ts`: browser-local persistence, validation integration, stored match lifecycle and compatibility handling. |
-| Export | `src/features/export/matchCsv.ts`: CSV content generation; `src/infrastructure/export/browserCsv.ts`: browser delivery. |
-| Shared presentation | `src/shared/ui/`, `src/index.css`, `src/i18n.ts`: shared presentation, design tokens and localization. |
+| Area                     | Main implementation and responsibility                                                                                                                                                                                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bootstrap                | `src/main.tsx`: application entry, local data session and test-team initialization.                                                                                                                                                                                                                |
+| App shell                | `src/App.tsx`, `src/AppDialogs.tsx`, `src/MatchHeader.tsx`: composition, team context, navigation and application dialogs.                                                                                                                                                                         |
+| Match state              | `src/useMatchController.ts`: authoritative active match state, saved-state references, persistence coordination and session-local undo/redo history.                                                                                                                                               |
+| Lifecycle and resume     | `src/useMatchLifecycle.ts`, `src/useMatchResume.ts`, `src/resumeContext.ts`: match transitions, pause/resume and editor restoration.                                                                                                                                                               |
+| Home and setup           | `src/Home.tsx`, `src/Setup.tsx`, `src/useSetupController.ts`, `src/PreparedLineups.tsx`: match selection, preparation and editor drafts.                                                                                                                                                           |
+| Live scouting            | `src/RallyView.tsx`, `src/useLiveMatchActions.ts`, `src/LiveMatchDialogs.tsx`, `src/UnforcedErrorSheet.tsx`, `src/OppViews.tsx`: event capture and live interactions. `src/LiveTeamSheet.tsx` (Us / Them) holds subs, lineup fixes and liberos, `src/OpponentRosterSheet.tsx` the opponent roster. |
+| Teams and rosters        | `src/TeamManagement.tsx`, `src/RosterEditor.tsx`, `src/LiveMatchEditor.tsx`, `src/OpponentRosterEditor.tsx`: team and match roster editing.                                                                                                                                                        |
+| Domain transitions       | `src/domain/rally/rallyEngine.ts`, `src/domain/match/matchEngine.ts`, `src/domain/match/lineupFix.ts`, `src/domain/ratings/ratings.ts`: rally and match transitions and rating semantics.                                                                                                          |
+| Domain helpers           | `src/scoring.ts`, `src/court.ts`, `src/roster.ts`, `src/opp.ts`, `src/substitutions.ts` and related focused modules.                                                                                                                                                                               |
+| Contracts and validation | `src/types.ts`, `src/setupContracts.ts`, `src/matchShape.ts`, `src/preparedMatch.ts`, `src/matchPreparation.ts`.                                                                                                                                                                                   |
+| Analysis                 | `src/MatchAnalysis.tsx`, `src/QuickAnalysisView.tsx`, `src/ReportView.tsx`, `src/analysis.ts`, `src/matchStats.ts`, `src/quickAnalysis.ts` and related analysis modules.                                                                                                                           |
+| Persistence              | `src/storage.ts`: browser-local persistence, validation integration, stored match lifecycle and compatibility handling.                                                                                                                                                                            |
+| Export                   | `src/features/export/matchCsv.ts`: CSV content generation; `src/infrastructure/export/browserCsv.ts`: browser delivery.                                                                                                                                                                            |
+| Shared presentation      | `src/shared/ui/`, `src/index.css`, `src/i18n.ts`: shared presentation, design tokens and localization.                                                                                                                                                                                             |
 
 ### Ownership and dependency direction
 

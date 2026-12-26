@@ -3,7 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { courtState } from '../../src/court';
 import { emptyOppLineup } from '../../src/opp';
-import { correctScore, observeOpponentRotation, appendMatchEvent, applyOpponentEvent, updatePending } from '../../src/domain/match/matchEngine';
+import {
+  correctScore,
+  observeOpponentRotation,
+  appendMatchEvent,
+  applyOpponentEvent,
+  updatePending,
+} from '../../src/domain/match/matchEngine';
 import { MatchHeader } from '../../src/MatchHeader';
 import RallyView from '../../src/RallyView';
 import { scoreForSet } from '../../src/scoring';
@@ -21,25 +27,82 @@ setLang('en');
 const fullScouting = new URLSearchParams(location.search).has('full');
 
 function Fixture() {
-  const [state, setState] = useState<GameState>(() => ({ ...makeGame(), oppStartRotations: { 1: 3 },
-    ...(fullScouting ? { oppScout: true, oppLineups: { 1: { ...emptyOppLineup(), nums: ['11', '12', '13', '14', '15', '16'], roles: ['OH', 'MB', 'S', 'OH', 'MB', 'OPP'], capture: { kind: 'start' } } } } : {}) }));
+  const [state, setState] = useState<GameState>(() => ({
+    ...makeGame(),
+    oppStartRotations: { 1: 3 },
+    ...(fullScouting
+      ? {
+          oppScout: true,
+          oppLineups: {
+            1: {
+              ...emptyOppLineup(),
+              nums: ['11', '12', '13', '14', '15', '16'],
+              roles: ['OH', 'MB', 'S', 'OH', 'MB', 'OPP'],
+              capture: { kind: 'start' },
+            },
+          },
+        }
+      : {}),
+  }));
   const score = scoreForSet(state.events, 1);
   const court = courtState(state, 1);
-  return <div className="h-[95vh] flex flex-col bg-background text-ink">
-    <MatchHeader view="track" gameState={state} headerScore={score} analysisMode="quick" analysisSet={null}
-      matchExists matchOver={false} needsOpponentLineup={false} nextSetAvailable={false}
-      pauseHome={noop} resumeTracking={noop} showAnalysis={noop} handleUndo={noop} redoLast={noop} canRedo={false}
-      timeoutsUsed={() => 0} callTimeout={noop} manualEndSet={noop} openTeam={noop}
-      adjustScore={(team, delta) => setState(prev => correctScore(prev, team, delta, eventId()))} />
-    <output id="score">{score.own}:{score.opponent}</output>
-    <output id="serving">{court.serving}</output>
-    <button data-fixture-rally onClick={() => setState(prev => appendMatchEvent(prev, { kind: 'point', ...eventId(), set: 1, team: 'own' }))}>Observed point</button>
-    <RallyView gameState={state} court={court} setPending={p => setState(prev => updatePending(prev, p))}
-      commitRally={noop} onSub={noop} onBack={noop} canBack={false} onRotate={delta => setState(prev => appendMatchEvent(prev, { kind: 'rotate', ...eventId(), set: 1, delta }))}
-      onOpenLineup={noop} onFirstServe={noop} onOppEvent={event => setState(prev => applyOpponentEvent(prev, event))}
-      onOpponentRotation={rotation => setState(prev => observeOpponentRotation(prev, 1, rotation, eventId()))}
-      onDoubleSwitch={noop} onOpenOppLineup={noop} onLibero={noop} onFixLineup={noop} onFixOpponentLineup={noop} />
-  </div>;
+  return (
+    <div className="h-[95vh] flex flex-col bg-background text-ink">
+      <MatchHeader
+        view="track"
+        gameState={state}
+        headerScore={score}
+        analysisMode="quick"
+        analysisSet={null}
+        matchExists
+        matchOver={false}
+        needsOpponentLineup={false}
+        nextSetAvailable={false}
+        pauseHome={noop}
+        resumeTracking={noop}
+        showAnalysis={noop}
+        handleUndo={noop}
+        redoLast={noop}
+        canRedo={false}
+        timeoutsUsed={() => 0}
+        callTimeout={noop}
+        manualEndSet={noop}
+        openTeam={noop}
+        adjustScore={(team, delta) => setState((prev) => correctScore(prev, team, delta, eventId()))}
+      />
+      <output id="score">
+        {score.own}:{score.opponent}
+      </output>
+      <output id="serving">{court.serving}</output>
+      <button
+        data-fixture-rally
+        onClick={() => setState((prev) => appendMatchEvent(prev, { kind: 'point', ...eventId(), set: 1, team: 'own' }))}
+      >
+        Observed point
+      </button>
+      <RallyView
+        gameState={state}
+        court={court}
+        setPending={(p) => setState((prev) => updatePending(prev, p))}
+        commitRally={noop}
+        onSub={noop}
+        onBack={noop}
+        canBack={false}
+        onRotate={(delta) =>
+          setState((prev) => appendMatchEvent(prev, { kind: 'rotate', ...eventId(), set: 1, delta }))
+        }
+        onOpenLineup={noop}
+        onFirstServe={noop}
+        onOppEvent={(event) => setState((prev) => applyOpponentEvent(prev, event))}
+        onOpponentRotation={(rotation) => setState((prev) => observeOpponentRotation(prev, 1, rotation, eventId()))}
+        onDoubleSwitch={noop}
+        onOpenOppLineup={noop}
+        onLibero={noop}
+        onFixLineup={noop}
+        onFixOpponentLineup={noop}
+      />
+    </div>
+  );
 }
 
 function check(condition: unknown, detail: string): asserts condition {
@@ -61,11 +124,20 @@ try {
   check(own.getBoundingClientRect().left < opponent.getBoundingClientRect().left, 'team order');
   const ownButtons = own.querySelectorAll('button');
   const opponentButtons = opponent.querySelectorAll('button');
-  check(Math.abs(ownButtons[0].getBoundingClientRect().left - own.getBoundingClientRect().left) < 1, 'own group aligned left');
-  check(Math.abs(opponentButtons[2].getBoundingClientRect().right - opponent.getBoundingClientRect().right) < 1, 'opponent group aligned right');
+  check(
+    Math.abs(ownButtons[0].getBoundingClientRect().left - own.getBoundingClientRect().left) < 1,
+    'own group aligned left',
+  );
+  check(
+    Math.abs(opponentButtons[2].getBoundingClientRect().right - opponent.getBoundingClientRect().right) < 1,
+    'opponent group aligned right',
+  );
   for (const buttons of [ownButtons, opponentButtons]) {
     for (let i = 1; i < buttons.length; i++) {
-      check(buttons[i].getBoundingClientRect().left - buttons[i - 1].getBoundingClientRect().right <= 5, 'rotation buttons are adjacent');
+      check(
+        buttons[i].getBoundingClientRect().left - buttons[i - 1].getBoundingClientRect().right <= 5,
+        'rotation buttons are adjacent',
+      );
     }
   }
   click('[data-opp-rot-plus]');

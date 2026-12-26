@@ -5,12 +5,16 @@ type SelectionLineup = Pick<SetLineup, 'positions' | 'liberoId' | 'liberoReplace
 type Selection = { replaces: string[]; pending: PendingLiberoReplacement[] };
 
 const isMiddle = (players: Player[], id: string) =>
-  players.some(player => player.id === id && player.role === 'middle');
+  players.some((player) => player.id === id && player.role === 'middle');
 
 const validTargets = (lineup: SelectionLineup, players: Player[]) =>
-  [...new Set(lineup.liberoReplaces.filter(id =>
-    lineup.positions.includes(id) && players.some(player => player.id === id && player.role !== 'libero'),
-  ))].slice(0, 2);
+  [
+    ...new Set(
+      lineup.liberoReplaces.filter(
+        (id) => lineup.positions.includes(id) && players.some((player) => player.id === id && player.role !== 'libero'),
+      ),
+    ),
+  ].slice(0, 2);
 
 function defaultTargets(positions: SetLineup['positions'], players: Player[]): string[] {
   return [...new Set(positions.filter((id): id is string => !!id && isMiddle(players, id)))];
@@ -22,8 +26,7 @@ export function hasCustomLiberoReplaces(lineup: SelectionLineup, players: Player
   if (!lineup.liberoId) return false;
   const selected = validTargets(lineup, players);
   const defaults = defaultTargets(lineup.positions, players).slice(0, 2);
-  return selected.length > 0 &&
-    (selected.length !== defaults.length || selected.some(id => !defaults.includes(id)));
+  return selected.length > 0 && (selected.length !== defaults.length || selected.some((id) => !defaults.includes(id)));
 }
 
 // Why: IDS-130 lets the scout pick whom the libero replaces by tapping the court.
@@ -34,8 +37,8 @@ const isFrontRow = (slot: number) => FRONT_ROW_SLOTS.has(slot);
 
 export function toggleReplacedSlotByRow(replaces: readonly number[], slot: number): number[] {
   if (!Number.isInteger(slot) || slot < 0 || slot > 5) return [...replaces];
-  if (replaces.includes(slot)) return replaces.filter(s => s !== slot);
-  return [...replaces.filter(s => isFrontRow(s) !== isFrontRow(slot)), slot].slice(-2);
+  if (replaces.includes(slot)) return replaces.filter((s) => s !== slot);
+  return [...replaces.filter((s) => isFrontRow(s) !== isFrontRow(slot)), slot].slice(-2);
 }
 
 export function toggleLiberoReplaceByRow(
@@ -45,8 +48,10 @@ export function toggleLiberoReplaceByRow(
 ): string[] {
   const slot = positions.indexOf(id);
   if (slot < 0) return [...replaces];
-  const slots = replaces.map(r => positions.indexOf(r)).filter(s => s >= 0);
-  return toggleReplacedSlotByRow(slots, slot).map(s => positions[s]).filter((r): r is string => !!r);
+  const slots = replaces.map((r) => positions.indexOf(r)).filter((s) => s >= 0);
+  return toggleReplacedSlotByRow(slots, slot)
+    .map((s) => positions[s])
+    .filter((r): r is string => !!r);
 }
 
 export function reconcileLiberoReplaces(
@@ -62,7 +67,7 @@ export function reconcileLiberoReplaces(
     const defaults = defaultTargets(positions, players);
     // Keep the order of retained selections, including across rotation.
     return {
-      replaces: [...new Set([...lineup.liberoReplaces.filter(id => defaults.includes(id)), ...defaults])].slice(0, 2),
+      replaces: [...new Set([...lineup.liberoReplaces.filter((id) => defaults.includes(id)), ...defaults])].slice(0, 2),
       pending: [],
     };
   }
@@ -71,13 +76,13 @@ export function reconcileLiberoReplaces(
   const nextPending: PendingLiberoReplacement[] = [];
   const seen = new Set<string>();
   const targets = [
-    ...validTargets(lineup, players).map(id => ({ id, slot: lineup.positions.indexOf(id) })),
+    ...validTargets(lineup, players).map((id) => ({ id, slot: lineup.positions.indexOf(id) })),
     ...pending,
   ];
   for (const { id, slot } of targets) {
     if (seen.has(id) || replaces.length + nextPending.length >= 2) continue;
     seen.add(id);
-    if (positions.includes(id) && players.some(player => player.id === id && player.role !== 'libero')) {
+    if (positions.includes(id) && players.some((player) => player.id === id && player.role !== 'libero')) {
       if (!replaces.includes(id)) replaces.push(id);
       continue;
     }

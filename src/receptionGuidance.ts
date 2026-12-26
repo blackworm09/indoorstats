@@ -5,8 +5,7 @@ import type { Role, OppRole } from './types';
 export function isExpectedReceiver(
   receiving: boolean,
   role: Role | OppRole | null | undefined,
-  occupied: boolean
+  occupied: boolean,
 ): boolean {
-  return receiving && occupied &&
-    (role === 'outside' || role === 'OH' || role === 'libero');
+  return receiving && occupied && (role === 'outside' || role === 'OH' || role === 'libero');
 }

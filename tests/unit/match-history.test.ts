@@ -8,13 +8,22 @@ const rallyId = 'synthetic-rally';
 const action = { ...attack('action', 'play'), rallyId };
 const terminal = { ...point('terminal', 'opponent'), rallyId };
 const pending: PendingRally = {
-  id: rallyId, set: 1, servingTeam: 'own', step: 'our_attack',
-  actions: [action], trail: ['first', 'second'], lastAt: 1010,
+  id: rallyId,
+  set: 1,
+  servingTeam: 'own',
+  step: 'our_attack',
+  actions: [action],
+  trail: ['first', 'second'],
+  lastAt: 1010,
   history: [{ step: 'opp_attack', actionCount: 0 }],
 };
 const snapshot = { set: 1, rallyId, pending };
 const timeout = (timestamp: number): MatchEvent => ({
-  kind: 'timeout', id: 'timeout', set: 1, team: 'own', timestamp,
+  kind: 'timeout',
+  id: 'timeout',
+  set: 1,
+  team: 'own',
+  timestamp,
 });
 const opponent = (afterEventId: string): OppLineup => ({
   nums: ['11', '12', '13', '14', '15', '16'],
@@ -27,9 +36,16 @@ const previous = (state: GameState) => back(state, state.players);
 describe('Back', () => {
   it('restores a single history entry, preserving events and time, with legacy trail defaults', () => {
     const state = { ...makeGame([timeout(1010)]), pending };
-    const expected = { ...state, pending: {
-      ...pending, step: 'opp_attack', actions: [], trail: [], history: [],
-    } };
+    const expected = {
+      ...state,
+      pending: {
+        ...pending,
+        step: 'opp_attack',
+        actions: [],
+        trail: [],
+        history: [],
+      },
+    };
     expect(canBack(state)).toBe(true);
     const result = previous(state);
     expect(result).toEqual(expected);
@@ -40,7 +56,10 @@ describe('Back', () => {
 
   it('reopens the point snapshot and removes matching rally IDs across sets', () => {
     const unrelated = point('old-point', 'own', 2);
-    const state = { ...makeGame([unrelated, action, terminal, { ...action, id: 'legacy-other-set', set: 2 }]), lastRally: snapshot };
+    const state = {
+      ...makeGame([unrelated, action, terminal, { ...action, id: 'legacy-other-set', set: 2 }]),
+      lastRally: snapshot,
+    };
     expect(canBack(state)).toBe(true);
     expect(previous(state)).toEqual({ ...state, events: [unrelated], pending, lastRally: null });
     const afterTimeout = { ...state, events: [...state.events, timeout(1010)] };
@@ -50,7 +69,7 @@ describe('Back', () => {
 
   it('checks inactive snapshot players before the last-event guard only without Pending', () => {
     const state = { ...makeGame([terminal, timeout(1010)]), lastRally: snapshot };
-    const active = state.players.filter(p => p.id !== 'A');
+    const active = state.players.filter((p) => p.id !== 'A');
     expect(canBack(state)).toBe(false);
     expect(back(state, active)).toBe('inactive-player');
     const empty = { ...state, pending: { ...pending, actions: [], history: [] } };
@@ -59,16 +78,21 @@ describe('Back', () => {
 
   it('rewinds a reversible capture and rejects an unknown anchor', () => {
     const state = {
-      ...makeGame([terminal]), lastRally: { ...snapshot, pending: { ...pending, actions: [] } },
+      ...makeGame([terminal]),
+      lastRally: { ...snapshot, pending: { ...pending, actions: [] } },
       oppLineups: { 1: opponent(terminal.id) },
     };
     const result = previous(state);
     expect(result).toMatchObject({
-      events: [], lastRally: null, pending: { id: rallyId, actions: [] },
-      oppLineups: { 1: {
-        nums: ['11', '12', '13', '14', '15', '16'],
-        capture: { kind: 'current', afterEventId: null, at: 1100, positionOffset: 0 },
-      } },
+      events: [],
+      lastRally: null,
+      pending: { id: rallyId, actions: [] },
+      oppLineups: {
+        1: {
+          nums: ['11', '12', '13', '14', '15', '16'],
+          capture: { kind: 'current', afterEventId: null, at: 1100, positionOffset: 0 },
+        },
+      },
     });
     const uncertain = { ...state, oppLineups: { 1: opponent('unknown') } };
     expect(previous(uncertain)).toBe('opponent-capture');
@@ -86,7 +110,7 @@ describe('Undo and Redo candidates', () => {
     { kind: 'oppLibero', id: 'opp-libero', set: 1, libero: opponent('anchor').libero, timestamp: 1000 },
   ];
 
-  it.each(sides)('uses the first Pending timestamp and removes a $kind alone at equality and after it', side => {
+  it.each(sides)('uses the first Pending timestamp and removes a $kind alone at equality and after it', (side) => {
     const otherSet = point('other', 'own', 2);
     for (const timestamp of [1000, 1005, 1020]) {
       const state = { ...makeGame([{ ...side, timestamp }, otherSet]), pending, lastRally: snapshot };
@@ -129,7 +153,8 @@ describe('Undo and Redo candidates', () => {
   it('rejects non-invertible capture before checking inactive court references', () => {
     const substitution = sides[3];
     const state = {
-      ...makeGame([substitution]), activeRosterIds: ['B', 'C', 'D', 'E', 'F'],
+      ...makeGame([substitution]),
+      activeRosterIds: ['B', 'C', 'D', 'E', 'F'],
       oppLineups: { 1: opponent(substitution.id) },
     };
     expect(undo(state)).toBe('opponent-capture');

@@ -1,25 +1,25 @@
 @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Lato:ital,wght@0,400;0,700;0,900;1,900&display=swap');
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Option G "Brand Quiet": quiet night chrome, Perform Ready orange = us, purple = them */
 @theme {
-  --color-primary: #EE6B2F;
-  --color-secondary: #B27BFF;
-  --color-accent: #9A9EA6;
+  --color-primary: #ee6b2f;
+  --color-secondary: #b27bff;
+  --color-accent: #9a9ea6;
   --color-surface: #111215;
-  --color-background: #0B0C0E;
-  --color-card: #17191C;
-  --color-line: #24272C;
-  --color-ink: #ECEDEE;
-  --color-mute: #9A9EA6;
-  --color-good: #10B981;
-  --color-bad: #F43F5E;
-  --color-danger: #F43F5E;
-  --color-success: #10B981;
+  --color-background: #0b0c0e;
+  --color-card: #17191c;
+  --color-line: #24272c;
+  --color-ink: #ecedee;
+  --color-mute: #9a9ea6;
+  --color-good: #10b981;
+  --color-bad: #f43f5e;
+  --color-danger: #f43f5e;
+  --color-success: #10b981;
 
-  --font-sans: "Lato", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Rajdhani", "Lato", ui-sans-serif, sans-serif;
-  --font-mono: "Rajdhani", ui-monospace, monospace;
+  --font-sans: 'Lato', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Rajdhani', 'Lato', ui-sans-serif, sans-serif;
+  --font-mono: 'Rajdhani', ui-monospace, monospace;
 }
 
 /* Mobile-first base */
@@ -47,11 +47,11 @@ body {
   text-overflow: ellipsis;
 }
 
-.setup-team-select[data-team-select="opponent"] {
+.setup-team-select[data-team-select='opponent'] {
   --team-select-accent: var(--color-secondary);
 }
 
-.setup-team-select[data-selected="true"] {
+.setup-team-select[data-selected='true'] {
   color: var(--team-select-accent);
 }
 
@@ -119,18 +119,26 @@ body {
 
 /* Shake animation */
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-4px); }
-  75% { transform: translateX(4px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
 }
 
 .animate-shake {
-  animation: shake 0.2s cubic-bezier(.36,.07,.19,.97) both;
+  animation: shake 0.2s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
 /* Mobile touch targets */
 @media (hover: none) and (pointer: coarse) {
-  button, [role="button"] {
+  button,
+  [role='button'] {
     min-height: 44px;
     min-width: 44px;
   }

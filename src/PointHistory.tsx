@@ -4,21 +4,35 @@ import type { MatchEvent } from './types';
 
 const PHONE_POINT_COUNT = 6;
 
-export default function PointHistory({ events, set, title, analysis = false }: {
-  events: readonly MatchEvent[]; set: number; title?: string; analysis?: boolean;
+export default function PointHistory({
+  events,
+  set,
+  title,
+  analysis = false,
+}: {
+  events: readonly MatchEvent[];
+  set: number;
+  title?: string;
+  analysis?: boolean;
 }) {
   const entries = recentSetHistory(events, set);
-  const pointIndices = entries.flatMap((entry, index) => entry.kind === 'point' ? [index] : []);
+  const pointIndices = entries.flatMap((entry, index) => (entry.kind === 'point' ? [index] : []));
   const phoneHiddenThrough = pointIndices.at(-(PHONE_POINT_COUNT + 1)) ?? -1;
   const lang = getLang() === 'de' ? 'de' : 'en';
 
   return (
-    <section aria-label={title ?? t('Point history')} className={analysis ? 'min-w-0 flex flex-col gap-4' : 'shrink-0 px-4 py-2 lg:px-5'}>
+    <section
+      aria-label={title ?? t('Point history')}
+      className={analysis ? 'min-w-0 flex flex-col gap-4' : 'shrink-0 px-4 py-2 lg:px-5'}
+    >
       <h2 className={`font-display font-bold uppercase tracking-[0.14em] ${analysis ? 'text-lg' : 'mb-1.5 text-sm'}`}>
         {title ?? t('Point history')}
       </h2>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-stretch gap-x-2">
-        <div aria-hidden="true" className={`grid grid-rows-[1.375rem_1.375rem] items-center gap-y-1 font-display font-bold ${analysis ? 'text-[13px] tracking-[0.12em]' : 'text-[11px]'}`}>
+        <div
+          aria-hidden="true"
+          className={`grid grid-rows-[1.375rem_1.375rem] items-center gap-y-1 font-display font-bold ${analysis ? 'text-[13px] tracking-[0.12em]' : 'text-[11px]'}`}
+        >
           <span className="text-primary">{t('US')}</span>
           <span className="text-secondary">{t('THEM')}</span>
         </div>
@@ -28,7 +42,10 @@ export default function PointHistory({ events, set, title, analysis = false }: {
             const showOnPhone = index > phoneHiddenThrough;
             if (entry.kind === 'timeout') {
               return (
-                <li key={entry.id} className={`${showOnPhone ? 'flex' : analysis ? 'hidden @2xl:flex' : 'hidden lg:flex'} h-12 w-[13px] shrink-0 justify-center`}>
+                <li
+                  key={entry.id}
+                  className={`${showOnPhone ? 'flex' : analysis ? 'hidden @2xl:flex' : 'hidden lg:flex'} h-12 w-[13px] shrink-0 justify-center`}
+                >
                   <span className="sr-only">{t(own ? 'Timeout us' : 'Timeout them')}</span>
                   <span
                     aria-hidden="true"

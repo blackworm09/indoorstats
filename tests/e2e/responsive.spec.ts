@@ -2,7 +2,12 @@ import { test, expect, startedMatch, openApp, resume, expectScore } from './fixt
 
 test.use({ hasTouch: true });
 
-for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 768]]) {
+for (const [width, height] of [
+  [390, 844],
+  [844, 390],
+  [768, 1024],
+  [1024, 768],
+]) {
   test('touch navigation and team sheet at ' + width + 'x' + height, async ({ isolatedPage: page }) => {
     await page.setViewportSize({ width, height });
     await openApp(page, startedMatch());
@@ -26,4 +31,3 @@ for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 768]]
     await expect(page.locator('[data-resume-btn]')).toBeVisible();
   });
 }
-

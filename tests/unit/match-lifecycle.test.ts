@@ -7,15 +7,31 @@ import { makeGame, point } from '../fixtures/game';
 const MATCH = 'indoorstats_match';
 const LEGACY = 'indoorstats_matches';
 const TEAMS = 'indoorstats_teams';
-const prepared = (id: string): GameState => ({ ...makeGame(), matchId: id, teamId: 'own', teamName: 'Synthetic team',
-  opponentName: `Opponent ${id}`, lineups: {}, templateLineup: null, oppRoster: [], oppScout: false });
-const archive = (id: string, state: GameState): SavedMatch => ({ id, teamId: 'own', teamName: 'Synthetic team', savedAt: 1, state });
+const prepared = (id: string): GameState => ({
+  ...makeGame(),
+  matchId: id,
+  teamId: 'own',
+  teamName: 'Synthetic team',
+  opponentName: `Opponent ${id}`,
+  lineups: {},
+  templateLineup: null,
+  oppRoster: [],
+  oppScout: false,
+});
+const archive = (id: string, state: GameState): SavedMatch => ({
+  id,
+  teamId: 'own',
+  teamName: 'Synthetic team',
+  savedAt: 1,
+  state,
+});
 
 describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
   let memory: Map<string, string>;
   let failKey: string | null;
   beforeEach(() => {
-    memory = new Map(); failKey = null;
+    memory = new Map();
+    failKey = null;
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => memory.get(key) ?? null,
       setItem: (key: string, value: string) => {
@@ -27,7 +43,8 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('stores a confirmed match before the first lineup or event, including after reload', () => {
-    const local = openLocalData(); const game = prepared('A');
+    const local = openLocalData();
+    const game = prepared('A');
     expect(local.createPreparedMatch(game)).toBe(true);
     expect(openLocalData().active).toEqual(game);
     expect(hasStoredMatch(local.active)).toBe(true);
@@ -48,29 +65,42 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
   });
 
   it('requires valid confirmed rosters, including an opponent roster when scouting', () => {
-    const local = openLocalData(); const game = prepared('A');
+    const local = openLocalData();
+    const game = prepared('A');
     expect(local.createPreparedMatch({ ...game, teamId: undefined })).toBe(false);
     expect(local.createPreparedMatch({ ...game, matchDate: '2026-02-31' })).toBe(false);
     expect(local.createPreparedMatch({ ...game, players: game.players.slice(0, 5) })).toBe(false);
-    expect(local.createPreparedMatch({ ...game, players: [...game.players, { ...game.players[0], number: '7' }] })).toBe(false);
+    expect(
+      local.createPreparedMatch({ ...game, players: [...game.players, { ...game.players[0], number: '7' }] }),
+    ).toBe(false);
     expect(local.createPreparedMatch({ ...game, oppScout: true })).toBe(false);
     expect(local.createPreparedMatch({ ...game, events: [point('p', 'own')] })).toBe(false);
     expect(local.createPreparedMatch({ ...game, lineups: makeGame().lineups })).toBe(false);
     expect(memory.size).toBe(0);
-    const oppRoster = Array.from({ length: 18 }, (_, i) => ({ id: `opp-${i}`, name: '', number: String(i + 1), role: 'outside' as const }));
+    const oppRoster = Array.from({ length: 18 }, (_, i) => ({
+      id: `opp-${i}`,
+      name: '',
+      number: String(i + 1),
+      role: 'outside' as const,
+    }));
     expect(local.createPreparedMatch({ ...game, oppScout: true, oppRoster })).toBe(true);
     expect(openLocalData().active?.oppRoster).toEqual(oppRoster);
   });
 
-  it.each([14, 15, 18])('preserves %i own players across lineup confirmation, archive, Resume and reload', count => {
+  it.each([14, 15, 18])('preserves %i own players across lineup confirmation, archive, Resume and reload', (count) => {
     const game = prepared('own-roster');
-    game.players.push(...Array.from({ length: count - 6 }, (_, index) => ({
-      id: `synthetic-${index}`, number: String(index + 7), name: '', role: 'outside' as const,
-    })));
-    game.activeRosterIds = game.players.map(p => p.id);
+    game.players.push(
+      ...Array.from({ length: count - 6 }, (_, index) => ({
+        id: `synthetic-${index}`,
+        number: String(index + 7),
+        name: '',
+        role: 'outside' as const,
+      })),
+    );
+    game.activeRosterIds = game.players.map((p) => p.id);
     const local = openLocalData();
     for (const invalid of ['', '01']) {
-      const players = game.players.map((p, index) => index === count - 1 ? { ...p, number: invalid } : p);
+      const players = game.players.map((p, index) => (index === count - 1 ? { ...p, number: invalid } : p));
       expect(local.createPreparedMatch({ ...game, players })).toBe(false);
     }
     expect(memory.size).toBe(0);
@@ -88,9 +118,21 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
   it('keeps the previous complete snapshot on failure and switches A-B-A without duplicates', () => {
     const local = openLocalData();
     expect(local.createPreparedMatch(prepared('A'))).toBe(true);
-    const pending = { id: 'r', set: 1, servingTeam: 'own', step: 'our_attack', actions: [], history: [] } as NonNullable<GameState['pending']>;
-    const played: GameState = { ...prepared('A'), lineups: makeGame().lineups, events: [point('p1', 'own')],
-      pending, lastRally: { set: 1, rallyId: 'r-prev', pending } };
+    const pending = {
+      id: 'r',
+      set: 1,
+      servingTeam: 'own',
+      step: 'our_attack',
+      actions: [],
+      history: [],
+    } as NonNullable<GameState['pending']>;
+    const played: GameState = {
+      ...prepared('A'),
+      lineups: makeGame().lineups,
+      events: [point('p1', 'own')],
+      pending,
+      lastRally: { set: 1, rallyId: 'r-prev', pending },
+    };
     expect(local.saveActive(played)).toBe(true);
     const before = new Map(memory);
     failKey = MATCH;
@@ -98,15 +140,15 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
     expect(memory).toEqual(before);
     failKey = null;
     expect(local.createPreparedMatch(prepared('B'))).toBe(true);
-    expect(local.matches.map(item => item.id)).toEqual(['A']);
+    expect(local.matches.map((item) => item.id)).toEqual(['A']);
     expect(local.matches[0].state).toEqual(played);
     const reload = openLocalData();
     expect(reload.resumeArchivedMatch('A')).toEqual({ ok: true, cleanupPending: false });
     expect(reload.active).toEqual(played);
-    expect(reload.matches.map(item => item.id)).toEqual(['B']);
+    expect(reload.matches.map((item) => item.id)).toEqual(['B']);
     expect(reload.resumeArchivedMatch('B').ok).toBe(true);
     expect(openLocalData().active).toEqual(prepared('B'));
-    expect(openLocalData().matches.map(item => item.id)).toEqual(['A']);
+    expect(openLocalData().matches.map((item) => item.id)).toEqual(['A']);
     expect(openLocalData().matches[0].state).toEqual(played);
   });
 
@@ -136,8 +178,10 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
   });
 
   it('rejects stale match and legacy snapshots without modifying newer bytes', () => {
-    const local = openLocalData(); expect(local.createPreparedMatch(prepared('A'))).toBe(true);
-    const stale = openLocalData(); expect(local.createPreparedMatch(prepared('B'))).toBe(true);
+    const local = openLocalData();
+    expect(local.createPreparedMatch(prepared('A'))).toBe(true);
+    const stale = openLocalData();
+    expect(local.createPreparedMatch(prepared('B'))).toBe(true);
     const before = new Map(memory);
     expect(stale.createPreparedMatch(prepared('C'))).toBe(false);
     expect(stale.deleteActiveMatch('A')).toBe(false);
@@ -170,7 +214,7 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
     expect(local.active).toBeNull();
     expect(local.saveActive(prepared('C'))).toBe(false);
     expect(openLocalData().active).toBeNull();
-    expect(openLocalData().matches.map(item => item.id)).toEqual(['B','A']);
+    expect(openLocalData().matches.map((item) => item.id)).toEqual(['B', 'A']);
     expect(local.deleteSavedMatch('B')).toBe(true);
     expect(local.deleteSavedMatch('B')).toBe(false);
     expect(local.resumeArchivedMatch('A').ok).toBe(true);
@@ -201,7 +245,7 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
     expect(reloaded.active).toBeNull();
     expect(reloaded.roster).toEqual(old.players);
     expect(reloaded.legacyTeamId).toBe('legacy-team');
-    expect(reloaded.matches.map(item => item.id)).toEqual(['old-archive']);
+    expect(reloaded.matches.map((item) => item.id)).toEqual(['old-archive']);
     expect(memory.get(LEGACY)).toBe(legacyBytes);
   });
 
@@ -215,7 +259,7 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
     expect(saved.state).toEqual({ ...old, matchId: saved.id });
     expect(local.resumeArchivedMatch(saved.id).ok).toBe(true);
     expect(local.createPreparedMatch(prepared('B'))).toBe(true);
-    expect(local.matches.some(item => item.id === saved.id)).toBe(true);
+    expect(local.matches.some((item) => item.id === saved.id)).toBe(true);
     memory.clear();
     memory.set(MATCH, JSON.stringify({ ...prepared('placeholder'), matchId: undefined, opponentName: '' }));
     const empty = openLocalData();
@@ -231,14 +275,16 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
     expect(local.createPreparedMatch(prepared('legacy'))).toBe(false);
     expect(memory).toEqual(before);
     memory.set(MATCH, JSON.stringify({ ...prepared('A'), archivedMatches: [old] }));
-    const conflict = openLocalData(); const both = new Map(memory);
+    const conflict = openLocalData();
+    const both = new Map(memory);
     expect(conflict.createPreparedMatch(prepared('B'))).toBe(false);
     expect(conflict.deleteSavedMatch('legacy')).toBe(false);
     expect(memory).toEqual(both);
   });
 
   it('preserves a stored snapshot against mutation of returned or supplied objects', () => {
-    const local = openLocalData(); const game = prepared('A');
+    const local = openLocalData();
+    const game = prepared('A');
     expect(local.createPreparedMatch(game)).toBe(true);
     game.players[0].name = 'Modified outside storage';
     local.active!.players[0].name = 'Modified getter';
@@ -258,10 +304,10 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
     expect(local.resumeArchivedMatch('legacy')).toEqual({ ok: true, cleanupPending: false });
     expect(local.active).toEqual({ ...old.state, matchId: old.id, teamId: old.teamId, teamName: old.teamName });
     expect(JSON.parse(memory.get(LEGACY)!)).toEqual([other]);
-    expect(openLocalData().matches.map(item => item.id)).toEqual(['A','other']);
+    expect(openLocalData().matches.map((item) => item.id)).toEqual(['A', 'other']);
     expect(local.resumeArchivedMatch('A').ok).toBe(true);
     expect(local.resumeArchivedMatch('legacy').ok).toBe(true);
-    expect(openLocalData().matches.map(item => item.id)).toEqual(['A','other']);
+    expect(openLocalData().matches.map((item) => item.id)).toEqual(['A', 'other']);
     expect(JSON.parse(memory.get(LEGACY)!)).toEqual([other]);
   });
 
@@ -279,22 +325,22 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
   });
 
   it('keeps canonical ownership through failed cleanup, autosave, reload and switching', () => {
-    const old = archive('legacy', makeGame([point('p1','own')]));
+    const old = archive('legacy', makeGame([point('p1', 'own')]));
     memory.set(LEGACY, JSON.stringify([old]));
     const local = openLocalData();
     expect(local.createPreparedMatch(prepared('A'))).toBe(true);
     failKey = LEGACY;
     expect(local.resumeArchivedMatch('legacy')).toEqual({ ok: true, cleanupPending: true });
-    const changed = { ...local.active!, events: [...old.state.events, point('p2','opponent')] };
+    const changed = { ...local.active!, events: [...old.state.events, point('p2', 'opponent')] };
     expect(local.saveActive(changed)).toBe(true);
     const reload = openLocalData();
     expect(reload.active).toEqual(changed);
-    expect(reload.matches.map(item => item.id)).toEqual(['A']);
+    expect(reload.matches.map((item) => item.id)).toEqual(['A']);
     expect(reload.legacyCleanupPending).toEqual(['legacy']);
     expect(reload.lifecycleConflict).toBe(false);
     expect(reload.deleteSavedMatch('legacy')).toBe(false);
     expect(reload.resumeArchivedMatch('A').ok).toBe(true);
-    expect(reload.matches.map(item => item.id)).toEqual(['legacy']);
+    expect(reload.matches.map((item) => item.id)).toEqual(['legacy']);
     expect(reload.resumeArchivedMatch('legacy')).toEqual({ ok: true, cleanupPending: true });
     expect(reload.active).toEqual(changed);
     expect(JSON.parse(memory.get(LEGACY)!)).toEqual([old]);
@@ -352,7 +398,7 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
     failKey = LEGACY;
     expect(local.resumeArchivedMatch('legacy').ok).toBe(true);
     failKey = null;
-    const changed = { ...old, state: { ...old.state, events: [point('external','opponent')] } };
+    const changed = { ...old, state: { ...old.state, events: [point('external', 'opponent')] } };
     memory.set(LEGACY, JSON.stringify([changed]));
     const before = new Map(memory);
     expect(local.retryLegacyCleanup('legacy')).toBe(false);
@@ -413,7 +459,7 @@ describe('IDS-146 A1.1 match lifecycle (synthetic storage)', () => {
 
   it('rechecks legacy source bytes before cleanup when they change during the adoption write', () => {
     const old = archive('legacy', makeGame());
-    const changed = { ...old, state: { ...old.state, events: [point('newer','own')] } };
+    const changed = { ...old, state: { ...old.state, events: [point('newer', 'own')] } };
     memory.set(LEGACY, JSON.stringify([old]));
     const local = openLocalData();
     vi.stubGlobal('localStorage', {

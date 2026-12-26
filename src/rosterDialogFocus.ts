@@ -3,9 +3,13 @@ import { useLayoutEffect, useRef } from 'react';
 const controls = 'button, input, select, textarea, a[href], summary, [tabindex]';
 
 function tabbable(dialog: HTMLElement) {
-  return Array.from(dialog.querySelectorAll<HTMLElement>(controls))
-    .filter(el => el.tabIndex >= 0 && !el.matches(':disabled,[type=hidden]')
-      && !el.closest('[inert],[hidden]') && el.getClientRects().length > 0);
+  return Array.from(dialog.querySelectorAll<HTMLElement>(controls)).filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.matches(':disabled,[type=hidden]') &&
+      !el.closest('[inert],[hidden]') &&
+      el.getClientRects().length > 0,
+  );
 }
 
 function focusFirst(dialog: HTMLElement) {
@@ -21,14 +25,22 @@ export function useRosterDialogFocus(active = true, screen?: string) {
 
     const opener = document.activeElement;
     const keepFocus = (event: FocusEvent) => {
-      if (!dialog.closest('[inert]') && event.target instanceof Node && !dialog.contains(event.target)) focusFirst(dialog);
+      if (!dialog.closest('[inert]') && event.target instanceof Node && !dialog.contains(event.target))
+        focusFirst(dialog);
     };
 
     const wrapTab = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey
-        || dialog.closest('[inert]')) return;
+      if (
+        event.defaultPrevented ||
+        event.key !== 'Tab' ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        dialog.closest('[inert]')
+      )
+        return;
       const items = tabbable(dialog);
-      const current = items.findIndex(item => item === document.activeElement);
+      const current = items.findIndex((item) => item === document.activeElement);
       if (current < 0 || (event.shiftKey ? current === 0 : current === items.length - 1)) {
         event.preventDefault();
         (items[event.shiftKey ? items.length - 1 : 0] ?? dialog).focus();
@@ -41,8 +53,12 @@ export function useRosterDialogFocus(active = true, screen?: string) {
       document.removeEventListener('focusin', keepFocus);
       document.removeEventListener('keydown', wrapTab);
       queueMicrotask(() => {
-        if (opener instanceof HTMLElement && opener.isConnected && !opener.closest('[inert]')
-          && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+        if (
+          opener instanceof HTMLElement &&
+          opener.isConnected &&
+          !opener.closest('[inert]') &&
+          (document.activeElement === document.body || dialog.contains(document.activeElement))
+        ) {
           opener.focus({ preventScroll: true });
         }
       });

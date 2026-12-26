@@ -208,6 +208,7 @@ export function RosterEditor({
 
   return (
     <div
+      role="presentation"
       ref={editor}
       className="space-y-3"
       onKeyDown={handleEntryKey}

@@ -20,7 +20,7 @@ export const oppositeRotation = (rotation: number) => (rotation > 3 ? rotation -
  * During a double switch only setter and opposite trade places. */
 export function lightRoles({ rotation, double }: LightRotation & { rotation: number }): OppRole[] {
   const base = double ? oppositeRotation(rotation) : rotation;
-  return ROTATIONS.map(position => {
+  return ROTATIONS.map((position) => {
     const role = OPP_DEFAULT_ROLES[(position - base + 6) % 6];
     return double && role === 'S' ? 'OPP' : double && role === 'OPP' ? 'S' : role;
   });

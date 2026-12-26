@@ -1,6 +1,6 @@
 import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { t } from './i18n';
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { currentSetNumber } from './scoring';
 import { legalSubsIn, returnFor, subsUsed } from './substitutions';
@@ -284,9 +284,9 @@ export default function RallyView({
     setRestoredOpponentEditor(false);
   };
   const oppOn = oppActive(gameState, setNum);
-  const oc: OppCourt = useMemo(() => oppCourt(gameState, setNum), [gameState, setNum]);
+  const oc: OppCourt = oppCourt(gameState, setNum);
 
-  const light = useMemo(() => lightRotationTrack(gameState, setNum).current, [gameState, setNum]);
+  const light = lightRotationTrack(gameState, setNum).current;
   const [rotationPreview, setRotationPreview] = useState<TeamSide | null>(null);
 
   const serverSuggestion = rally?.step === 'our_serve' ? court.display[0] : null;
@@ -384,7 +384,7 @@ export default function RallyView({
   };
 
   // Opponent changes, shared by the sheets on the court and the team sheet
-  const sideEvent = () => ({ id: uid('e'), set: setNum, timestamp: Date.now() });
+  const sideEvent = () => opponentEventBase(setNum);
   const changeOpponentLibero = (libero: OppLibero) => onOppEvent({ ...sideEvent(), kind: 'oppLibero', libero });
   const changeOpponentNumber = (slot: number, num: string, role: OppRole, fix: boolean) =>
     onOppEvent({ ...sideEvent(), kind: 'oppSub', slot, num, role, ...(fix ? { fix: true } : {}) });
@@ -462,10 +462,10 @@ export default function RallyView({
 
       {/* RIGHT: court, step, rating buttons */}
       <section
+        role="presentation"
         data-live-court
         onClick={(event) => {
-          if (rotationPreview && !(event.target as Element).closest('[data-rotation-controls]'))
-            setRotationPreview(null);
+          if (!(event.target as Element).closest('[data-rotation-controls]')) setRotationPreview(null);
         }}
         className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 gap-3 p-4 lg:px-5 lg:py-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary'}`}
       >
@@ -554,7 +554,7 @@ export default function RallyView({
                             pos={pos}
                             main={label}
                             isNumber={Boolean(rotationPreview === 'opponent' || player?.number)}
-                            role={role || null}
+                            playerRole={role || null}
                             selected={false}
                           />
                         </div>
@@ -993,10 +993,14 @@ function CourtSlot({
         pos={pos}
         main={player ? player.number.trim() || label : label}
         isNumber={!!player?.number.trim()}
-        role={player ? t(ROLE_SHORT[player.role]) : null}
+        playerRole={player ? t(ROLE_SHORT[player.role]) : null}
         selected={selected}
       />
       {expected && <span className="sr-only">{t('Expected receiver')}</span>}
     </button>
   );
+}
+
+function opponentEventBase(set: number) {
+  return { id: uid('e'), set, timestamp: Date.now() };
 }

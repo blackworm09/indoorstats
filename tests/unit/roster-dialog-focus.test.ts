@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useRosterDialogFocus } from '../../src/rosterDialogFocus';
 
@@ -7,7 +9,8 @@ const hooks = vi.hoisted(() => ({
   ref: { current: null as HTMLElement | null },
 }));
 
-vi.mock('react', () => ({
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
   useRef: () => hooks.ref,
   useLayoutEffect: (run: Effect['run'], deps: Effect['deps']) => hooks.effects.push({ run, deps }),
 }));
@@ -26,7 +29,9 @@ it('keeps the original opener across roster and lineup screens and restores it o
     matches = () => false;
     closest = () => null;
     getClientRects = () => [{}];
-    focus = vi.fn(() => { document.activeElement = this; });
+    focus = vi.fn(() => {
+      document.activeElement = this;
+    });
   }
   const original = new Control();
   const secondOpener = new Control();
@@ -42,9 +47,14 @@ it('keeps the original opener across roster and lineup screens and restores it o
   vi.stubGlobal('HTMLElement', Control);
   hooks.ref.current = dialog as unknown as HTMLElement;
 
+  function FocusHarness({ screen }: { screen: string }) {
+    useRosterDialogFocus(true, screen);
+    return null;
+  }
+
   function show(screen: string, firstControl: Control) {
     controls = [firstControl];
-    useRosterDialogFocus(true, screen);
+    renderToStaticMarkup(createElement(FocusHarness, { screen }));
     // Apply effect cleanup only when its dependencies change, as on a React commit.
     mounted = hooks.effects.splice(0).map((effect, index) => {
       const previous = mounted[index];

@@ -17,6 +17,11 @@ export function sortRosterRows(players: readonly Player[], lockedNumbers: Readon
 
 export function useRosterSort(players: readonly Player[], open: boolean, teamId: string) {
   const [locked, setLocked] = useState<Map<string, string>>(() => new Map());
+  const [sortScope, setSortScope] = useState({ open, teamId });
+  if (sortScope.open !== open || sortScope.teamId !== teamId) {
+    setSortScope({ open, teamId });
+    setLocked(new Map());
+  }
   const pending = useRef(new Map<string, HTMLElement | null>());
   const pointer = useRef<number | null>(null);
   const pointerTarget = useRef<Element | null>(null);
@@ -82,7 +87,6 @@ export function useRosterSort(players: readonly Player[], open: boolean, teamId:
   // Finish pointer activation before moving its target in the DOM.
   useLayoutEffect(() => {
     const pendingEdits = pending.current;
-    setLocked(new Map());
     pendingEdits.clear();
     restore.current = null;
     pointer.current = null;

@@ -9,9 +9,10 @@ export default defineConfig({
   timeout: 45_000,
   reporter: 'list',
   updateSnapshots: 'none',
-  snapshotPathTemplate: process.env.VISUAL_CANDIDATES === '1'
-    ? '{testDir}/../../playwright-report/visual-candidates/{platform}/{arg}{ext}'
-    : '{testDir}/visual-references/{platform}/{arg}{ext}',
+  snapshotPathTemplate:
+    process.env.VISUAL_CANDIDATES === '1'
+      ? '{testDir}/../../playwright-report/visual-candidates/{platform}/{arg}{ext}'
+      : '{testDir}/visual-references/{platform}/{arg}{ext}',
   expect: {
     toHaveScreenshot: {
       animations: 'disabled',
@@ -36,4 +37,3 @@ export default defineConfig({
     timeout: 30_000,
   },
 });
-

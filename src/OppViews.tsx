@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'motion/react';
 import { RotateCcw, RotateCw } from 'lucide-react';
 import {
@@ -71,7 +71,7 @@ export function OppLineupSheet({
   backTeamName?: string;
   initialPendingLibero?: string;
 }) {
-  const reapplyLiberoDefaults = useRef(
+  const [reapplyLiberoDefaults, setReapplyLiberoDefaults] = useState(
     editor?.reapplyReplacements ??
       (!!setupTitle &&
         initial.libero.mode !== 'none' &&
@@ -81,7 +81,7 @@ export function OppLineupSheet({
   const [lu, setLu] = useState<OppLineup>(
     () =>
       editor?.lineup ??
-      (initial.libero.mode !== 'none' && initial.libero.replaces.length === 0 && !reapplyLiberoDefaults.current
+      (initial.libero.mode !== 'none' && initial.libero.replaces.length === 0 && !reapplyLiberoDefaults
         ? { ...initial, libero: { ...initial.libero, replaces: defaultOppReplaces(initial.roles) } }
         : initial),
   );
@@ -105,7 +105,7 @@ export function OppLineupSheet({
     liberoNumber: libDraft,
     pending,
     phase: selectedPhase,
-    reapplyReplacements: reapplyLiberoDefaults.current,
+    reapplyReplacements: reapplyLiberoDefaults,
   };
   const filled = lu.nums.filter(Boolean).length;
   const lib = lu.libero;
@@ -148,8 +148,8 @@ export function OppLineupSheet({
     if (!next) return;
 
     const { nums, roles } = next;
-    const restoreReplacements = reapplyLiberoDefaults.current && nums.every(Boolean);
-    if (restoreReplacements) reapplyLiberoDefaults.current = false;
+    const restoreReplacements = reapplyLiberoDefaults && nums.every(Boolean);
+    if (restoreReplacements) setReapplyLiberoDefaults(false);
 
     setLu({
       ...next,
@@ -166,14 +166,14 @@ export function OppLineupSheet({
     setSlot(null);
   };
   const clearAll = () => {
-    reapplyLiberoDefaults.current = lib.mode !== 'none';
+    setReapplyLiberoDefaults(lib.mode !== 'none');
     setLu({ ...lu, nums: lu.nums.map(() => ''), libero: { ...lib, replaces: [] } });
     setDraft('');
     setSlot(0);
   };
   const setLib = (next: Partial<OppLibero>) => setLu({ ...lu, libero: { ...lib, ...next } });
   const chooseMode = (mode: OppLibero['mode']) => {
-    reapplyLiberoDefaults.current = false;
+    setReapplyLiberoDefaults(false);
     setPending(null);
     setSelectedPhase(null);
     setLibDraft('');

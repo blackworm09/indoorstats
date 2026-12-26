@@ -12,8 +12,10 @@ function terminalCause(event: TerminalEvent, winner: TeamSide): Cause | undefine
   const cause = pointCause(event);
   if (event.kind === 'point') {
     if (event.reason === 'other') return cause;
-    const expected = event.reason === 'opp_blocked' || event.reason === 'opp_serve_error' || event.reason === 'opp_attack_error'
-      ? 'own' : 'opponent';
+    const expected =
+      event.reason === 'opp_blocked' || event.reason === 'opp_serve_error' || event.reason === 'opp_attack_error'
+        ? 'own'
+        : 'opponent';
     return winner === expected ? cause : undefined;
   }
   if (winner === 'own') {
@@ -34,7 +36,10 @@ export function terminalPoints(events: readonly MatchEvent[], set: number | null
     if (!winner) return;
     const cause = terminalCause(event, winner);
     const point = { index, winner, cause };
-    if (!event.rallyId) { points.set(index, point); return; }
+    if (!event.rallyId) {
+      points.set(index, point);
+      return;
+    }
     const key = `${event.set}:${event.rallyId}`;
     const rally = rallies.get(key);
     if (!rally) {
@@ -56,24 +61,30 @@ export function terminalPoints(events: readonly MatchEvent[], set: number | null
 }
 
 const categories = ['Kills', 'Aces', 'Blocks', 'Attack errors', 'Service errors', 'Other faults'] as const;
-const categoryOf: Record<Cause, typeof categories[number]> = {
-  attack: 'Kills', ace: 'Aces', block: 'Blocks', attackError: 'Attack errors',
-  serveError: 'Service errors', opponentError: 'Other faults', ownError: 'Other faults',
+const categoryOf: Record<Cause, (typeof categories)[number]> = {
+  attack: 'Kills',
+  ace: 'Aces',
+  block: 'Blocks',
+  attackError: 'Attack errors',
+  serveError: 'Service errors',
+  opponentError: 'Other faults',
+  ownError: 'Other faults',
 };
 
 // IDS-119 RV-B02: both reports use the same terminal points and compare with the existing score.
 export function pointDistribution(state: GameState, set: number | null) {
   const { points, conflicts } = terminalPoints(state.events, set);
-  const counts = new Map(categories.map(label => [label, { own: 0, opponent: 0 }]));
+  const counts = new Map(categories.map((label) => [label, { own: 0, opponent: 0 }]));
   const unknown = { own: 0, opponent: 0 };
   const totals = { own: 0, opponent: 0 };
   for (const { cause, winner } of points.values()) {
     (cause ? counts.get(categoryOf[cause])! : unknown)[winner]++;
     totals[winner]++;
   }
-  const sets = set === null
-    ? new Set([...state.setHistory.map((_, index) => index + 1), ...state.events.map(event => event.set)])
-    : [set];
+  const sets =
+    set === null
+      ? new Set([...state.setHistory.map((_, index) => index + 1), ...state.events.map((event) => event.set)])
+      : [set];
   const score = { own: 0, opponent: 0 };
   for (const number of sets) {
     const value = state.setHistory[number - 1] ?? scoreForSet(state.events, number);
@@ -88,6 +99,10 @@ export function pointDistribution(state: GameState, set: number | null) {
   }
   return {
     rows: Array.from(counts, ([label, { own, opponent }]): [string, number, number] => [label, own, opponent]),
-    totals, unknown, conflicts, scoreMatches: totals.own + corrections.own === score.own && totals.opponent + corrections.opponent === score.opponent,
+    totals,
+    unknown,
+    conflicts,
+    scoreMatches:
+      totals.own + corrections.own === score.own && totals.opponent + corrections.opponent === score.opponent,
   };
 }

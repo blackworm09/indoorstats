@@ -9,10 +9,18 @@ import { isRotation } from './opponentRotation';
 // IDS-146: the new prepared-match flow must never overwrite a played set, pending rally,
 // or the first-serve decision of a match already entered through the live screen.
 export function canEditPreparation(state: GameState): boolean {
-  return !!state.matchId && !state.events.length && !state.setHistory.length
-    && state.sets.own === 0 && state.sets.opponent === 0 && !state.pending && !state.lastRally
-    && !state.lineups[1]?.firstServe && Object.keys(state.lineups).every(key => key === '1')
-    && Object.keys(state.oppLineups ?? {}).every(key => key === '1');
+  return (
+    !!state.matchId &&
+    !state.events.length &&
+    !state.setHistory.length &&
+    state.sets.own === 0 &&
+    state.sets.opponent === 0 &&
+    !state.pending &&
+    !state.lastRally &&
+    !state.lineups[1]?.firstServe &&
+    Object.keys(state.lineups).every((key) => key === '1') &&
+    Object.keys(state.oppLineups ?? {}).every((key) => key === '1')
+  );
 }
 
 const ownReady = (state: GameState) => !!state.lineups[1] && validLineup(state.lineups[1], activePlayers(state));
@@ -27,41 +35,75 @@ export function initialPreparationStep(state: GameState): 'own' | 'opponent' | n
 // A confirmed own lineup remains valid only for the same team and eligible players.
 // Never treat an unsaved editor draft as a confirmed lineup or change the match ID.
 export function reconfirmPreparation(current: GameState, draft: GameState): GameState | null {
-  if (!canEditPreparation(current) || current.matchId !== draft.matchId || !validPreparedMatch(draft)
-    || Object.keys(current.oppLineups ?? {}).length) return null;
+  if (
+    !canEditPreparation(current) ||
+    current.matchId !== draft.matchId ||
+    !validPreparedMatch(draft) ||
+    Object.keys(current.oppLineups ?? {}).length
+  )
+    return null;
   const own = current.lineups[1];
   const keep = current.teamId === draft.teamId && own && validLineup(own, activePlayers(draft));
-  return { ...draft, ...(keep ? { lineups: { 1: own }, templateLineup: own } : {}),
-    ...(current.oppStartRotations && !draft.oppScout ? { oppStartRotations: current.oppStartRotations } : {}) };
+  return {
+    ...draft,
+    ...(keep ? { lineups: { 1: own }, templateLineup: own } : {}),
+    ...(current.oppStartRotations && !draft.oppScout ? { oppStartRotations: current.oppStartRotations } : {}),
+  };
 }
 
-export function confirmOwnPreparation(state: GameState, id: string, lineup: SetLineup, scout: boolean): GameState | null {
-  if (state.matchId !== id || !canEditPreparation(state) || !!state.oppScout !== scout
-    || !validLineup(lineup, activePlayers(state)) || lineup.firstServe !== null
-    || (scout && !validOpponentRoster(state.oppRoster ?? [])) || Object.keys(state.oppLineups ?? {}).length) return null;
+export function confirmOwnPreparation(
+  state: GameState,
+  id: string,
+  lineup: SetLineup,
+  scout: boolean,
+): GameState | null {
+  if (
+    state.matchId !== id ||
+    !canEditPreparation(state) ||
+    !!state.oppScout !== scout ||
+    !validLineup(lineup, activePlayers(state)) ||
+    lineup.firstServe !== null ||
+    (scout && !validOpponentRoster(state.oppRoster ?? [])) ||
+    Object.keys(state.oppLineups ?? {}).length
+  )
+    return null;
   return { ...state, lineups: { 1: lineup }, templateLineup: lineup };
 }
 
 export function confirmOpponentPreparation(state: GameState, id: string, lineup: OppLineup): GameState | null {
   const roster = state.oppRoster ?? [];
-  if (state.matchId !== id || !canEditPreparation(state) || !state.oppScout || !ownReady(state)
-    || !validOpponentRoster(roster) || !validOpponentLineup(lineup, roster)
-    || Object.keys(state.oppLineups ?? {}).length) return null;
+  if (
+    state.matchId !== id ||
+    !canEditPreparation(state) ||
+    !state.oppScout ||
+    !ownReady(state) ||
+    !validOpponentRoster(roster) ||
+    !validOpponentLineup(lineup, roster) ||
+    Object.keys(state.oppLineups ?? {}).length
+  )
+    return null;
   return { ...state, oppLineups: { 1: { ...lineup, capture: { kind: 'start' } } } };
 }
 
 // IDS-136: use the existing event/capture boundary. An empty rally contains no recorded action.
 export function currentSetHasPlay(state: GameState): boolean {
   const set = currentSetNumber(state);
-  return state.events.some(event => event.set === set)
-    || (state.pending?.set === set && (state.pending.actions.length > 0 || state.pending.history.length > 0))
-    || state.lastRally?.set === set;
+  return (
+    state.events.some((event) => event.set === set) ||
+    (state.pending?.set === set && (state.pending.actions.length > 0 || state.pending.history.length > 0)) ||
+    state.lastRally?.set === set
+  );
 }
 
 export function canEditSetPreparation(state: GameState): boolean {
   const set = currentSetNumber(state);
-  return !!state.matchId && set <= 5 && !isMatchOver(state.sets)
-    && (!state.oppScout || state.oppRoster?.length !== 0) && !currentSetHasPlay(state);
+  return (
+    !!state.matchId &&
+    set <= 5 &&
+    !isMatchOver(state.sets) &&
+    (!state.oppScout || state.oppRoster?.length !== 0) &&
+    !currentSetHasPlay(state)
+  );
 }
 
 export function setOwnReady(state: GameState): boolean {
@@ -73,10 +115,15 @@ function validSetOpponent(state: GameState, lineup: OppLineup): boolean {
   const roster = state.oppRoster;
   if (roster !== undefined) return validOpponentRoster(roster) && validOpponentLineup(lineup, roster);
   // Older manual-opponent matches use number-based input without a roster.
-  return lineup.nums.length === 6 && lineup.nums.every(Boolean)
-    && lineup.roles.length === 6 && (lineup.libero.mode === 'none' || (!!lineup.libero.rec
-      && (lineup.libero.mode !== 'two' || (!!lineup.libero.def && lineup.libero.rec !== lineup.libero.def))
-      && lineup.libero.replaces.length > 0));
+  return (
+    lineup.nums.length === 6 &&
+    lineup.nums.every(Boolean) &&
+    lineup.roles.length === 6 &&
+    (lineup.libero.mode === 'none' ||
+      (!!lineup.libero.rec &&
+        (lineup.libero.mode !== 'two' || (!!lineup.libero.def && lineup.libero.rec !== lineup.libero.def)) &&
+        lineup.libero.replaces.length > 0))
+  );
 }
 
 export function setOpponentReady(state: GameState): boolean {
@@ -93,7 +140,8 @@ export function confirmSetOwnPreparation(state: GameState, id: string, lineup: S
 }
 
 export function confirmSetOpponentPreparation(state: GameState, id: string, lineup: OppLineup): GameState | null {
-  if (state.matchId !== id || !state.oppScout || !canEditSetPreparation(state) || !validSetOpponent(state, lineup)) return null;
+  if (state.matchId !== id || !state.oppScout || !canEditSetPreparation(state) || !validSetOpponent(state, lineup))
+    return null;
   const set = currentSetNumber(state);
   return { ...state, oppLineups: { ...state.oppLineups, [set]: { ...lineup, capture: { kind: 'start' } } } };
 }
@@ -105,8 +153,13 @@ export function withOpponentStart(state: GameState, set: number, rotation: numbe
 }
 
 export function confirmOpponentStart(state: GameState, id: string, rotation: number | null): GameState | null {
-  if (state.matchId !== id || state.oppScout || !canEditSetPreparation(state)
-    || (rotation !== null && !isRotation(rotation))) return null;
+  if (
+    state.matchId !== id ||
+    state.oppScout ||
+    !canEditSetPreparation(state) ||
+    (rotation !== null && !isRotation(rotation))
+  )
+    return null;
   return withOpponentStart(state, currentSetNumber(state), rotation);
 }
 
@@ -116,11 +169,14 @@ export function confirmOpponentStart(state: GameState, id: string, rotation: num
 export function requiresOpponentPreparation(state: GameState): boolean {
   const set = currentSetNumber(state);
 
-  return set >= 2 && set <= 5
-    && !isMatchOver(state.sets)
-    && state.oppScout === true
-    && !state.oppLineups?.[set]
-    && !state.events.some(event => event.set === set)
-    && state.pending?.set !== set
-    && state.lastRally?.set !== set;
+  return (
+    set >= 2 &&
+    set <= 5 &&
+    !isMatchOver(state.sets) &&
+    state.oppScout === true &&
+    !state.oppLineups?.[set] &&
+    !state.events.some((event) => event.set === set) &&
+    state.pending?.set !== set &&
+    state.lastRally?.set !== set
+  );
 }

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, MatchEvent, TeamSide, SetLineup } from '../../src/types';
-import { completeSet, currentSetNumber, getSetEndWinner, isMatchOver, scoreForSet, willFinishMatch } from '../../src/scoring';
+import {
+  completeSet,
+  currentSetNumber,
+  getSetEndWinner,
+  isMatchOver,
+  scoreForSet,
+  willFinishMatch,
+} from '../../src/scoring';
 import { makeGame, point } from '../fixtures/game';
 
 type Score = GameState['sets'];
@@ -35,17 +42,9 @@ function eventsForScore(score: Score, set: number): MatchEvent[] {
   return events;
 }
 
-function makeState(
-  history: Score[],
-  sets: Score,
-  currentScore: Score,
-  fallback = false,
-): GameState {
+function makeState(history: Score[], sets: Score, currentScore: Score, fallback = false): GameState {
   const set = history.length + 1;
-  const events = [
-    ...history.flatMap((score, i) => eventsForScore(score, i + 1)),
-    ...eventsForScore(currentScore, set),
-  ];
+  const events = [...history.flatMap((score, i) => eventsForScore(score, i + 1)), ...eventsForScore(currentScore, set)];
   const game = makeGame(events);
   const lineup = game.lineups[1];
   const lineups: Record<number, SetLineup> = {};
@@ -62,7 +61,7 @@ function makeState(
   return {
     ...game,
     sets: { ...sets },
-    setHistory: history.map(score => ({ ...score })),
+    setHistory: history.map((score) => ({ ...score })),
     lineups,
     templateLineup: { ...lineup, firstServe: 'own' },
     pending: {
@@ -165,10 +164,8 @@ const cases: CompletionCase[] = [
 
 // IDS-41 T01/RF02: independently specified match outcomes.
 describe('regular match completion', () => {
-  it.each(cases)('$id', test => {
-    const state = makeState(
-      test.history, test.before, test.score, test.fallback,
-    );
+  it.each(cases)('$id', (test) => {
+    const state = makeState(test.history, test.before, test.score, test.fallback);
     const original = structuredClone(state);
     const set = currentSetNumber(state);
     const score = scoreForSet(state.events, set);
@@ -187,9 +184,7 @@ describe('regular match completion', () => {
       sets: test.after,
       setHistory: [...test.history, test.score],
       pending: null,
-      templateLineup: test.fallback
-        ? original.templateLineup
-        : original.lineups[set],
+      templateLineup: test.fallback ? original.templateLineup : original.lineups[set],
     });
     expect(isMatchOver(completed.sets)).toBe(test.finished);
     expect(state).toEqual(original);
@@ -207,12 +202,8 @@ describe('regular match completion', () => {
     { id: 'MC12 14-16 winner', score: { own: 14, opponent: 16 }, winner: 'opponent' },
   ];
 
-  it.each(fifthSetCases)('$id', test => {
-    const state = makeState(
-      [ownWin, opponentWin, ownWin, opponentWin],
-      { own: 2, opponent: 2 },
-      test.score,
-    );
+  it.each(fifthSetCases)('$id', (test) => {
+    const state = makeState([ownWin, opponentWin, ownWin, opponentWin], { own: 2, opponent: 2 }, test.score);
     const original = structuredClone(state);
     const set = currentSetNumber(state);
     const score = scoreForSet(state.events, set);
@@ -235,11 +226,7 @@ describe('regular match completion', () => {
 
 describe('existing behavior characterization, not a normative rule', () => {
   it('MC14 preserves the manually confirmed set transition at 10-8', () => {
-    const state = makeState(
-      [ownWin, opponentWin, ownWin],
-      { own: 2, opponent: 1 },
-      { own: 10, opponent: 8 },
-    );
+    const state = makeState([ownWin, opponentWin, ownWin], { own: 2, opponent: 1 }, { own: 10, opponent: 8 });
     const original = structuredClone(state);
     const score = scoreForSet(state.events, 4);
 
@@ -267,11 +254,7 @@ describe('IDS-146 RV-B03 set completion integrity', () => {
   const identity = { matchId: 'match-a', set: 2 };
 
   const secondSet = () => ({
-    ...makeState(
-      [ownWin],
-      { own: 1, opponent: 0 },
-      { own: 25, opponent: 10 },
-    ),
+    ...makeState([ownWin], { own: 1, opponent: 0 }, { own: 25, opponent: 10 }),
     matchId: 'match-a',
   });
 
@@ -282,19 +265,13 @@ describe('IDS-146 RV-B03 set completion integrity', () => {
     const three = completeSet(twice, 'own', identity);
 
     expect(once.sets).toEqual({ own: 2, opponent: 0 });
-    expect(once.setHistory).toEqual([
-      ownWin, { own: 25, opponent: 10 },
-    ]);
+    expect(once.setHistory).toEqual([ownWin, { own: 25, opponent: 10 }]);
     expect(twice).toBe(once);
     expect(three).toBe(once);
   });
 
   it('rejects another completion after a match has ended', () => {
-    const initial = makeState(
-      [ownWin, ownWin],
-      { own: 2, opponent: 0 },
-      ownWin,
-    );
+    const initial = makeState([ownWin, ownWin], { own: 2, opponent: 0 }, ownWin);
     const finished = completeSet(initial, 'own');
 
     expect(finished.sets).toEqual({ own: 3, opponent: 0 });
@@ -302,34 +279,22 @@ describe('IDS-146 RV-B03 set completion integrity', () => {
     expect(completeSet(finished, 'opponent')).toBe(finished);
   });
 
-  it.each([0, 10])('rejects a tied set at %i points', points => {
-    const initial = makeState(
-      [ownWin],
-      { own: 1, opponent: 0 },
-      { own: points, opponent: points },
-    );
+  it.each([0, 10])('rejects a tied set at %i points', (points) => {
+    const initial = makeState([ownWin], { own: 1, opponent: 0 }, { own: points, opponent: points });
 
     expect(completeSet(initial, 'own')).toBe(initial);
     expect(completeSet(initial, 'opponent')).toBe(initial);
   });
 
   it('rejects awarding a set to the trailing side', () => {
-    const initial = makeState(
-      [ownWin],
-      { own: 1, opponent: 0 },
-      opponentWin,
-    );
+    const initial = makeState([ownWin], { own: 1, opponent: 0 }, opponentWin);
 
     expect(completeSet(initial, 'own')).toBe(initial);
   });
 
   it('rejects a stale set identity even when the new set has a winner', () => {
     const initial = {
-      ...makeState(
-        [ownWin, ownWin],
-        { own: 2, opponent: 0 },
-        ownWin,
-      ),
+      ...makeState([ownWin, ownWin], { own: 2, opponent: 0 }, ownWin),
       matchId: 'match-a',
     };
 
@@ -344,11 +309,7 @@ describe('IDS-146 RV-B03 set completion integrity', () => {
 
   it('finishes the fifth set for the opponent exactly once', () => {
     const initial = {
-      ...makeState(
-        [ownWin, opponentWin, ownWin, opponentWin],
-        { own: 2, opponent: 2 },
-        { own: 14, opponent: 16 },
-      ),
+      ...makeState([ownWin, opponentWin, ownWin, opponentWin], { own: 2, opponent: 2 }, { own: 14, opponent: 16 }),
       matchId: 'match-a',
     };
 
@@ -358,17 +319,14 @@ describe('IDS-146 RV-B03 set completion integrity', () => {
     expect(finished.sets).toEqual({ own: 2, opponent: 3 });
     expect(finished.setHistory).toHaveLength(5);
     expect(finished.setHistory.at(-1)).toEqual({
-      own: 14, opponent: 16,
+      own: 14,
+      opponent: 16,
     });
     expect(completeSet(finished, 'opponent', expected)).toBe(finished);
   });
 
   it('preserves valid completion of a legacy match without matchId', () => {
-    const initial = makeState(
-      [ownWin],
-      { own: 1, opponent: 0 },
-      ownWin,
-    );
+    const initial = makeState([ownWin], { own: 1, opponent: 0 }, ownWin);
 
     const completed = completeSet(initial, 'own', {
       matchId: null,
@@ -397,11 +355,7 @@ describe('IDS-146 RV-B03 set completion integrity', () => {
 
   it('preserves an intentional manual early completion at 10-8', () => {
     const initial = {
-      ...makeState(
-        [ownWin],
-        { own: 1, opponent: 0 },
-        { own: 10, opponent: 8 },
-      ),
+      ...makeState([ownWin], { own: 1, opponent: 0 }, { own: 10, opponent: 8 }),
       matchId: 'match-a',
     };
 
@@ -409,7 +363,8 @@ describe('IDS-146 RV-B03 set completion integrity', () => {
 
     expect(completed.sets).toEqual({ own: 2, opponent: 0 });
     expect(completed.setHistory.at(-1)).toEqual({
-      own: 10, opponent: 8,
+      own: 10,
+      opponent: 8,
     });
   });
 });

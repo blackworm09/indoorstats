@@ -30,14 +30,22 @@ interface HistoryTimeout {
 export function pointCause(event: PointEvent | StatEvent): PointCause | undefined {
   if (event.kind === 'point') {
     switch (event.reason) {
-      case 'opp_ace': return 'ace';
-      case 'opp_attack_point': return 'attack';
-      case 'opp_blocked': return 'block';
-      case 'opp_serve_error': return 'serveError';
-      case 'opp_attack_error': return 'attackError';
-      case 'own_error': return 'ownError';
-      case 'other': return event.team === 'own' ? 'opponentError' : 'ownError';
-      default: return undefined;
+      case 'opp_ace':
+        return 'ace';
+      case 'opp_attack_point':
+        return 'attack';
+      case 'opp_blocked':
+        return 'block';
+      case 'opp_serve_error':
+        return 'serveError';
+      case 'opp_attack_error':
+        return 'attackError';
+      case 'own_error':
+        return 'ownError';
+      case 'other':
+        return event.team === 'own' ? 'opponentError' : 'ownError';
+      default:
+        return undefined;
     }
   }
 

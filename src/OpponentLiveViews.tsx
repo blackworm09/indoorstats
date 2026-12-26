@@ -99,7 +99,7 @@ export function OppCourtTiles({
                   pos={receiving ? pos : null}
                   main={isLib ? c.liberoNum || 'L' : c.nums[slot]}
                   isNumber
-                  role={isLib ? t('L') : t(role)}
+                  playerRole={isLib ? t('L') : t(role)}
                   selected={sel}
                   heated={heated}
                 />

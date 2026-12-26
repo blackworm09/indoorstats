@@ -1,27 +1,59 @@
 import { useRef, useState } from 'react';
 import { t } from './i18n';
 import { canEditPreparation, canEditSetPreparation, setOwnReady, initialPreparationStep } from './matchPreparation';
-import { analysisResumeLocation, bindRestoredLive, consumeRestoredEditor, readRestoredLive, resumeLocation, type RestoredLiveSnapshot } from './resumeContext';
+import {
+  analysisResumeLocation,
+  bindRestoredLive,
+  consumeRestoredEditor,
+  readRestoredLive,
+  resumeLocation,
+  type RestoredLiveSnapshot,
+} from './resumeContext';
 import { currentSetNumber, isMatchOver } from './scoring';
 import type { openLocalData } from './storage';
-import type { GameState, LiveEditorDraft, OpponentDraft, PreparedDraft, RallyEditor, RallySelection, ResumeLocation, SetupDraft } from './types';
+import type {
+  GameState,
+  LiveEditorDraft,
+  OpponentDraft,
+  PreparedDraft,
+  RallyEditor,
+  RallySelection,
+  ResumeLocation,
+  SetupDraft,
+} from './types';
 import type { useMatchController } from './useMatchController';
 import { readActiveMatch, storageMessage, type MatchConfirmation, type useMatchLifecycle } from './useMatchLifecycle';
 
 export type MatchView = 'home' | 'setup' | 'starting' | 'teams' | 'track' | 'report';
-type Match = Pick<ReturnType<typeof useMatchController>, 'gameState' | 'getLatestState' | 'getSavedState' | 'storageFailed' | 'savePause'>;
-type Lifecycle = Pick<ReturnType<typeof useMatchLifecycle>, 'matches' | 'matchExists' | 'canChangeMatches' | 'syncStorageConflict' | 'refreshMatches'>;
+type Match = Pick<
+  ReturnType<typeof useMatchController>,
+  'gameState' | 'getLatestState' | 'getSavedState' | 'storageFailed' | 'savePause'
+>;
+type Lifecycle = Pick<
+  ReturnType<typeof useMatchLifecycle>,
+  'matches' | 'matchExists' | 'canChangeMatches' | 'syncStorageConflict' | 'refreshMatches'
+>;
 
-export function useMatchResume(local: ReturnType<typeof openLocalData>, match: Match, lifecycle: Lifecycle, {
-  view, setView, notify, confirm, createOpponentDraft, invalidateSetCompletion,
-}: {
-  view: MatchView;
-  setView: (view: MatchView) => void;
-  createOpponentDraft: () => OpponentDraft;
-  invalidateSetCompletion: () => void;
-  notify: (message: string) => void;
-  confirm: (confirmation: MatchConfirmation) => void;
-}) {
+export function useMatchResume(
+  local: ReturnType<typeof openLocalData>,
+  match: Match,
+  lifecycle: Lifecycle,
+  {
+    view,
+    setView,
+    notify,
+    confirm,
+    createOpponentDraft,
+    invalidateSetCompletion,
+  }: {
+    view: MatchView;
+    setView: (view: MatchView) => void;
+    createOpponentDraft: () => OpponentDraft;
+    invalidateSetCompletion: () => void;
+    notify: (message: string) => void;
+    confirm: (confirmation: MatchConfirmation) => void;
+  },
+) {
   const { gameState, getLatestState, getSavedState, storageFailed, savePause } = match;
   const { matches, matchExists, canChangeMatches, syncStorageConflict, refreshMatches } = lifecycle;
   const [showConfig, setShowConfig] = useState(false);
@@ -46,9 +78,11 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
 
   const clearRestoredSetup = () => setRestoredSetup(undefined);
   const clearRestoredLive = () => setRestoredLive(undefined);
-  const recordRallySelection = (selection: RallySelection) => { rallySelection.current = selection; };
+  const recordRallySelection = (selection: RallySelection) => {
+    rallySelection.current = selection;
+  };
   const consumeEditor = (...kinds: LiveEditorDraft['kind'][]) => {
-    setRestoredLive(prev => consumeRestoredEditor(gameState, prev, ...kinds));
+    setRestoredLive((prev) => consumeRestoredEditor(gameState, prev, ...kinds));
   };
 
   function resetResume() {
@@ -68,10 +102,14 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
     setReportMatchId(id);
     setAnalysisSet(null);
   };
-  const openLiveAnalysis = (completedSet?: number, final = matchOver, mode: 'quick' | 'detail' = final ? 'detail' : 'quick') => {
+  const openLiveAnalysis = (
+    completedSet?: number,
+    final = matchOver,
+    mode: 'quick' | 'detail' = final ? 'detail' : 'quick',
+  ) => {
     setReportMatchId(null);
     setAnalysisMode(mode);
-    setAnalysisSet(final ? null : completedSet ?? setNum);
+    setAnalysisSet(final ? null : (completedSet ?? setNum));
     setBetweenSets(!final && completedSet !== undefined);
     setView('report');
   };
@@ -89,7 +127,7 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
   };
   function restoreMatchLocation(next: GameState, preferLive = false) {
     // IDS-146 RV-B02: hydrate a new RallyView only at an explicit resume boundary.
-    setRallyResumeVersion(version => version + 1);
+    setRallyResumeVersion((version) => version + 1);
     reviewingFromHome.current = false;
     const saved = resumeLocation(next);
     const preparation = initialPreparationStep(next);
@@ -104,7 +142,9 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
     setShowOppLineup(false);
     rallySelection.current = undefined;
     if (saved?.page === 'analysis') {
-      setRestoredLive(bindRestoredLive(next, saved.selection ? { page: 'live', selection: saved.selection } : undefined));
+      setRestoredLive(
+        bindRestoredLive(next, saved.selection ? { page: 'live', selection: saved.selection } : undefined),
+      );
       if (preferLive && !finished) {
         setView(preparation ? 'starting' : 'track');
         return preparation ? 'starting' : 'track';
@@ -120,11 +160,18 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
       setView('setup');
       return 'setup';
     }
-    if (!finished && canEditSetPreparation(next) && saved?.page === 'live'
-      && (saved.editor?.kind === 'own' || saved.editor?.kind === 'opponent') && preferLive) {
-      setRestoredPreparation(saved.editor.kind === 'own'
-        ? { side: 'own', own: saved.editor.draft }
-        : { side: 'opponent', opponent: saved.editor.draft });
+    if (
+      !finished &&
+      canEditSetPreparation(next) &&
+      saved?.page === 'live' &&
+      (saved.editor?.kind === 'own' || saved.editor?.kind === 'opponent') &&
+      preferLive
+    ) {
+      setRestoredPreparation(
+        saved.editor.kind === 'own'
+          ? { side: 'own', own: saved.editor.draft }
+          : { side: 'opponent', opponent: saved.editor.draft },
+      );
       setView('starting');
       return 'starting';
     }
@@ -163,7 +210,8 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
     return finished ? 'report' : 'track';
   }
   const resumeCurrentMatch = () => {
-    if (matchExists && !matchOver && canChangeMatches()) restoreMatchLocation(readActiveMatch(local, local.active), true);
+    if (matchExists && !matchOver && canChangeMatches())
+      restoreMatchLocation(readActiveMatch(local, local.active), true);
   };
   const showAnalysis = (mode: 'quick' | 'detail') => {
     if (view === 'report') setAnalysisMode(mode);
@@ -179,7 +227,10 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
   };
   const newMatch = () => {
     if (!canChangeMatches()) return;
-    if (local.creationDraft) { resumeCreation(); return; }
+    if (local.creationDraft) {
+      resumeCreation();
+      return;
+    }
     setRestoredSetup(undefined);
     setShowConfig(false);
     setShowLineup(false);
@@ -188,11 +239,19 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
   };
 
   const openMatch = (id: string | null) => {
-    const target = id === null ? local.active : matches.find(match => match.id === id)?.state;
+    const target = id === null ? local.active : matches.find((match) => match.id === id)?.state;
     const saved = target && analysisResumeLocation(id === null ? target : { ...target, matchId: id });
-    if (id === null && preparationStep && !saved) { resumeCurrentMatch(); return; }
+    if (id === null && preparationStep && !saved) {
+      resumeCurrentMatch();
+      return;
+    }
     reviewingFromHome.current = true;
-    setRestoredLive(bindRestoredLive(gameState, id === null && saved?.selection ? { page: 'live', selection: saved.selection } : undefined));
+    setRestoredLive(
+      bindRestoredLive(
+        gameState,
+        id === null && saved?.selection ? { page: 'live', selection: saved.selection } : undefined,
+      ),
+    );
     selectReportMatch(id);
     setAnalysisMode(saved?.mode ?? 'detail');
     if (saved) setAnalysisSet(saved.filter);
@@ -203,8 +262,11 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
   function pauseAndGoHome(write: () => boolean, committed?: () => void) {
     if (!write()) {
       syncStorageConflict();
-      confirm({ message: t(storageMessage), confirmLabel: t('Retry'),
-        onConfirm: () => pauseAndGoHome(write, committed) });
+      confirm({
+        message: t(storageMessage),
+        confirmLabel: t('Retry'),
+        onConfirm: () => pauseAndGoHome(write, committed),
+      });
       return;
     }
     committed?.();
@@ -226,15 +288,24 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
     const next = getLatestState();
     const owned = readRestoredLive(next, restoredLiveSnapshot);
     if (JSON.stringify(owned?.selection?.editor) !== JSON.stringify(editor)) return true;
-    if (view !== 'track' || reviewingFromHome.current || next !== gameState
-      || next !== getSavedState() || storageFailed || !local.isLifecycleCurrent()) {
+    if (
+      view !== 'track' ||
+      reviewingFromHome.current ||
+      next !== gameState ||
+      next !== getSavedState() ||
+      storageFailed ||
+      !local.isLifecycleCurrent()
+    ) {
       notify(storageMessage);
       return false;
     }
     const stored = local.active;
     const saved = stored && resumeLocation(stored);
-    if (!stored || (stored.matchId ?? null) !== (next.matchId ?? null)
-      || currentSetNumber(stored) !== currentSetNumber(next)) {
+    if (
+      !stored ||
+      (stored.matchId ?? null) !== (next.matchId ?? null) ||
+      currentSetNumber(stored) !== currentSetNumber(next)
+    ) {
       notify(storageMessage);
       return false;
     }
@@ -244,9 +315,14 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
         return false;
       }
       const review = analysisResumeLocation(stored);
-      const location: ResumeLocation = saved.page === 'live'
-        ? { ...saved, selection, ...(saved.analysis ? { analysis: { ...(review ?? saved.analysis), selection } } : {}) }
-        : { ...(review ?? saved), selection };
+      const location: ResumeLocation =
+        saved.page === 'live'
+          ? {
+              ...saved,
+              selection,
+              ...(saved.analysis ? { analysis: { ...(review ?? saved.analysis), selection } } : {}),
+            }
+          : { ...(review ?? saved), selection };
       if (!local.pauseActive(next, location)) {
         notify(storageMessage);
         return false;
@@ -256,22 +332,34 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
       return false;
     }
     rallySelection.current = selection;
-    setRestoredLive(prev => {
+    setRestoredLive((prev) => {
       const current = readRestoredLive(next, prev);
       return current && JSON.stringify(current.selection?.editor) === JSON.stringify(editor)
-        ? bindRestoredLive(next, { ...current, selection }) : prev;
+        ? bindRestoredLive(next, { ...current, selection })
+        : prev;
     });
     return true;
   };
-  const analysisLocation = (): Extract<ResumeLocation, { page: 'analysis' }> =>
-    ({ page: 'analysis', mode: analysisMode, filter: analysisSet, betweenSets,
-      selection: reportMatchId || preparationStep || matchOver ? undefined : rallySelection.current });
-  const pauseLive = (editor?: LiveEditorDraft, selection = rallySelection.current) => pauseActive({ page: 'live',
-    selection, editor, analysis: editor && view === 'report' ? analysisLocation() : undefined });
+  const analysisLocation = (): Extract<ResumeLocation, { page: 'analysis' }> => ({
+    page: 'analysis',
+    mode: analysisMode,
+    filter: analysisSet,
+    betweenSets,
+    selection: reportMatchId || preparationStep || matchOver ? undefined : rallySelection.current,
+  });
+  const pauseLive = (editor?: LiveEditorDraft, selection = rallySelection.current) =>
+    pauseActive({
+      page: 'live',
+      selection,
+      editor,
+      analysis: editor && view === 'report' ? analysisLocation() : undefined,
+    });
   const pauseHome = () => {
     if (view === 'report' && reportMatchId) {
-      pauseAndGoHome(() => gameState === getSavedState() && local.pauseSavedAnalysis(reportMatchId, analysisLocation()),
-        refreshMatches);
+      pauseAndGoHome(
+        () => gameState === getSavedState() && local.pauseSavedAnalysis(reportMatchId, analysisLocation()),
+        refreshMatches,
+      );
     } else if (view === 'report' && matchExists) pauseActive(analysisLocation(), reviewingFromHome.current);
     else if (view === 'track' && matchExists && !matchOver) pauseLive();
     else setView('home');
@@ -283,18 +371,18 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
 
   // IDS-146 RV-B07: visiting Team is not ownership of a paused editor.
   const storedForTeam = view === 'track' || view === 'report' ? local.active : null;
-  const storedTeamResume = storedForTeam
-    && (storedForTeam.matchId ?? null) === (gameState.matchId ?? null)
-    && storedForTeam.setHistory.length === gameState.setHistory.length
-    ? resumeLocation(storedForTeam) : undefined;
-  const protectedRosterVisit = !!storedTeamResume
-    && restoredLive?.editor?.kind !== 'roster'
-    && (
-      storedTeamResume.page === 'setup'
-      || storedTeamResume.page === 'starting'
-      || (storedTeamResume.page === 'live'
-        && !!(storedTeamResume.editor || storedTeamResume.selection?.editor))
-    );
+  const storedTeamResume =
+    storedForTeam &&
+    (storedForTeam.matchId ?? null) === (gameState.matchId ?? null) &&
+    storedForTeam.setHistory.length === gameState.setHistory.length
+      ? resumeLocation(storedForTeam)
+      : undefined;
+  const protectedRosterVisit =
+    !!storedTeamResume &&
+    restoredLive?.editor?.kind !== 'roster' &&
+    (storedTeamResume.page === 'setup' ||
+      storedTeamResume.page === 'starting' ||
+      (storedTeamResume.page === 'live' && !!(storedTeamResume.editor || storedTeamResume.selection?.editor)));
 
   const closeRoster = () => {
     if (protectedRosterVisit) {
@@ -306,8 +394,7 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
     const saved = stored && resumeLocation(stored);
     const resumed = restoredLive?.editor;
 
-    if (saved?.page === 'live' && saved.editor?.kind === 'roster'
-      && resumed?.kind === 'roster') {
+    if (saved?.page === 'live' && saved.editor?.kind === 'roster' && resumed?.kind === 'roster') {
       if (JSON.stringify(saved.editor.draft) !== JSON.stringify(resumed.draft)) {
         notify(storageMessage);
         return;
@@ -315,26 +402,64 @@ export function useMatchResume(local: ReturnType<typeof openLocalData>, match: M
       // B08: consume only the owned roster draft, retaining the
       // saved analysis preference and any other rally editor.
       const next = getLatestState();
-      const selection = saved.selection?.editor ? saved.selection : rallySelection.current ?? saved.selection;
-      if (next !== getSavedState() || storageFailed || !local.isLifecycleCurrent()
-        || !local.pauseActive(next, { page: 'live', selection })) {
+      const selection = saved.selection?.editor ? saved.selection : (rallySelection.current ?? saved.selection);
+      if (
+        next !== getSavedState() ||
+        storageFailed ||
+        !local.isLifecycleCurrent() ||
+        !local.pauseActive(next, { page: 'live', selection })
+      ) {
         notify(storageMessage);
         return;
       }
     }
 
-    setRestoredLive(prev => consumeRestoredEditor(getLatestState(), prev, 'roster'));
+    setRestoredLive((prev) => consumeRestoredEditor(getLatestState(), prev, 'roster'));
     setShowConfig(false);
   };
 
   return {
-    preparationStep, setNum, matchOver,
-    showConfig, setShowConfig, showLineup, setShowLineup, showOppLineup, setShowOppLineup,
-    opponentDraft, setOpponentDraft, restoredSetup, restoredPreparation, restoredLive,
-    rallyResumeVersion, recordRallySelection, reportMatchId, analysisMode, analysisSet, setAnalysisSet, betweenSets,
-    resetResume, clearRestoredSetup, clearRestoredLive, consumeEditor, setRestoredPreparation,
-    openMatch, selectReportMatch, restoreMatchLocation, resumeTracking, resumeCurrentMatch, openLiveAnalysis, showAnalysis,
-    resumeCreation, newMatch, pauseHome, pauseSetup, pauseActive, pauseLive, dismissRestoredRallyEditor,
-    protectedRosterVisit, closeRoster,
+    preparationStep,
+    setNum,
+    matchOver,
+    showConfig,
+    setShowConfig,
+    showLineup,
+    setShowLineup,
+    showOppLineup,
+    setShowOppLineup,
+    opponentDraft,
+    setOpponentDraft,
+    restoredSetup,
+    restoredPreparation,
+    restoredLive,
+    rallyResumeVersion,
+    recordRallySelection,
+    reportMatchId,
+    analysisMode,
+    analysisSet,
+    setAnalysisSet,
+    betweenSets,
+    resetResume,
+    clearRestoredSetup,
+    clearRestoredLive,
+    consumeEditor,
+    setRestoredPreparation,
+    openMatch,
+    selectReportMatch,
+    restoreMatchLocation,
+    resumeTracking,
+    resumeCurrentMatch,
+    openLiveAnalysis,
+    showAnalysis,
+    resumeCreation,
+    newMatch,
+    pauseHome,
+    pauseSetup,
+    pauseActive,
+    pauseLive,
+    dismissRestoredRallyEditor,
+    protectedRosterVisit,
+    closeRoster,
   };
 }

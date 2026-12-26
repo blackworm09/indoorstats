@@ -309,3 +309,7 @@ Record actual commands, environment, source revision or fingerprints, results, o
 Node tests and synthetic browser fixtures do not establish exhaustive rule, browser, accessibility, device, storage-failure or match-sequence coverage. Select additional authorized checks according to the affected behavior and current Working Agreements.
 
 Keep implementation tests and technical evidence in GitHub; maintain approvals, accepted limitations and work-item evidence references in Jira.
+
+### IDS-205 R15 remaining ESLint and formatting findings
+
+The remaining code findings are addressed through explicit event handling, keyboard-accessible information controls, React state ownership, event timestamp creation in interaction handlers, equivalent CSV formula-prefix detection, and removal of unused historical fixture helpers. The two file-specific JSX accessibility rule options retain the named focusable player scroll region and the explicit point-history list role needed when WebKit removes list styling. Both rules remain enabled and all other lint rules remain unchanged. The formatting baseline is retired using the existing Prettier configuration for its exact file inventory. The IDS-146 browser fixtures share the existing synthetic storage isolation, synchronous mount and cleanup, run-result reporting and set-point fixture creation. The file-specific flushSync exception follows the extracted helper. Each original case and its expected result remain in its original harness.

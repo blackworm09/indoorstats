@@ -358,8 +358,8 @@ export function impactReport(state: GameState, set: number | null): Impact {
   const pc = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}%`;
 
   // Score + result
-  let own = 0,
-    opponent = 0,
+  let own: number,
+    opponent: number,
     result: Impact['result'] = 'open';
   if (set !== null) {
     const done = state.setHistory[set - 1];
@@ -383,12 +383,12 @@ export function impactReport(state: GameState, set: number | null): Impact {
     if (Math.max(own, opponent) >= 3) result = own > opponent ? 'won' : 'lost';
   }
   // Point difference over rallies in scope
-  let won = 0,
-    lost = 0;
+  const rallyPoints = { own: 0, opponent: 0 };
   s.events.forEach((e) => {
-    if (e.kind === 'point' && !e.manual) e.team === 'own' ? won++ : lost++;
-    if (e.kind === 'stat' && e.point) e.point === 'own' ? won++ : lost++;
+    if (e.kind === 'point' && !e.manual) rallyPoints[e.team === 'own' ? 'own' : 'opponent']++;
+    if (e.kind === 'stat' && e.point) rallyPoints[e.point === 'own' ? 'own' : 'opponent']++;
   });
+  const { own: won, opponent: lost } = rallyPoints;
 
   const attacks = st.filter((e) => e.skill === 'attack');
   const team = effOf(attacks);
@@ -488,8 +488,7 @@ export function impactReport(state: GameState, set: number | null): Impact {
     }
   }
   // Crunch time from 20 (10 in set 5), gap ≤ 2, counted on the score before each point
-  let cWon = 0,
-    cLost = 0;
+  const crunchPoints = { own: 0, opponent: 0 };
   const sc: Record<number, { own: number; opponent: number }> = {};
   s.events.forEach((e) => {
     const winner = e.kind === 'point' ? e.team : e.kind === 'stat' ? e.point : null;
@@ -501,9 +500,10 @@ export function impactReport(state: GameState, set: number | null): Impact {
     if (!winner) return;
     const from = e.set === 5 ? 10 : 20;
     if (!(e.kind === 'point' && e.manual) && Math.max(x.own, x.opponent) >= from && Math.abs(x.own - x.opponent) <= 2)
-      winner === 'own' ? cWon++ : cLost++;
+      crunchPoints[winner === 'own' ? 'own' : 'opponent']++;
     x[winner]++;
   });
+  const { own: cWon, opponent: cLost } = crunchPoints;
   const cN = cWon + cLost;
   if (cN >= R.crunchMin) {
     if (cLost / cN >= R.crunchShare)

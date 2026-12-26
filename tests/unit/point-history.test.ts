@@ -25,7 +25,19 @@ describe('recentSetHistory (IDS-98)', () => {
     ];
 
     expect(recentSetHistory(events, 2).map(({ id }) => id)).toEqual([
-      'cutoff-timeout', 'p2', 'p3', 'p4', 'p5', 'interleaved-timeout', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'latest-timeout',
+      'cutoff-timeout',
+      'p2',
+      'p3',
+      'p4',
+      'p5',
+      'interleaved-timeout',
+      'p6',
+      'p7',
+      'p8',
+      'p9',
+      'p10',
+      'p11',
+      'latest-timeout',
     ]);
     expect(recentSetHistory(events, 3)).toEqual([]);
   });
@@ -47,29 +59,44 @@ describe('recentSetHistory (IDS-98)', () => {
   it('maps the event winner, localized labels and direct errors', () => {
     const serveError: StatEvent = { ...serveAce, id: 'own-serve-error', code: '=', grade: 'minus', point: 'opponent' };
     const events: MatchEvent[] = [
-      serveAce, { ...point('opponent-ace', 'opponent'), reason: 'opp_ace' },
-      attack('own-attack', 'kill', 'own'), { ...point('opponent-attack', 'opponent'), reason: 'opp_attack_point' },
-      { ...point('own-block', 'own'), reason: 'opp_blocked' }, attack('opponent-block', 'blk', 'opponent'),
-      { ...point('opponent-serve-error', 'own'), reason: 'opp_serve_error' }, serveError,
-      { ...point('opponent-attack-error', 'own'), reason: 'opp_attack_error' }, attack('own-attack-error', 'err', 'opponent'),
-      { ...point('their-fault', 'own'), reason: 'other' }, { ...point('our-fault', 'opponent'), reason: 'other' },
+      serveAce,
+      { ...point('opponent-ace', 'opponent'), reason: 'opp_ace' },
+      attack('own-attack', 'kill', 'own'),
+      { ...point('opponent-attack', 'opponent'), reason: 'opp_attack_point' },
+      { ...point('own-block', 'own'), reason: 'opp_blocked' },
+      attack('opponent-block', 'blk', 'opponent'),
+      { ...point('opponent-serve-error', 'own'), reason: 'opp_serve_error' },
+      serveError,
+      { ...point('opponent-attack-error', 'own'), reason: 'opp_attack_error' },
+      attack('own-attack-error', 'err', 'opponent'),
+      { ...point('their-fault', 'own'), reason: 'other' },
+      { ...point('our-fault', 'opponent'), reason: 'other' },
       { ...point('own-unforced-error', 'opponent'), reason: 'own_error' },
     ];
-    const markers = (batch: MatchEvent[]) => recentSetHistory(batch, 1)
-      .filter(entry => entry.kind === 'point')
-      .map(({ team, cause }) => {
-        const marker = cause && pointHistoryCauses[cause];
-        return [team, marker?.de, marker?.en, marker?.directError];
-      });
+    const markers = (batch: MatchEvent[]) =>
+      recentSetHistory(batch, 1)
+        .filter((entry) => entry.kind === 'point')
+        .map(({ team, cause }) => {
+          const marker = cause && pointHistoryCauses[cause];
+          return [team, marker?.de, marker?.en, marker?.directError];
+        });
 
     expect(markers(events.slice(0, 7))).toEqual([
-      ['own', 'Ass', 'Ace', false], ['opponent', 'Ass', 'Ace', false],
-      ['own', 'Ang', 'Kill', false], ['opponent', 'Ang', 'Kill', false],
-      ['own', 'Blk', 'Blk', false], ['opponent', 'Blk', 'Blk', false], ['own', 'Fehl.', 'Err', true],
+      ['own', 'Ass', 'Ace', false],
+      ['opponent', 'Ass', 'Ace', false],
+      ['own', 'Ang', 'Kill', false],
+      ['opponent', 'Ang', 'Kill', false],
+      ['own', 'Blk', 'Blk', false],
+      ['opponent', 'Blk', 'Blk', false],
+      ['own', 'Fehl.', 'Err', true],
     ]);
     expect(markers(events.slice(7))).toEqual([
-      ['opponent', 'Fehl.', 'Err', true], ['own', 'Fehl.', 'Err', true], ['opponent', 'Fehl.', 'Err', true],
-      ['own', 'Fehl.', 'Err', true], ['opponent', 'Fehl.', 'Err', true], ['opponent', 'Fehl.', 'Err', true],
+      ['opponent', 'Fehl.', 'Err', true],
+      ['own', 'Fehl.', 'Err', true],
+      ['opponent', 'Fehl.', 'Err', true],
+      ['own', 'Fehl.', 'Err', true],
+      ['opponent', 'Fehl.', 'Err', true],
+      ['opponent', 'Fehl.', 'Err', true],
     ]);
   });
 

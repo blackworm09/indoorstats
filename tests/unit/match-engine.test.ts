@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { courtState } from '../../src/court';
 import {
-  appendMatchEvent, applyOpponentEvent, applyTimeout, chooseFirstServe, commitRally,
-  countTimeouts, finishSet, reopenSet, substitution, updatePending,
+  appendMatchEvent,
+  applyOpponentEvent,
+  applyTimeout,
+  chooseFirstServe,
+  commitRally,
+  countTimeouts,
+  finishSet,
+  reopenSet,
+  substitution,
+  updatePending,
 } from '../../src/domain/match/matchEngine';
 import type { GameState, OppAttackEvent, OppSubEvent, PendingRally, Player, TimeoutEvent } from '../../src/types';
 import { makeGame, point } from '../fixtures/game';
@@ -10,7 +18,12 @@ import { makeGame, point } from '../fixtures/game';
 // IDS-156: characterize the App transitions with explicit synthetic inputs.
 const event = { ...point('new-point', 'own'), rallyId: 'rally' };
 const pending: PendingRally = {
-  id: 'rally', set: 1, step: 'our_attack', servingTeam: 'own', actions: [], history: [],
+  id: 'rally',
+  set: 1,
+  step: 'our_attack',
+  servingTeam: 'own',
+  actions: [],
+  history: [],
 };
 const timeout: TimeoutEvent = { kind: 'timeout', id: 'timeout', set: 1, team: 'own', timestamp: 3000 };
 
@@ -29,7 +42,9 @@ describe('Live match transitions', () => {
     expect(committed.lastRally?.pending).toBe(pending);
     expect(commitRally(committed, [point('single', 'own')], undefined, pending).lastRally).toBeNull();
     expect(commitRally(committed, [event], event.rallyId).lastRally).toBeNull();
-    expect(commitRally({ ...open, setHistory: [{ own: 25, opponent: 21 }] }, [event], event.rallyId, pending).lastRally?.set).toBe(2);
+    expect(
+      commitRally({ ...open, setHistory: [{ own: 25, opponent: 21 }] }, [event], event.rallyId, pending).lastRally?.set,
+    ).toBe(2);
   });
 
   it('selects first serve only with a lineup and preserves other sets and events', () => {
@@ -42,10 +57,13 @@ describe('Live match transitions', () => {
   });
 
   it('validates timeouts against the latest set, team limit, and match result', () => {
-    const before = { ...makeGame([
-      { ...timeout, id: 'other-team', team: 'opponent' },
-      { ...timeout, id: 'other-set', set: 2 },
-    ]), pending };
+    const before = {
+      ...makeGame([
+        { ...timeout, id: 'other-team', team: 'opponent' },
+        { ...timeout, id: 'other-set', set: 2 },
+      ]),
+      pending,
+    };
     const first = applyTimeout(before, timeout);
     const second = applyTimeout(first, { ...timeout, id: 'timeout-2' });
     expect(countTimeouts(second.events, 1, 'own')).toBe(2);
@@ -67,48 +85,86 @@ describe('Live match transitions', () => {
     const secondLibero: Player = { id: 'M', name: 'M', number: '9', role: 'libero' };
     const roster = [...base.players, bench, libero, secondLibero];
     const current = {
-      ...base, players: roster, activeRosterIds: roster.map(p => p.id),
+      ...base,
+      players: roster,
+      activeRosterIds: roster.map((p) => p.id),
       lineups: { 1: { ...base.lineups[1], liberoId: 'L', liberoReplaces: ['F'] } },
     };
     const court = courtState(current, 1);
     expect(court.display).toEqual(['A', 'B', 'C', 'D', 'E', 'L']);
     expect(substitution(current, 1, roster, court, 'B', 'A')).toBeNull();
     // F is off court for the libero: she comes back and is substituted in the same interruption.
-    expect(substitution(current, 1, roster, court, 'G', 'F')).toEqual({ inPlayer: bench, outPlayer: base.players[5], counts: true });
+    expect(substitution(current, 1, roster, court, 'G', 'F')).toEqual({
+      inPlayer: bench,
+      outPlayer: base.players[5],
+      counts: true,
+    });
     expect(substitution(current, 1, roster, court, 'L', 'F')).toBeNull();
     expect(substitution(current, 1, roster, court, 'L', 'A')).toBeNull();
     expect(substitution(current, 1, roster, court, 'G', 'A')).toEqual({
-      inPlayer: bench, outPlayer: base.players[0], counts: true,
+      inPlayer: bench,
+      outPlayer: base.players[0],
+      counts: true,
     });
     expect(substitution(current, 1, roster, court, 'M', 'L')).toEqual({
-      inPlayer: secondLibero, outPlayer: libero, counts: false,
+      inPlayer: secondLibero,
+      outPlayer: libero,
+      counts: false,
     });
     expect(substitution({ ...current, activeRosterIds: undefined }, 1, roster, court, 'L', 'A')?.counts).toBe(false);
     const swapped = appendMatchEvent(current, {
-      kind: 'sub', id: 'libero-swap', set: 1, inId: 'M', outId: 'L', counts: false, timestamp: 3100,
+      kind: 'sub',
+      id: 'libero-swap',
+      set: 1,
+      inId: 'M',
+      outId: 'L',
+      counts: false,
+      timestamp: 3100,
     });
     const subbed = appendMatchEvent(swapped, {
-      kind: 'sub', id: 'substitution', set: 1, inId: 'G', outId: 'A', counts: true, timestamp: 3200,
+      kind: 'sub',
+      id: 'substitution',
+      set: 1,
+      inId: 'G',
+      outId: 'A',
+      counts: true,
+      timestamp: 3200,
     });
     const rotated = appendMatchEvent(subbed, { kind: 'rotate', id: 'rotation', set: 1, delta: 1, timestamp: 3300 });
     expect(courtState(rotated, 1)).toMatchObject({
-      positions: ['B', 'C', 'D', 'E', 'F', 'G'], display: ['B', 'C', 'D', 'E', 'M', 'G'],
+      positions: ['B', 'C', 'D', 'E', 'F', 'G'],
+      display: ['B', 'C', 'D', 'E', 'M', 'G'],
     });
-    expect(rotated.events.map(e => e.id)).toEqual(['libero-swap', 'substitution', 'rotation']);
+    expect(rotated.events.map((e) => e.id)).toEqual(['libero-swap', 'substitution', 'rotation']);
     expect(current.events).toEqual([]);
   });
 
   it('limits legacy number correction to the matching unknown slot and set', () => {
     const unknown: OppAttackEvent = {
-      kind: 'oppAttack', id: 'attack', rallyId: 'old', set: 1, slot: 1,
-      num: '?', cat: 'OH', rot: 1, code: 'play', timestamp: 1500,
+      kind: 'oppAttack',
+      id: 'attack',
+      rallyId: 'old',
+      set: 1,
+      slot: 1,
+      num: '?',
+      cat: 'OH',
+      rot: 1,
+      code: 'play',
+      timestamp: 1500,
     };
     const known = { ...unknown, id: 'known', num: '19' };
     const otherSet = { ...unknown, id: 'other-set', set: 2 };
     const otherSlot = { ...unknown, id: 'other-slot', slot: 2 };
     const before = makeGame([unknown, known, otherSet, otherSlot]);
     const correction: OppSubEvent = {
-      kind: 'oppSub', id: 'correction', set: 1, slot: 1, num: '22', role: 'OH', fix: true, timestamp: 2000,
+      kind: 'oppSub',
+      id: 'correction',
+      set: 1,
+      slot: 1,
+      num: '22',
+      role: 'OH',
+      fix: true,
+      timestamp: 2000,
     };
     const corrected = applyOpponentEvent(before, correction);
     expect(corrected.events).toEqual([{ ...unknown, num: '22' }, known, otherSet, otherSlot, correction]);
@@ -129,9 +185,13 @@ function atScore(own: number, opponent: number, history: GameState['setHistory']
     ...Array.from({ length: opponent }, (_, i) => point(`opp-${i}`, 'opponent', set)),
   ]);
   return {
-    ...state, matchId: 'synthetic', setHistory: history,
-    sets: { own: history.filter(result => result.own > result.opponent).length,
-      opponent: history.filter(result => result.opponent > result.own).length },
+    ...state,
+    matchId: 'synthetic',
+    setHistory: history,
+    sets: {
+      own: history.filter((result) => result.own > result.opponent).length,
+      opponent: history.filter((result) => result.opponent > result.own).length,
+    },
     lineups: { [set]: state.lineups[1] },
   };
 }
@@ -139,11 +199,16 @@ function atScore(own: number, opponent: number, history: GameState['setHistory']
 describe('Set completion candidates', () => {
   const first = { matchId: 'synthetic', set: 1 };
   const firstFour = [
-    { own: 25, opponent: 23 }, { own: 20, opponent: 25 },
-    { own: 25, opponent: 20 }, { own: 23, opponent: 25 },
+    { own: 25, opponent: 23 },
+    { own: 20, opponent: 25 },
+    { own: 25, opponent: 20 },
+    { own: 23, opponent: 25 },
   ];
 
-  it.each([[25, 23], [28, 26]])('automatically completes %i:%i with a two-point lead', (own, opponent) => {
+  it.each([
+    [25, 23],
+    [28, 26],
+  ])('automatically completes %i:%i with a two-point lead', (own, opponent) => {
     const score = { own, opponent };
     const state = { ...atScore(own, opponent), pending };
     const next = finishSet(state, 'own', first, score, false);
@@ -163,7 +228,9 @@ describe('Set completion candidates', () => {
     const early = atScore(10, 8);
     expect(finishSet(early, 'opponent', first, { own: 10, opponent: 8 }, true)).toBe(early);
     expect(finishSet(early, 'own', { ...first, matchId: 'other' }, { own: 10, opponent: 8 }, true)).toBe(early);
-    expect(finishSet(early, 'own', first, { own: 10, opponent: 8 }, true).setHistory).toEqual([{ own: 10, opponent: 8 }]);
+    expect(finishSet(early, 'own', first, { own: 10, opponent: 8 }, true).setHistory).toEqual([
+      { own: 10, opponent: 8 },
+    ]);
   });
 
   it('finishes at 13:15 in set five and reopens without deleting the deciding points', () => {

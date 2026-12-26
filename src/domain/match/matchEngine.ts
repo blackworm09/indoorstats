@@ -13,7 +13,16 @@ import type { GameState, LiberoEvent, MatchEvent, PendingRally, Player, TeamSide
 type HistoryFailure = 'opponent-capture' | 'inactive-player';
 type HistoryResult = GameState | HistoryFailure;
 
-const SIDE_KINDS: MatchEvent['kind'][] = ['sub', 'libero', 'rotate', 'timeout', 'oppSub', 'oppRotate', 'oppLibero', 'oppLight'];
+const SIDE_KINDS: MatchEvent['kind'][] = [
+  'sub',
+  'libero',
+  'rotate',
+  'timeout',
+  'oppSub',
+  'oppRotate',
+  'oppLibero',
+  'oppLight',
+];
 
 function lastEventIndex(events: readonly MatchEvent[], set: number): number {
   for (let i = events.length - 1; i >= 0; i--) {
@@ -36,26 +45,29 @@ export function canBack(state: GameState): boolean {
 // Back restores one step, or reopens the last point at its final rating.
 export function back(state: GameState, roster: readonly Player[]): HistoryResult {
   const snapshot = state.lastRally?.pending;
-  if (!state.pending && snapshot?.actions.some(e => e.kind === 'stat' && !roster.some(p => p.id === e.playerId))) {
+  if (!state.pending && snapshot?.actions.some((e) => e.kind === 'stat' && !roster.some((p) => p.id === e.playerId))) {
     return 'inactive-player';
   }
   const set = currentSetNumber(state);
   const pending = state.pending?.set === set ? state.pending : null;
   if (pending && pending.history.length > 0) {
     const entry = pending.history[pending.history.length - 1];
-    return { ...state, pending: {
-      ...pending,
-      step: entry.step,
-      actions: pending.actions.slice(0, entry.actionCount),
-      trail: (pending.trail ?? []).slice(0, entry.trailCount ?? 0),
-      history: pending.history.slice(0, -1),
-    } };
+    return {
+      ...state,
+      pending: {
+        ...pending,
+        step: entry.step,
+        actions: pending.actions.slice(0, entry.actionCount),
+        trail: (pending.trail ?? []).slice(0, entry.trailCount ?? 0),
+        history: pending.history.slice(0, -1),
+      },
+    };
   }
   const last = rallyToReopen(state, set);
   if (!last) return state;
   const candidate = {
     ...state,
-    events: state.events.filter(e => e.rallyId !== last.rallyId),
+    events: state.events.filter((e) => e.rallyId !== last.rallyId),
     pending: last.pending,
     lastRally: null,
   };
@@ -86,7 +98,7 @@ function undoCandidate(state: GameState): GameState {
       : state;
   }
   const events = last.rallyId
-    ? state.events.filter(e => e.rallyId !== last.rallyId)
+    ? state.events.filter((e) => e.rallyId !== last.rallyId)
     : state.events.filter((_, i) => i !== lastIndex);
   const side = SIDE_KINDS.includes(last.kind);
   return { ...state, events, pending: side ? pending : null, lastRally: side ? state.lastRally : null };
@@ -119,29 +131,40 @@ export function changeLibero(
   event: { id: string; timestamp: number },
 ): GameState | null {
   if (state.pending?.set === set && (state.pending.actions.length > 0 || state.pending.history.length > 0)) return null;
-  const isLibero = (id: string) => roster.some(p => p.id === id && p.role === 'libero');
+  const isLibero = (id: string) => roster.some((p) => p.id === id && p.role === 'libero');
   const { liberoId, libero2Id } = next;
   if (liberoId ? !isLibero(liberoId) : libero2Id) return null;
   if (libero2Id && (!isLibero(libero2Id) || libero2Id === liberoId)) return null;
   const replaces = liberoId ? [...new Set(next.replaces)] : [];
-  if (liberoId && (replaces.length < 1 || replaces.length > 2 || replaces.some(id => !court.positions.includes(id)))) return null;
+  if (liberoId && (replaces.length < 1 || replaces.length > 2 || replaces.some((id) => !court.positions.includes(id))))
+    return null;
   return appendWithLiberoRest(state, { kind: 'libero', ...event, set, liberoId, libero2Id, replaces });
 }
 
 export function applyOpponentEvent(state: GameState, event: MatchEvent): GameState {
-  if (state.oppRoster?.length && !validOpponentRosterEvent(oppCourt(state, event.set), state.oppRoster, event)) return state;
+  if (state.oppRoster?.length && !validOpponentRosterEvent(oppCourt(state, event.set), state.oppRoster, event))
+    return state;
   // Legacy number corrections also resolve unknown attacks for that slot in this set.
-  const events = event.kind === 'oppSub' && event.fix
-    ? state.events.map(e => e.kind === 'oppAttack' && e.set === event.set && e.slot === event.slot && e.num === '?'
-      ? { ...e, num: event.num }
-      : e)
-    : state.events;
-  if (event.kind === 'oppSub' || event.kind === 'oppLibero') return appendOpponentWithLiberoRest({ ...state, events }, event);
+  const events =
+    event.kind === 'oppSub' && event.fix
+      ? state.events.map((e) =>
+          e.kind === 'oppAttack' && e.set === event.set && e.slot === event.slot && e.num === '?'
+            ? { ...e, num: event.num }
+            : e,
+        )
+      : state.events;
+  if (event.kind === 'oppSub' || event.kind === 'oppLibero')
+    return appendOpponentWithLiberoRest({ ...state, events }, event);
   return { ...state, events: [...events, event] };
 }
 
 // IDS-161: before the first rally this is the starting rotation. Later it only counts from now on.
-export function observeOpponentRotation(state: GameState, set: number, rotation: number | null, event: { id: string; timestamp: number }): GameState {
+export function observeOpponentRotation(
+  state: GameState,
+  set: number,
+  rotation: number | null,
+  event: { id: string; timestamp: number },
+): GameState {
   if (rotation !== null && !isRotation(rotation)) return state;
   if (!currentSetHasPlay(state)) return withOpponentStart(state, set, rotation);
   const { current } = lightRotationTrack(state, set);
@@ -150,19 +173,33 @@ export function observeOpponentRotation(state: GameState, set: number, rotation:
 }
 
 // On and off are the same step: their setter moves to the opposite position.
-export function toggleOpponentDoubleSwitch(state: GameState, set: number, event: { id: string; timestamp: number }): GameState {
+export function toggleOpponentDoubleSwitch(
+  state: GameState,
+  set: number,
+  event: { id: string; timestamp: number },
+): GameState {
   const { current } = lightRotationTrack(state, set);
   if (current.rotation === null || !currentSetHasPlay(state)) return state;
-  return appendMatchEvent(state, { kind: 'oppLight', ...event, set, rotation: oppositeRotation(current.rotation), double: !current.double });
+  return appendMatchEvent(state, {
+    kind: 'oppLight',
+    ...event,
+    set,
+    rotation: oppositeRotation(current.rotation),
+    double: !current.double,
+  });
 }
 
 export function countTimeouts(events: readonly MatchEvent[], set: number, team: TeamSide): number {
-  return events.filter(e => e.set === set && e.kind === 'timeout' && e.team === team).length;
+  return events.filter((e) => e.set === set && e.kind === 'timeout' && e.team === team).length;
 }
 
 export function applyTimeout(state: GameState, event: TimeoutEvent): GameState {
-  if (currentSetNumber(state) !== event.set || isMatchOver(state.sets)
-    || countTimeouts(state.events, event.set, event.team) >= TIMEOUTS_PER_SET) return state;
+  if (
+    currentSetNumber(state) !== event.set ||
+    isMatchOver(state.sets) ||
+    countTimeouts(state.events, event.set, event.team) >= TIMEOUTS_PER_SET
+  )
+    return state;
   return appendMatchEvent(state, event);
 }
 
@@ -174,8 +211,8 @@ export function substitution(
   inId: string,
   outId: string,
 ) {
-  const inPlayer = roster.find(p => p.id === inId);
-  const outPlayer = roster.find(p => p.id === outId);
+  const inPlayer = roster.find((p) => p.id === inId);
+  const outPlayer = roster.find((p) => p.id === outId);
   if (!inPlayer || !outPlayer || inId === outId) return null;
   const counts = inPlayer.role !== 'libero' && outPlayer.role !== 'libero';
   if (state.activeRosterIds !== undefined) {
@@ -201,7 +238,12 @@ export function commitRally(
   };
 }
 
-export function correctScore(state: GameState, team: TeamSide, delta: 1 | -1, event: { id: string; timestamp: number }): GameState {
+export function correctScore(
+  state: GameState,
+  team: TeamSide,
+  delta: 1 | -1,
+  event: { id: string; timestamp: number },
+): GameState {
   const set = currentSetNumber(state);
   if (isMatchOver(state.sets) || !state.lineups[set]?.firstServe) return state;
   const score = scoreForSet(state.events, set);
@@ -209,7 +251,12 @@ export function correctScore(state: GameState, team: TeamSide, delta: 1 | -1, ev
   if (getSetEndWinner(score, set, false)) return state;
   // IDS-138: both corrections adjust only the score and discard the unfinished draft.
   if (delta === 1) return commitRally(state, [{ kind: 'point', ...event, set, team, manual: true }], undefined);
-  return { ...state, events: [...state.events, { kind: 'scoreCorrection', ...event, set, team }], pending: null, lastRally: null };
+  return {
+    ...state,
+    events: [...state.events, { kind: 'scoreCorrection', ...event, set, team }],
+    pending: null,
+    lastRally: null,
+  };
 }
 
 export function updatePending(state: GameState, pending: PendingRally | null): GameState {
@@ -218,9 +265,7 @@ export function updatePending(state: GameState, pending: PendingRally | null): G
 
 export function chooseFirstServe(state: GameState, set: number, team: TeamSide): GameState {
   const lineup = state.lineups?.[set];
-  return lineup
-    ? { ...state, lineups: { ...state.lineups, [set]: { ...lineup, firstServe: team } } }
-    : state;
+  return lineup ? { ...state, lineups: { ...state.lineups, [set]: { ...lineup, firstServe: team } } } : state;
 }
 
 export function finishSet(
