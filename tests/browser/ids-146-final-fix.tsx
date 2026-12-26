@@ -154,7 +154,7 @@ async function main() {
         );
     }
     function quickClose(lang: 'en' | 'de') {
-      return 'div[class~="z-[150]"] button[aria-label="' + (lang === 'de' ? 'Schließen' : 'Close') + '"]';
+      return 'div[class~="z-150"] button[aria-label="' + (lang === 'de' ? 'Schließen' : 'Close') + '"]';
     }
     function pausedQuick(before: GameState, fromAnalysis = false): GameState {
       const selection = {
@@ -466,7 +466,7 @@ async function main() {
         await start(lang, pausedQuick(before));
         await resume();
         expect(visible(quickClose(lang)), 'Quick fixture missing');
-        click('div[class~="z-[150]"] [data-pause-home]');
+        click('div[class~="z-150"] [data-pause-home]');
         await tick();
         await settle();
         expect(visible('[data-home]'), 'Quick Home failed');

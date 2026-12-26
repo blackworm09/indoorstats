@@ -21,7 +21,7 @@ export function ConfirmDialog({
   return (
     <AnimatePresence>
       {confirmState && (
-        <div {...confirmBackdrop} className="fixed inset-0 z-[300] flex items-center justify-center p-6 bg-black/80">
+        <div {...confirmBackdrop} className="fixed inset-0 z-300 flex items-center justify-center p-6 bg-black/80">
           <motion.div
             ref={confirmDialog}
             role="dialog"
@@ -43,14 +43,14 @@ export function ConfirmDialog({
               {confirmState.confirmLabel !== 'OK' && (
                 <button
                   onClick={cancelConfirm}
-                  className="flex-1 h-12 border border-line font-display font-bold uppercase text-sm tracking-[0.1em] rounded-lg"
+                  className="flex-1 h-12 border border-line font-display font-bold uppercase text-sm tracking-widest rounded-lg"
                 >
                   {t('Cancel')}
                 </button>
               )}
               <button
                 onClick={() => onConfirm(confirmState)}
-                className="flex-1 h-12 bg-ink text-[#0D0F12] font-display font-bold uppercase text-sm tracking-[0.1em] rounded-lg"
+                className="flex-1 h-12 bg-ink text-background font-display font-bold uppercase text-sm tracking-widest rounded-lg"
               >
                 {confirmState.confirmLabel}
               </button>
@@ -72,7 +72,7 @@ export function SettingsDialog({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-[100] bg-black/80 grid place-items-center p-5">
+    <div className="fixed inset-0 z-100 bg-black/80 grid place-items-center p-5">
       <div
         role="dialog"
         aria-modal="true"

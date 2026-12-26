@@ -115,7 +115,7 @@ export function OpponentLightCourt({
           </button>
           <span
             data-light-rotation
-            className="flex-1 text-center font-display text-lg font-bold tracking-[0.08em] text-secondary"
+            className="flex-1 text-center font-display text-lg font-bold tracking-label-wide text-secondary"
           >
             <span className="sr-only">{t('Opponent')} </span>R{current.rotation}
           </span>

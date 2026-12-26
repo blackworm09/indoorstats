@@ -8,14 +8,14 @@ const ACCENT = {
   own: {
     text: 'text-primary',
     frame: 'border border-primary/50 text-primary',
-    selected: 'border-[1.5px] border-primary',
+    selected: 'border-emphasis border-primary',
     soft: 'bg-primary/10',
     expected: 'bg-primary/25',
   },
   opponent: {
     text: 'text-secondary',
     frame: 'border border-secondary/50 text-secondary',
-    selected: 'border-[1.5px] border-secondary',
+    selected: 'border-emphasis border-secondary',
     soft: 'bg-secondary/10',
     expected: 'bg-secondary/25',
   },
@@ -60,7 +60,7 @@ export function CourtBar({
         onClick={onLineup}
         aria-label={`${t(own ? 'Our team' : 'Their team')} ${rotation}`}
         data-opp-rotation={own ? undefined : true}
-        className={`${BUTTON} ${frame} px-1 sm:px-2 text-sm sm:text-lg tracking-[0.04em] sm:tracking-[0.08em] uppercase whitespace-nowrap`}
+        className={`${BUTTON} ${frame} px-1 sm:px-2 text-sm sm:text-lg tracking-label-compact sm:tracking-label-wide uppercase whitespace-nowrap`}
       >
         <span data-rotation={own ? true : undefined} data-light-rotation={light ? true : undefined}>
           {rotation}
@@ -83,7 +83,7 @@ export function CourtBar({
 }
 
 export const courtChipClass = (team: TeamSide) =>
-  `${BUTTON} ${ACCENT[team].frame} px-2 sm:px-3 text-xs tracking-[0.04em] sm:tracking-[0.08em] uppercase whitespace-nowrap`;
+  `${BUTTON} ${ACCENT[team].frame} px-2 sm:px-3 text-xs tracking-label-compact sm:tracking-label-wide uppercase whitespace-nowrap`;
 
 // heated = the tile carries the attack-share background, so selection and text need the lighter tones
 export function courtTileClass({
@@ -106,7 +106,7 @@ export function courtTileClass({
   const a = ACCENT[team];
   const border = selected
     ? heated
-      ? 'border-[1.5px] border-[#D9C2FF]'
+      ? 'border-emphasis border-[#D9C2FF]'
       : a.selected
     : libero
       ? 'border border-dashed border-mute'
@@ -117,7 +117,7 @@ export function courtTileClass({
   return `h-[76px] xl:h-[88px] rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 transition-none select-none ${border} ${background} ${dim}`;
 }
 
-const SMALL = 'font-display text-[11px] leading-none tracking-[0.1em] whitespace-nowrap';
+const SMALL = 'font-display text-caption leading-none tracking-widest whitespace-nowrap';
 
 export function CourtTileText({
   team,

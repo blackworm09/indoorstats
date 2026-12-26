@@ -28,7 +28,7 @@ export function Bench({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-1.5">
-        <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t('Bench')}</span>
+        <span className="font-display text-xs font-bold tracking-display-wide uppercase text-mute">{t('Bench')}</span>
         {note && (
           <span role="status" className="text-sm text-mute">
             {note}
@@ -47,7 +47,7 @@ export function Bench({
               onClick={() => onPick(i.key)}
               data-bench-player={i.key}
               data-preselected={i.eligible && i.key === preselected ? '1' : undefined}
-              className={`flex min-h-11 min-w-0 items-center justify-between gap-1.5 rounded-lg px-2.5 text-left sm:px-3 ${i.eligible && i.key === preselected ? (team === 'own' ? 'border-[1.5px] border-primary bg-primary/10' : 'border-[1.5px] border-secondary bg-secondary/10') : 'border border-line'} ${active && !i.eligible ? 'opacity-30' : ''}`}
+              className={`flex min-h-11 min-w-0 items-center justify-between gap-1.5 rounded-lg px-2.5 text-left sm:px-3 ${i.eligible && i.key === preselected ? (team === 'own' ? 'border-emphasis border-primary bg-primary/10' : 'border-emphasis border-secondary bg-secondary/10') : 'border border-line'} ${active && !i.eligible ? 'opacity-30' : ''}`}
             >
               <span className="truncate">{i.text}</span> <span className="text-sm text-mute">{i.role}</span>
             </button>

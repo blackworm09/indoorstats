@@ -70,8 +70,8 @@ export function LiberoPicker({
   const covers = (!playing && firstReplaces) || replaces;
   const on =
     team === 'own'
-      ? 'border-[1.5px] border-primary bg-primary/10 text-primary'
-      : 'border-[1.5px] border-secondary bg-secondary/10 text-secondary';
+      ? 'border-emphasis border-primary bg-primary/10 text-primary'
+      : 'border-emphasis border-secondary bg-secondary/10 text-secondary';
   const apply = (next: LiberoSetup) => {
     if (!covers.length) {
       setDraft(next);
@@ -198,7 +198,7 @@ export function LiberoPicker({
 }
 
 const Label = ({ children }: { children?: ReactNode }) => (
-  <span className="font-display text-xs font-bold uppercase tracking-[0.12em] text-mute">{children}</span>
+  <span className="font-display text-xs font-bold uppercase tracking-display text-mute">{children}</span>
 );
 
 function Row({ label, phase, children }: { label?: string; phase?: LiberoPhase; children: ReactNode }) {
@@ -208,6 +208,38 @@ function Row({ label, phase, children }: { label?: string; phase?: LiberoPhase; 
         <Label>{label}</Label>
       </div>
       <div className="col-span-2 grid grid-cols-2 gap-2.5">{children}</div>
+    </div>
+  );
+}
+
+/** The two phase buttons are shared by own and opponent lineup setup. */
+export function LiberoPhaseButtons({
+  team,
+  phase,
+  onPick,
+}: {
+  team: TeamSide;
+  phase: LiberoPhase | null;
+  onPick: (phase: LiberoPhase) => void;
+}) {
+  const active = team === 'own' ? 'border-primary bg-primary/10' : 'border-secondary bg-secondary/10';
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {(['def', 'rec'] as const).map((role) => (
+        <button
+          key={role}
+          type="button"
+          onClick={() => onPick(role)}
+          data-libero-role={role}
+          aria-pressed={phase === role}
+          className={
+            'h-14 rounded-lg border font-display text-lg font-bold uppercase ' +
+            (phase === role ? active : 'border-line')
+          }
+        >
+          {t(role === 'rec' ? 'Receive' : 'Defence')}
+        </button>
+      ))}
     </div>
   );
 }

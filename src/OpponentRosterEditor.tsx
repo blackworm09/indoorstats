@@ -129,7 +129,7 @@ export function OpponentMatchRoster({
     setRoster(draft.roster, selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id]);
   };
   return (
-    <div className="fixed inset-0 z-[125] bg-background text-ink flex flex-col" data-opponent-roster>
+    <div className="fixed inset-0 z-125 bg-background text-ink flex flex-col" data-opponent-roster>
       <header className="shrink-0 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 sm:px-8">
         <h1
           id="opponent-roster-title"

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { calculateStats } from '../../src/matchStats';
+import { calculateStats, countedSetIds } from '../../src/matchStats';
 import { attack, attackSample, makeGame, point } from '../fixtures/game';
-import type { OppAttackEvent } from '../../src/types';
+import type { OppAttackEvent, StatEvent } from '../../src/types';
 
 // IDS-41 T04: 5 kills, 2 negative, 3 neutral attempts.
 describe('attack statistics', () => {
@@ -86,4 +86,30 @@ describe('set and player statistics boundaries', () => {
     expect(total.players.find((p) => p.player.id === 'B')?.attack.total).toBe(6);
     expect(total.opponent).toMatchObject({ opp_serve_error: 1, other_them: 0 });
   });
+});
+
+// IDS-119: positive first reception and the adjacent saved setter credit must both be present.
+it('counts only qualified receptions with a real matching setter credit', () => {
+  const rally = (id: string, code: StatEvent['code'], credited = true) => {
+    const hit = { ...attack(id + '-hit', 'kill'), rallyId: id, playerId: 'B' };
+    const pass: StatEvent = {
+      ...hit,
+      id: id + '-pass',
+      skill: 'pass',
+      playerId: credited ? 'B' : 'A',
+      code,
+      grade: 'plus',
+      point: null,
+    };
+    const credit: StatEvent = { ...hit, id: id + '-set', skill: 'set', playerId: 'A' };
+    return credited ? [pass, credit, hit] : [pass, hit];
+  };
+  const state = makeGame([
+    ...rally('top', '#'),
+    ...rally('good', '+'),
+    ...rally('legacy', undefined),
+    ...rally('unqualified', '!'),
+    ...rally('uncredited', undefined, false),
+  ]);
+  expect(countedSetIds(state)).toEqual(new Set(['top-set', 'good-set', 'legacy-set']));
 });

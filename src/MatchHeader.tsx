@@ -108,7 +108,7 @@ export function MatchHeader({
               type="button"
               onClick={() => openTeam('own')}
               data-open-team="own"
-              className="min-h-11 w-[4.25rem] sm:w-20 shrink-0 rounded-lg border border-primary/50 px-1 font-display font-bold tracking-[0.08em] uppercase text-xs text-primary whitespace-nowrap"
+              className="min-h-11 w-17 sm:w-20 shrink-0 rounded-lg border border-primary/50 px-1 font-display font-bold tracking-label-wide uppercase text-xs text-primary whitespace-nowrap"
             >
               {t('Us')}
             </button>
@@ -125,7 +125,7 @@ export function MatchHeader({
               type="button"
               onClick={() => openTeam('opponent')}
               data-open-team="opponent"
-              className="min-h-11 w-[4.25rem] sm:w-20 shrink-0 rounded-lg border border-secondary/50 px-1 font-display font-bold tracking-[0.08em] uppercase text-xs text-secondary whitespace-nowrap"
+              className="min-h-11 w-17 sm:w-20 shrink-0 rounded-lg border border-secondary/50 px-1 font-display font-bold tracking-label-wide uppercase text-xs text-secondary whitespace-nowrap"
             >
               {t('Them')}
             </button>
@@ -133,7 +133,7 @@ export function MatchHeader({
           </>
         ) : (
           <>
-            <span className="font-display text-[11px] font-bold tracking-[0.14em] text-primary">{t('US')}</span>
+            <span className="font-display text-caption font-bold tracking-display-wide text-primary">{t('US')}</span>
             <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">
               {headerScore.own}
             </span>
@@ -141,11 +141,13 @@ export function MatchHeader({
             <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">
               {headerScore.opponent}
             </span>
-            <span className="font-display text-[11px] font-bold tracking-[0.14em] text-secondary">{t('THEM')}</span>
+            <span className="font-display text-caption font-bold tracking-display-wide text-secondary">
+              {t('THEM')}
+            </span>
           </>
         )}
         {view === 'report' && (
-          <span className="ml-2 whitespace-nowrap font-display text-[11px] font-semibold tracking-[0.12em] text-mute">
+          <span className="ml-2 whitespace-nowrap font-display text-caption font-semibold tracking-display text-mute">
             {analysisSet === null ? t('Match points') : t('Set {n}', { n: analysisSet })}
           </span>
         )}
@@ -184,7 +186,7 @@ export function MatchHeader({
                 onClick={() => callTimeout(team)}
                 disabled={matchOver || n >= TIMEOUTS_PER_SET}
                 aria-label={`${t('TO')} ${n}/${TIMEOUTS_PER_SET} ${t(team === 'own' ? 'Our timeout' : 'Their timeout')}`}
-                className={`h-9 px-2.5 rounded-md border font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-35 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}
+                className={`h-9 px-2.5 rounded-md border font-display font-bold tracking-widest uppercase text-xs whitespace-nowrap disabled:opacity-35 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}
               >
                 {t('TO')} {n}/{TIMEOUTS_PER_SET}
               </button>
@@ -194,7 +196,7 @@ export function MatchHeader({
             data-manual-end-set
             onClick={manualEndSet}
             disabled={matchOver}
-            className="h-9 px-2.5 rounded-md border border-line font-display font-bold tracking-[0.1em] uppercase text-xs whitespace-nowrap disabled:opacity-30"
+            className="h-9 px-2.5 rounded-md border border-line font-display font-bold tracking-widest uppercase text-xs whitespace-nowrap disabled:opacity-30"
           >
             {t('End set')}
           </button>

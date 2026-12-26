@@ -105,7 +105,7 @@ export function OppCourtTiles({
                 />
                 {expected && <span className="sr-only">{t('Expected receiver')}</span>}
                 {showStats && (
-                  <span className="font-display text-[11px] leading-none font-bold tracking-[0.02em] whitespace-nowrap flex gap-1.5">
+                  <span className="font-display text-caption leading-none font-bold tracking-[0.02em] whitespace-nowrap flex gap-1.5">
                     <span>{pct(share)}</span>
                     {l && l.n > 0 && (
                       <span className={effTone(oppEfficiency(l))}>
@@ -214,7 +214,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
           key={k}
           onClick={() => set(k)}
           data-opp-filter={k}
-          className={`h-8 px-2.5 font-display font-bold text-[11px] tracking-[0.08em] uppercase whitespace-nowrap ${v === k ? 'bg-ink text-[#0D0F12]' : 'text-mute'}`}
+          className={`h-8 px-2.5 font-display font-bold text-caption tracking-label-wide uppercase whitespace-nowrap ${v === k ? 'bg-ink text-background' : 'text-mute'}`}
         >
           {t(label)}
         </button>
@@ -245,7 +245,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
           setScope,
         )}
       </div>
-      <div className="font-display text-sm font-bold tracking-[0.12em] uppercase text-secondary mb-1">
+      <div className="font-display text-sm font-bold tracking-display uppercase text-secondary mb-1">
         {t('Their sets')} · R{rot}
       </div>
       {OPP_CATS.map((cat) => {
@@ -276,13 +276,13 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
           </div>
         );
       })}
-      <div className="font-display text-xs font-bold tracking-[0.12em] uppercase text-mute mt-4 mb-1">
+      <div className="font-display text-xs font-bold tracking-display uppercase text-mute mt-4 mb-1">
         {t('All rotations')}
       </div>
       <div className="grid grid-cols-[30px_repeat(4,minmax(0,1fr))] gap-x-3 px-1 pb-1">
         <span />
         {OPP_CATS.map((cat) => (
-          <span key={cat} className="font-display text-[11px] font-bold tracking-[0.1em] text-mute">
+          <span key={cat} className="font-display text-caption font-bold tracking-widest text-mute">
             {t(cat)}
           </span>
         ))}
@@ -300,7 +300,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
             <span className={`font-display text-sm font-bold ${r === rot ? 'text-secondary' : ''}`}>R{r}</span>
             {OPP_CATS.map((cat, i) => (
               <div key={cat} className="flex flex-col gap-0.5">
-                <div className="flex justify-between gap-1 font-display text-[11px] font-bold">
+                <div className="flex justify-between gap-1 font-display text-caption font-bold">
                   <span className="truncate">{numLabel(cat, r)}</span>
                   <span className={shares[i] === mx && b.total ? '' : 'text-mute'}>
                     {b.total ? pct(shares[i]) : ''}
@@ -318,7 +318,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
         );
       })}
       {/* Their passing: same table as Passing in Analysis, team in purple */}
-      <div className="font-display text-xs font-bold tracking-[0.12em] uppercase text-mute mt-5 mb-1.5">
+      <div className="font-display text-xs font-bold tracking-display uppercase text-mute mt-5 mb-1.5">
         {t('Their passing')}
       </div>
       {passes.length === 0 ? (
@@ -329,9 +329,9 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
           data-opp-pass
         >
           <span />
-          <span className="font-display text-[11px] font-bold tracking-[0.08em] text-mute text-right">N</span>
+          <span className="font-display text-caption font-bold tracking-label-wide text-mute text-right">N</span>
           {['Pos', 'Perf', 'Err'].map((h) => (
-            <span key={h} className="font-display text-[11px] font-bold tracking-[0.08em] text-mute text-right">
+            <span key={h} className="font-display text-caption font-bold tracking-label-wide text-mute text-right">
               {t(h)}
             </span>
           ))}

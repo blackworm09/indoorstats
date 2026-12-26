@@ -138,10 +138,8 @@ const selection = (v: unknown) =>
       typeof v.opponent.receiving === 'boolean' &&
       (v.opponent.slot === 'libero' || integer(v.opponent.slot, 0, 5))));
 
-// Draft input may be incomplete or contain duplicate/blank numbers. Validate shape, not match eligibility.
-export function isSetupDraft(v: unknown): v is SetupDraft {
+function setupMatchFields(v: Record<string, unknown>) {
   return (
-    object(v) &&
     text(v.id) &&
     !!v.id.trim() &&
     integer(v.step, 1, v.scouting === true ? 5 : 3) &&
@@ -151,19 +149,57 @@ export function isSetupDraft(v: unknown): v is SetupDraft {
     nullableText(v.manualOpponent) &&
     text(v.opponentChoice) &&
     text(v.newOpponentName) &&
-    text(v.acceptedNewName) &&
+    text(v.acceptedNewName)
+  );
+}
+
+function setupRosterFields(v: Record<string, unknown>) {
+  return (
     list(v.teamRoster, player) &&
     list(v.pool, player) &&
     list(v.selected, text) &&
     nullableText(v.nameDraft) &&
     oppRoster(v.opponent) &&
-    typeof v.opponentDirty === 'boolean' &&
+    typeof v.opponentDirty === 'boolean'
+  );
+}
+
+const preparationSide = (side: unknown) => side === 'overview' || side === 'own' || side === 'opponent';
+
+function setupEditorFields(v: Record<string, unknown>) {
+  return (
     optional(v.pendingOpponentLibero, player) &&
     optional(v.own, own) &&
     (v.step !== 5 || own(v.own)) &&
     optional(v.opponentEditor, opponent) &&
-    optional(v.preparationSide, (side) => side === 'overview' || side === 'own' || side === 'opponent')
+    optional(v.preparationSide, preparationSide)
   );
+}
+
+// Draft input may be incomplete or contain duplicate/blank numbers. Validate shape, not match eligibility.
+export function isSetupDraft(v: unknown): v is SetupDraft {
+  return object(v) && setupMatchFields(v) && setupRosterFields(v) && setupEditorFields(v);
+}
+
+function validLiveEditor(editor: unknown): boolean {
+  if (editor === undefined) return true;
+  if (!object(editor)) return false;
+  switch (editor.kind) {
+    case 'roster':
+      return liveRoster(editor.draft);
+    case 'own':
+      return own(editor.draft);
+    case 'opponent':
+      return opponent(editor.draft);
+    case 'opponent-setup':
+      return (
+        oppRoster(editor.roster) &&
+        optional(editor.lineup, opponent) &&
+        (editor.step === undefined || editor.step === 'roster' || (editor.step === 'lineup' && opponent(editor.lineup)))
+      );
+    default:
+      return false;
+  }
 }
 
 export function isResumeLocation(v: unknown): v is ResumeLocation {
@@ -174,34 +210,14 @@ export function isResumeLocation(v: unknown): v is ResumeLocation {
     case 'starting':
       return (
         object(v.draft) &&
-        (v.draft.side === 'overview' || v.draft.side === 'own' || v.draft.side === 'opponent') &&
+        preparationSide(v.draft.side) &&
         optional(v.draft.own, own) &&
         optional(v.draft.opponent, opponent)
       );
     case 'analysis':
       return analysis(v);
     case 'live':
-      if (!optional(v.selection, selection) || !optional(v.analysis, analysis)) return false;
-      if (v.editor === undefined) return true;
-      if (!object(v.editor)) return false;
-      switch (v.editor.kind) {
-        case 'roster':
-          return liveRoster(v.editor.draft);
-        case 'own':
-          return own(v.editor.draft);
-        case 'opponent':
-          return opponent(v.editor.draft);
-        case 'opponent-setup':
-          return (
-            oppRoster(v.editor.roster) &&
-            optional(v.editor.lineup, opponent) &&
-            (v.editor.step === undefined ||
-              v.editor.step === 'roster' ||
-              (v.editor.step === 'lineup' && opponent(v.editor.lineup)))
-          );
-        default:
-          return false;
-      }
+      return optional(v.selection, selection) && optional(v.analysis, analysis) && validLiveEditor(v.editor);
     default:
       return false;
   }

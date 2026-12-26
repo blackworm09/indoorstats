@@ -170,17 +170,7 @@ export function correctOpponentRoster(
   const num = (n: string) => numbers.get(n) ?? n;
   const libero = (l: OppLibero): OppLibero => ({ ...l, rec: num(l.rec), def: num(l.def) });
   const fix = <E extends MatchEvent>(e: E): E =>
-    e.kind === 'oppAttack'
-      ? { ...e, num: num(e.num) }
-      : e.kind === 'oppSub'
-        ? { ...e, num: num(e.num), role: roles.get(e.num) ?? e.role }
-        : e.kind === 'point' && e.oppNum !== undefined
-          ? { ...e, oppNum: num(e.oppNum) }
-          : e.kind === 'stat' && e.oppPassNum !== undefined
-            ? { ...e, oppPassNum: num(e.oppPassNum) }
-            : e.kind === 'oppLibero'
-              ? { ...e, libero: libero(e.libero) }
-              : e;
+    mapOpponentEventIdentity(e, num, (n, current) => roles.get(n) ?? current);
   const pending = (p: PendingRally): PendingRally => ({ ...p, actions: p.actions.map(fix) });
   return {
     ...state,
@@ -306,4 +296,67 @@ export function placeOpponentStarter(lineup: OppLineup, slot: number, number: st
   roles[slot] = role;
 
   return { ...lineup, nums, roles, libero };
+}
+
+export const defaultOppReplaces = (roles: OppRole[]) => {
+  const middles = roles
+    .map((r, i) => (r === 'MB' ? i : -1))
+    .filter((i) => i >= 0)
+    .slice(0, 2);
+  return middles.length ? middles : [2, 5];
+};
+
+/** Prepare the next opponent lineup and editor position without changing the existing draft. */
+export function prepareOpponentStarterSelection(
+  lineup: OppLineup,
+  slot: number | null,
+  number: string,
+  role: OppRole,
+  allowStarterSwap: boolean,
+  reapplyDefaults: boolean,
+) {
+  if (slot === null) return null;
+  const next = allowStarterSwap
+    ? placeOpponentStarter(lineup, slot, number, role)
+    : {
+        ...lineup,
+        nums: lineup.nums.map((n, i) => (i === slot ? number : n)),
+        roles: lineup.roles.map((r, i) => (i === slot ? role : r)),
+      };
+  if (!next) return null;
+  const restoredReplacements = reapplyDefaults && next.nums.every(Boolean);
+  const updated = restoredReplacements
+    ? { ...next, libero: { ...next.libero, replaces: defaultOppReplaces(next.roles) } }
+    : next;
+  let nextSlot: number | null = null;
+  for (let k = 1; k <= 6; k++) {
+    const i = (slot + k) % 6;
+    if (!next.nums[i]) {
+      nextSlot = i;
+      break;
+    }
+  }
+  return { lineup: updated, nextSlot, restoredReplacements };
+}
+
+/** Rewrite the stored opponent identity fields without changing unrelated event data. */
+export function mapOpponentEventIdentity<E extends MatchEvent>(
+  event: E,
+  number: (value: string) => string,
+  role: (number: string, current: OppRole) => OppRole,
+): E {
+  switch (event.kind) {
+    case 'oppAttack':
+      return { ...event, num: number(event.num) };
+    case 'oppSub':
+      return { ...event, num: number(event.num), role: role(event.num, event.role) };
+    case 'oppLibero':
+      return { ...event, libero: { ...event.libero, rec: number(event.libero.rec), def: number(event.libero.def) } };
+    case 'point':
+      return event.oppNum === undefined ? event : { ...event, oppNum: number(event.oppNum) };
+    case 'stat':
+      return event.oppPassNum === undefined ? event : { ...event, oppPassNum: number(event.oppPassNum) };
+    default:
+      return event;
+  }
 }

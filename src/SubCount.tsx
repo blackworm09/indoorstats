@@ -29,7 +29,7 @@ export function SubCount({ used, limit }: { used: number; limit: number }) {
     <span
       data-subs
       data-sub-tone={tone}
-      className={`inline-flex items-center whitespace-nowrap rounded-md border-[1.5px] py-1 font-display text-xs font-bold uppercase leading-none tracking-[0.1em] ${CLASS[tone]}`}
+      className={`inline-flex items-center whitespace-nowrap rounded-md border-emphasis py-1 font-display text-xs font-bold uppercase leading-none tracking-widest ${CLASS[tone]}`}
     >
       {t('Subs')} {used}/{limit}
     </span>

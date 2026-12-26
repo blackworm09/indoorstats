@@ -595,7 +595,7 @@ export default function RallyView({
                   }
                   onLong={holdOpponent}
                 />
-                <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">
+                <p className="text-caption text-mute font-display tracking-label-wide uppercase -mt-1">
                   {rally?.step === 'our_serve'
                     ? t('Tap the passer · hold for an unforced error')
                     : t('Tap the attacker · hold for an unforced error')}
@@ -642,7 +642,7 @@ export default function RallyView({
                     </div>
                   ))}
                 </div>
-                <p className="text-[11px] text-mute font-display tracking-[0.08em] uppercase -mt-1">
+                <p className="text-caption text-mute font-display tracking-label-wide uppercase -mt-1">
                   {t('Hold a player for an unforced error')}
                 </p>
               </>
@@ -654,13 +654,13 @@ export default function RallyView({
                   <div className="grid grid-cols-2 gap-3 w-full">
                     <button
                       onClick={() => onFirstServe('own')}
-                      className="h-28 rounded-xl bg-primary text-[#0D0F12] font-display font-bold tracking-[0.12em] uppercase text-2xl"
+                      className="h-28 rounded-xl bg-primary text-background font-display font-bold tracking-display uppercase text-2xl"
                     >
                       {t('We serve')}
                     </button>
                     <button
                       onClick={() => onFirstServe('opponent')}
-                      className="h-28 rounded-xl bg-secondary text-[#0D0F12] font-display font-bold tracking-[0.12em] uppercase text-2xl"
+                      className="h-28 rounded-xl bg-secondary text-background font-display font-bold tracking-display uppercase text-2xl"
                     >
                       {t('They serve')}
                     </button>
@@ -668,7 +668,7 @@ export default function RallyView({
                 ) : (
                   <button
                     onClick={onOpenLineup}
-                    className="h-20 px-10 rounded-xl bg-primary text-[#0D0F12] font-display font-bold tracking-[0.12em] uppercase text-xl"
+                    className="h-20 px-10 rounded-xl bg-primary text-background font-display font-bold tracking-display uppercase text-xl"
                   >
                     {t('Set lineup for set {n}', { n: setNum })}
                   </button>
@@ -678,18 +678,18 @@ export default function RallyView({
               <>
                 <div className="flex items-center gap-3 mt-1">
                   <h2
-                    className={`flex-1 font-display text-2xl xl:text-3xl font-bold tracking-[0.06em] uppercase leading-none ${own && rally.step !== 'our_serve' ? 'text-primary' : 'text-secondary'}`}
+                    className={`flex-1 font-display text-2xl xl:text-3xl font-bold tracking-label uppercase leading-none ${own && rally.step !== 'our_serve' ? 'text-primary' : 'text-secondary'}`}
                   >
                     {t(STEP_TITLE[rally.step])}
                   </h2>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 -mt-1 font-display text-[13px] font-semibold tracking-[0.1em] uppercase text-mute">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 -mt-1 font-display text-detail font-semibold tracking-widest uppercase text-mute">
                   {/* Back = last action. Right after a point it reopens that rally at its final rating */}
                   <button
                     onClick={onBack}
                     disabled={!canBack}
                     data-back
-                    className="h-8 px-3 mr-1 rounded-md border-[1.5px] border-ink text-ink font-display font-bold text-xs tracking-[0.1em] uppercase disabled:opacity-25 disabled:border-line disabled:text-mute"
+                    className="h-8 px-3 mr-1 rounded-md border-emphasis border-ink text-ink font-display font-bold text-xs tracking-widest uppercase disabled:opacity-25 disabled:border-line disabled:text-mute"
                   >
                     ← {t('Back')}
                   </button>
@@ -721,7 +721,7 @@ export default function RallyView({
                       <Scale items={OPP_ATTACK_SCALE} cols={5} disabled={false} onPick={rateOpp} />
                     )}
                     {needsPick && !selected && (
-                      <p className="mt-3 text-center font-display text-xs font-semibold tracking-[0.12em] uppercase text-mute">
+                      <p className="mt-3 text-center font-display text-xs font-semibold tracking-display uppercase text-mute">
                         {t('Tap the player on the court')}
                       </p>
                     )}
@@ -730,13 +730,13 @@ export default function RallyView({
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     onClick={theirFault}
-                    className="h-11 rounded-lg border border-line font-display font-bold tracking-[0.06em] uppercase text-sm px-1 leading-tight"
+                    className="h-11 rounded-lg border border-line font-display font-bold tracking-label uppercase text-sm px-1 leading-tight"
                   >
                     {t('Their fault')}
                   </button>
                   <button
                     onClick={ourFault}
-                    className="h-11 rounded-lg border border-line font-display font-bold tracking-[0.06em] uppercase text-sm px-1 leading-tight"
+                    className="h-11 rounded-lg border border-line font-display font-bold tracking-label uppercase text-sm px-1 leading-tight"
                   >
                     {t('Our fault')}
                   </button>
@@ -745,7 +745,7 @@ export default function RallyView({
                       <button
                         onClick={freeball}
                         data-freeball
-                        className={`w-full h-11 rounded-lg border-[1.5px] font-display font-bold tracking-[0.1em] uppercase text-sm ${rally.step === 'our_attack' ? 'border-primary text-primary' : 'border-secondary text-secondary'}`}
+                        className={`w-full h-11 rounded-lg border-emphasis font-display font-bold tracking-widest uppercase text-sm ${rally.step === 'our_attack' ? 'border-primary text-primary' : 'border-secondary text-secondary'}`}
                       >
                         {t('Freeball')}
                       </button>
@@ -768,7 +768,7 @@ export default function RallyView({
                       disabled={!selected}
                       data-code="="
                       data-serve-error
-                      className="h-11 rounded-lg border-[1.5px] border-[#C81E4E] text-[#FDA4AF] font-display font-bold tracking-[0.06em] uppercase text-sm px-1 leading-tight disabled:opacity-30"
+                      className="h-11 rounded-lg border-emphasis border-[#C81E4E] text-[#FDA4AF] font-display font-bold tracking-label uppercase text-sm px-1 leading-tight disabled:opacity-30"
                     >
                       {t('Service error')}
                     </button>
@@ -776,7 +776,7 @@ export default function RallyView({
                     <button
                       onClick={theirServiceError}
                       data-their-serve-error
-                      className="h-11 rounded-lg border-[1.5px] border-secondary text-secondary font-display font-bold tracking-[0.06em] uppercase text-sm px-1 leading-tight"
+                      className="h-11 rounded-lg border-emphasis border-secondary text-secondary font-display font-bold tracking-label uppercase text-sm px-1 leading-tight"
                     >
                       {t('Service error')}
                     </button>
@@ -905,7 +905,7 @@ function Scale<C extends RatingCode>({
                 {it.sym}
               </span>
               <span
-                className={`font-display font-bold uppercase text-center leading-tight px-1 ${cols === 3 ? 'text-[15px] tracking-[0.12em]' : 'text-[12px] lg:text-[13px] tracking-[0.02em]'}`}
+                className={`font-display font-bold uppercase text-center leading-tight px-1 ${cols === 3 ? 'text-[15px] tracking-display' : 'text-[12px] lg:text-detail tracking-[0.02em]'}`}
               >
                 {t(it.label)}
               </span>

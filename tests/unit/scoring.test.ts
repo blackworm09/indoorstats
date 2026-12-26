@@ -94,7 +94,14 @@ describe('IDS-172 C6a point winner contract', () => {
     const serve = { ...attack('serve', 'kill'), skill: 'serve', code: '+', rallyId: 'r' } as const;
     const own = { ...point('own', 'own'), rallyId: 'r' };
     const opponent = { ...point('opp', 'opponent'), rallyId: 'r' };
+    expect(suggestedServer([], 1)).toBeNull();
     expect(suggestedServer([serve, own], 1)).toBe('A');
+    const laterSet = [
+      { ...serve, id: 'later-serve', rallyId: 'later', set: 2, playerId: 'B' },
+      { ...own, id: 'later-point', rallyId: 'later', set: 2 },
+    ];
+    expect(suggestedServer([serve, own, ...laterSet], 1)).toBe('A');
+    expect(suggestedServer([serve, own, ...laterSet], 2)).toBe('B');
     expect(suggestedServer([serve, opponent], 1)).toBeNull();
     expect(suggestedServer([own], 1)).toBeNull();
     expect(suggestedServer([serve, point('legacy', 'own')], 1)).toBeNull();

@@ -44,16 +44,16 @@ function OppLiberoPanel({
       }}
       disabled={liberos !== undefined && liberos.length < (mode === 'two' ? 2 : mode === 'one' ? 1 : 0)}
       data-libmode={mode}
-      className={`flex-1 rounded-lg p-3 text-left flex flex-col gap-0.5 disabled:opacity-40 ${libero.mode === mode ? 'border-[1.5px] border-secondary' : 'border border-line'}`}
+      className={`flex-1 rounded-lg p-3 text-left flex flex-col gap-0.5 disabled:opacity-40 ${libero.mode === mode ? 'border-emphasis border-secondary' : 'border border-line'}`}
     >
-      <span className="font-display text-[11px] font-bold tracking-[0.14em] uppercase text-mute">{t(label)}</span>
+      <span className="font-display text-caption font-bold tracking-display-wide uppercase text-mute">{t(label)}</span>
       <span className="font-display text-lg font-bold uppercase leading-tight">{t(value)}</span>
     </button>
   );
   const numBtn = (f: 'rec' | 'def', label: string) => (
     <div className="flex items-center gap-2">
       {label && (
-        <span className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">{t(label)}</span>
+        <span className="font-display text-xs font-bold tracking-display-wide uppercase text-mute">{t(label)}</span>
       )}
       <button
         onClick={() => {
@@ -61,7 +61,7 @@ function OppLiberoPanel({
           setDraft('');
         }}
         data-libfield={f}
-        className={`h-12 min-w-[88px] px-4 rounded-lg font-display text-xl font-bold text-secondary ${field === f ? 'border-2 border-secondary' : 'border-[1.5px] border-secondary/50'}`}
+        className={`h-12 min-w-[88px] px-4 rounded-lg font-display text-xl font-bold text-secondary ${field === f ? 'border-2 border-secondary' : 'border-emphasis border-secondary/50'}`}
       >
         {libero[f] ? `#${libero[f]}` : '+'}
       </button>
@@ -99,7 +99,7 @@ function OppLiberoPanel({
                 key={s.slot}
                 onClick={() => toggle(s.slot)}
                 data-replace={s.slot}
-                className={`h-10 px-3 rounded-lg font-display text-sm font-bold ${libero.replaces.includes(s.slot) ? 'border-[1.5px] border-secondary text-secondary' : 'border border-line text-mute'}`}
+                className={`h-10 px-3 rounded-lg font-display text-sm font-bold ${libero.replaces.includes(s.slot) ? 'border-emphasis border-secondary text-secondary' : 'border border-line text-mute'}`}
               >
                 {s.label}
               </button>
@@ -158,7 +158,7 @@ export function OppSubSheet({
   return (
     <div
       role="presentation"
-      className="fixed inset-0 z-[150] flex items-end justify-center bg-black/70"
+      className="fixed inset-0 z-150 flex items-end justify-center bg-black/70"
       onClick={() => {
         if (Date.now() - openedAt.current > 500) onClose();
       }}
@@ -173,7 +173,7 @@ export function OppSubSheet({
       >
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="font-display text-2xl font-bold tracking-[0.04em] uppercase text-secondary">
+            <span className="font-display text-2xl font-bold tracking-label-compact uppercase text-secondary">
               {fix ? t('Number') : t('Opponent sub')}
             </span>
             <div className="flex items-center gap-2">
@@ -187,21 +187,21 @@ export function OppSubSheet({
             </div>
           </div>
           <div className="flex items-center gap-3 px-3.5 py-3 rounded-lg bg-card">
-            <span className="font-display text-xs font-bold tracking-[0.12em] uppercase text-mute">
+            <span className="font-display text-xs font-bold tracking-display uppercase text-mute">
               {fix ? `P${pos}` : t('Out')}
             </span>
             <span className="font-display text-3xl font-bold">#{c.nums[slot]}</span>
-            <span className="font-display text-sm font-bold tracking-[0.08em] text-mute">
+            <span className="font-display text-sm font-bold tracking-label-wide text-mute">
               P{pos} · {t(c.roles[slot])}
             </span>
           </div>
-          <span className="block font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">
+          <span className="block font-display text-xs font-bold tracking-display-wide uppercase text-mute">
             {t('Role')}
           </span>
           <RoleChips value={role} onPick={setRole} />
         </div>
         <div className="space-y-2">
-          <span className="block font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">
+          <span className="block font-display text-xs font-bold tracking-display-wide uppercase text-mute">
             {t('Number')}
           </span>
           <Keypad value={num} onChange={setNum} okLabel="OK" onOk={() => onDone(num, role, fix)} />
@@ -231,7 +231,7 @@ export function OppLiberoSheet({
   return (
     <div
       role="presentation"
-      className="fixed inset-0 z-[150] flex items-end justify-center bg-black/70"
+      className="fixed inset-0 z-150 flex items-end justify-center bg-black/70"
       onClick={onClose}
     >
       <motion.div
@@ -243,7 +243,7 @@ export function OppLiberoSheet({
         data-opp-libero
       >
         <div className="flex items-center justify-between">
-          <span className="font-display text-2xl font-bold tracking-[0.04em] uppercase">{t('Libero')}</span>
+          <span className="font-display text-2xl font-bold tracking-label-compact uppercase">{t('Libero')}</span>
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
@@ -267,7 +267,7 @@ export function OppLiberoSheet({
         <div className="flex gap-2">
           <button
             onClick={onClose}
-            className="w-36 h-14 rounded-lg border border-line font-display font-bold tracking-[0.12em] uppercase"
+            className="w-36 h-14 rounded-lg border border-line font-display font-bold tracking-display uppercase"
           >
             {t('Cancel')}
           </button>
@@ -275,7 +275,7 @@ export function OppLiberoSheet({
             onClick={() => onDone(lib)}
             disabled={roster !== undefined && !validOpponentLibero(lib, roster)}
             data-opp-libero-ok
-            className="flex-1 h-14 rounded-lg bg-secondary text-[#0D0F12] font-display text-lg font-bold tracking-[0.12em] uppercase disabled:opacity-35"
+            className="flex-1 h-14 rounded-lg bg-secondary text-background font-display text-lg font-bold tracking-display uppercase disabled:opacity-35"
           >
             {t('Apply')}
           </button>

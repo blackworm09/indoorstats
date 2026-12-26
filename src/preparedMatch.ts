@@ -4,6 +4,29 @@ import { validOpponentRoster } from './opponentRoster';
 import { validateRoster, validRosterIdentities } from './roster';
 import { validMatchDate } from './matchDate';
 
+function hasEmptyMatchScore(state: GameState) {
+  return (
+    Array.isArray(state.events) &&
+    !state.events.length &&
+    Array.isArray(state.setHistory) &&
+    !state.setHistory.length &&
+    !!state.sets &&
+    state.sets.own === 0 &&
+    state.sets.opponent === 0
+  );
+}
+
+function hasNoPreparedLineup(state: GameState) {
+  return (
+    state.pending === null &&
+    !state.lastRally &&
+    !!state.lineups &&
+    !Object.keys(state.lineups).length &&
+    !Object.keys(state.oppLineups ?? {}).length &&
+    !state.templateLineup
+  );
+}
+
 export function validPreparedMatch(state: GameState): boolean {
   if (
     !hasMatchShape(state) ||
@@ -11,19 +34,8 @@ export function validPreparedMatch(state: GameState): boolean {
     !state.teamId?.trim() ||
     !state.opponentName?.trim() ||
     !validMatchDate(state.matchDate) ||
-    !Array.isArray(state.events) ||
-    state.events.length ||
-    !Array.isArray(state.setHistory) ||
-    state.setHistory.length ||
-    !state.sets ||
-    state.sets.own !== 0 ||
-    state.sets.opponent !== 0 ||
-    state.pending !== null ||
-    state.lastRally ||
-    !state.lineups ||
-    Object.keys(state.lineups).length ||
-    Object.keys(state.oppLineups ?? {}).length ||
-    state.templateLineup
+    !hasEmptyMatchScore(state) ||
+    !hasNoPreparedLineup(state)
   )
     return false;
   if (

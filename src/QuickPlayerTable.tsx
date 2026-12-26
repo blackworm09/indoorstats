@@ -13,8 +13,8 @@ export const attackTone = (line?: EffLine) => {
   const value = line.eff;
   return `${value >= 0.25 ? 'text-good' : value < 0 ? 'text-bad' : ''} ${line.att < N_MIN ? 'opacity-55' : ''}`;
 };
-export const caption = 'font-display text-sm font-bold tracking-[0.08em] uppercase';
-export const groupHeading = 'font-display text-base font-bold tracking-[0.08em] uppercase';
+export const caption = 'font-display text-sm font-bold tracking-label-wide uppercase';
+export const groupHeading = 'font-display text-base font-bold tracking-label-wide uppercase';
 const playerGrid = '@2xl:grid-cols-[minmax(7rem,2fr)_repeat(10,minmax(0,1fr))] @2xl:gap-x-3';
 const playerDivider =
   '@2xl:relative @2xl:before:absolute @2xl:before:inset-y-0 @2xl:before:-left-1.5 @2xl:before:w-0.5 @2xl:before:-translate-x-1/2 @2xl:before:bg-ink/25 @2xl:before:pointer-events-none';
@@ -123,7 +123,7 @@ export function PlayerTable({ gameState, attacks, passes, serves, setters, balan
   return (
     <>
       {players.length ? (
-        <div role="region" className="max-h-[36rem] overflow-y-auto" tabIndex={0} aria-label={t('Players')}>
+        <div role="region" className="max-h-144 overflow-y-auto" tabIndex={0} aria-label={t('Players')}>
           <div role="table" aria-label={t('Players')}>
             <div role="rowgroup" className="sticky top-0 z-10 hidden bg-background @2xl:block">
               <div role="row" className={`grid ${playerGrid} text-center`}>

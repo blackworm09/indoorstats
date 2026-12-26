@@ -88,7 +88,7 @@ export function LiveMatchDialogs({
       {/* SET END MODAL */}
       <AnimatePresence>
         {view === 'track' && setEndWinner && (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-black/80">
+          <div className="fixed inset-0 z-200 flex items-center justify-center p-6 bg-black/80">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -100,11 +100,11 @@ export function LiveMatchDialogs({
               </div>
               <Trophy className={`w-10 h-10 mx-auto ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`} />
               <div>
-                <h3 className="font-display text-3xl font-bold uppercase tracking-[0.04em]">
+                <h3 className="font-display text-3xl font-bold uppercase tracking-label-compact">
                   {t('Set {n}', { n: setNum })} · {score.own}:{score.opponent}
                 </h3>
                 <p
-                  className={`font-display text-lg font-bold uppercase tracking-[0.08em] mt-1 ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`}
+                  className={`font-display text-lg font-bold uppercase tracking-label-wide mt-1 ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`}
                 >
                   {setEndWinner === 'own'
                     ? t('We win the set')
@@ -115,13 +115,13 @@ export function LiveMatchDialogs({
                 <button
                   data-set-end-confirm
                   onClick={() => closeSet(setEndWinner)}
-                  className="w-full h-14 bg-ink text-[#0D0F12] font-display font-bold uppercase tracking-[0.12em] text-lg rounded-lg"
+                  className="w-full h-14 bg-ink text-background font-display font-bold uppercase tracking-display text-lg rounded-lg"
                 >
                   {willFinishMatch(gameState.sets, setEndWinner) ? t('Finish match') : t('End set')}
                 </button>
                 <button
                   onClick={handleUndo}
-                  className="w-full h-12 border border-line font-display font-bold uppercase tracking-[0.1em] text-sm rounded-lg"
+                  className="w-full h-12 border border-line font-display font-bold uppercase tracking-widest text-sm rounded-lg"
                 >
                   {t('Undo last point')}
                 </button>

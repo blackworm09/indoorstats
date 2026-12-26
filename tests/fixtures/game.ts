@@ -72,3 +72,10 @@ export function pointsForSetScores(scores: GameState['setHistory']): PointEvent[
     ...Array.from({ length: score.opponent }, (_, j) => point('s' + (i + 1) + '-opp-' + j, 'opponent', i + 1)),
   ]);
 }
+
+export function setsFromHistory(history: GameState['setHistory']): GameState['sets'] {
+  return {
+    own: history.filter((s) => s.own > s.opponent).length,
+    opponent: history.filter((s) => s.opponent > s.own).length,
+  };
+}

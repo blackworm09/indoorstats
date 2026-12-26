@@ -66,8 +66,8 @@ function AlertsPanel({
   return (
     <div className={`flex flex-col p-4 lg:px-5 lg:py-4 min-h-0 ${showAll ? 'flex-1' : ''}`}>
       <div className="flex items-center gap-2 mb-2">
-        <span className="font-display text-sm font-bold tracking-[0.14em] uppercase">{t('Alerts')}</span>
-        <span className="font-display text-xs font-bold tracking-[0.1em] uppercase text-mute">· {now.length}</span>
+        <span className="font-display text-sm font-bold tracking-display-wide uppercase">{t('Alerts')}</span>
+        <span className="font-display text-xs font-bold tracking-widest uppercase text-mute">· {now.length}</span>
         <InfoDot
           light
           text={t(
@@ -80,7 +80,7 @@ function AlertsPanel({
           <button
             onClick={() => setMenu((m) => !m)}
             data-alert-filter
-            className="h-8 px-2.5 rounded-md border border-line font-display font-bold tracking-[0.08em] uppercase text-xs whitespace-nowrap"
+            className="h-8 px-2.5 rounded-md border border-line font-display font-bold tracking-label-wide uppercase text-xs whitespace-nowrap"
           >
             {t('Filter')}: {t(FILTER_LABEL[filter])} ▾
           </button>
@@ -93,7 +93,7 @@ function AlertsPanel({
                     setFilter(f);
                     setMenu(false);
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-md font-display font-bold tracking-[0.06em] uppercase text-sm ${filter === f ? 'text-ink bg-background' : ''}`}
+                  className={`w-full text-left px-3 py-2 rounded-md font-display font-bold tracking-label uppercase text-sm ${filter === f ? 'text-ink bg-background' : ''}`}
                 >
                   {t(FILTER_LABEL[f])}
                 </button>
@@ -104,7 +104,7 @@ function AlertsPanel({
         <button
           onClick={() => setShowAll((v) => !v)}
           data-alert-all
-          className={`h-8 px-2.5 rounded-md border font-display font-bold tracking-[0.08em] uppercase text-xs whitespace-nowrap ${showAll ? 'border-ink text-ink' : 'border-line'}`}
+          className={`h-8 px-2.5 rounded-md border font-display font-bold tracking-label-wide uppercase text-xs whitespace-nowrap ${showAll ? 'border-ink text-ink' : 'border-line'}`}
         >
           {showAll ? t('Top 3') : t('Show all')}
         </button>
@@ -114,7 +114,7 @@ function AlertsPanel({
         {shown.map((a) => (
           <div key={a.id} data-alert={a.id} className="flex gap-3 items-start py-2 border-t border-line">
             <span
-              className={`w-[70px] shrink-0 pt-0.5 font-display text-[11px] font-bold tracking-[0.1em] uppercase ${tagTone()}`}
+              className={`w-[70px] shrink-0 pt-0.5 font-display text-caption font-bold tracking-widest uppercase ${tagTone()}`}
             >
               {t(TAG_LABEL[alertCat(a.id)])}
             </span>
@@ -123,15 +123,15 @@ function AlertsPanel({
         ))}
         {showAll && log.length > 0 && (
           <>
-            <div className="pt-3 pb-1 font-display text-[11px] font-bold tracking-[0.14em] uppercase text-mute">
+            <div className="pt-3 pb-1 font-display text-caption font-bold tracking-display-wide uppercase text-mute">
               {t('Earlier')}
             </div>
             {log.map(({ key, item: a }) => (
               <div key={key} data-alert-log className="flex gap-3 items-start py-1.5 border-t border-line">
-                <span className="w-[70px] shrink-0 pt-0.5 font-display text-[11px] font-bold tracking-[0.06em] text-mute whitespace-nowrap">
+                <span className="w-[70px] shrink-0 pt-0.5 font-display text-caption font-bold tracking-label text-mute whitespace-nowrap">
                   {t('SET')} {a.set} · {a.own}:{a.opponent}
                 </span>
-                <span className="text-[13px] leading-snug text-mute">{a.text}</span>
+                <span className="text-detail leading-snug text-mute">{a.text}</span>
               </div>
             ))}
           </>
@@ -167,7 +167,7 @@ const toneOfStat = (e: StatEvent): Tone => {
 };
 
 // W-L next to the jersey number: grey, coloured from ±3
-function WL({ v, className = 'ml-1.5 text-[11px] align-[1px]' }: { v: number; className?: string }) {
+function WL({ v, className = 'ml-1.5 text-caption align-[1px]' }: { v: number; className?: string }) {
   const tone = v >= 3 ? 'text-good' : v <= -3 ? 'text-bad' : 'text-mute';
   return (
     <span data-wl={v} className={`font-display font-bold ${className} ${tone}`}>
@@ -183,7 +183,7 @@ function Dots({ list }: { list: StatEvent[] }) {
       {FORM_SLOTS.slice(0, FORM_N - last.length).map((slot) => (
         <span
           key={`empty-${slot}`}
-          className="w-[18px] h-[18px] rounded-full border-[1.5px] border-dashed border-[#2E333B]"
+          className="w-[18px] h-[18px] rounded-full border-emphasis border-dashed border-[#2E333B]"
         />
       ))}
       {last.map((e) => (
@@ -231,9 +231,9 @@ function StatsTable({
   const bench = activePlayers(gameState)
     .filter((p) => !display.includes(p.id))
     .sort((a, b) => num(a) - num(b));
-  const th = 'font-display text-[11px] font-bold tracking-[0.08em] text-mute text-right px-1.5 pb-1.5';
+  const th = 'font-display text-caption font-bold tracking-label-wide text-mute text-right px-1.5 pb-1.5';
   const grp =
-    'font-display text-[13px] font-bold tracking-[0.12em] uppercase text-ink text-center px-1.5 pb-0.5 border-l border-line';
+    'font-display text-detail font-bold tracking-display uppercase text-ink text-center px-1.5 pb-0.5 border-l border-line';
   const td = 'text-right px-1.5 py-[5px] font-display text-[15px] font-bold tabular-nums';
   const label = (p: Player) => p.number.trim() || p.name.trim().slice(0, 3).toUpperCase();
   const row = (p: Player, dim: boolean) => {
@@ -281,7 +281,7 @@ function StatsTable({
           key={m}
           onClick={() => pickMode(m)}
           data-statsmode={m}
-          className={`h-8 px-3 font-display font-bold text-xs tracking-[0.1em] uppercase ${mode === m ? (m === 'opp' ? 'bg-secondary text-[#0D0F12]' : 'bg-ink text-[#0D0F12]') : 'text-mute'}`}
+          className={`h-8 px-3 font-display font-bold text-xs tracking-widest uppercase ${mode === m ? (m === 'opp' ? 'bg-secondary text-background' : 'bg-ink text-background') : 'text-mute'}`}
         >
           {m === 'set' ? t('Set') : m === 'form' ? t('Form') : t('Opponent')}
         </button>
@@ -297,8 +297,8 @@ function StatsTable({
   return (
     <div className="flex-1 min-h-0 flex flex-col border-t border-line p-4 lg:px-5 lg:py-4">
       <div className="flex items-center gap-2 mb-1.5">
-        <span className="font-display text-sm font-bold tracking-[0.14em] uppercase">{t('Stats')}</span>
-        <span className="font-display text-xs font-bold tracking-[0.1em] uppercase text-mute truncate">
+        <span className="font-display text-sm font-bold tracking-display-wide uppercase">{t('Stats')}</span>
+        <span className="font-display text-xs font-bold tracking-widest uppercase text-mute truncate">
           {mode === 'set'
             ? `· ${t('Set')} ${setNum}`
             : mode === 'form'
@@ -354,7 +354,7 @@ function StatsTable({
                   <tr>
                     <td
                       colSpan={10}
-                      className="pt-2.5 pb-1 px-1.5 font-display text-[11px] font-bold tracking-[0.14em] uppercase text-mute border-t border-[#3A404A]"
+                      className="pt-2.5 pb-1 px-1.5 font-display text-caption font-bold tracking-display-wide uppercase text-mute border-t border-line-strong"
                     >
                       {t('Bench')}
                     </td>
@@ -391,7 +391,7 @@ function StatsTable({
                   ))}
                 </tbody>
               </table>
-              <div className="mt-3 font-display text-[11px] font-bold tracking-[0.06em] uppercase text-mute">
+              <div className="mt-3 font-display text-caption font-bold tracking-label uppercase text-mute">
                 {legend('poor', t('Error / blocked'))}
                 {legend('neu', t('In play'))}
                 {legend('good', t('Recycle'))}

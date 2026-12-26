@@ -116,6 +116,30 @@ describe('phase-first libero selection', () => {
     expect(html).not.toContain('data-libero-pick=');
     expect(html).toContain('#1 Player 1');
   });
+  it('keeps the other opponent libero locked only when a third candidate is available', () => {
+    const selected = { ...oppInitial, libero: { ...oppInitial.libero, def: '8' } };
+    const renderCandidates = (roster: Player[]) =>
+      renderToStaticMarkup(
+        createElement(OppLineupSheet, {
+          setNum: 1,
+          initial: selected,
+          roster,
+          onSave: () => {},
+          onClose: () => {},
+        }),
+      );
+    const two = renderCandidates(oppRoster);
+    const three = renderCandidates([...oppRoster, { id: 'p8', number: '9', name: '', role: 'libero' }]);
+    const buttonFor = (html: string, number: string) =>
+      html.match(new RegExp('<button[^>]*data-libero-pick="' + number + '"[^>]*>'))?.[0];
+    expect(buttonFor(two, '8')).toBeDefined();
+    expect(buttonFor(two, '8')).not.toContain('disabled=""');
+    expect(buttonFor(three, '8')).toContain('disabled=""');
+    expect(buttonFor(three, '7')).toBeDefined();
+    expect(buttonFor(three, '7')).not.toContain('disabled=""');
+    expect(buttonFor(three, '9')).toBeDefined();
+    expect(buttonFor(three, '9')).not.toContain('disabled=""');
+  });
   it('keeps the existing no-roster opponent number entry available', () => {
     const html = renderToStaticMarkup(
       createElement(OppLineupSheet, {

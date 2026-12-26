@@ -88,14 +88,14 @@ export function Home({
           {canResumeCurrent ? (
             <>
               <div
-                className="rounded-2xl border border-[#3A404A] bg-card p-6 flex flex-col sm:flex-row sm:items-center gap-5"
+                className="rounded-2xl border border-line-strong bg-card p-6 flex flex-col sm:flex-row sm:items-center gap-5"
                 data-resume
               >
                 <div className="flex-1 min-w-0">
-                  <div className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute">
+                  <div className="font-display text-xs font-bold tracking-display-wide uppercase text-mute">
                     {t(statusLabel[currentStatus])}
                   </div>
-                  <div className="font-display text-2xl lg:text-3xl font-bold tracking-[0.04em] uppercase mt-1 truncate">
+                  <div className="font-display text-2xl lg:text-3xl font-bold tracking-label-compact uppercase mt-1 truncate">
                     {state.teamName || t('Team')} <span className="text-mute">vs</span>{' '}
                     {state.opponentName || t('Opponent')}
                   </div>
@@ -106,7 +106,7 @@ export function Home({
                         <span className="text-mute"> : </span>
                         <span className="text-secondary">{state.sets.opponent}</span>
                       </span>
-                      <span className="font-display text-base font-bold tracking-[0.08em] uppercase text-mute">
+                      <span className="font-display text-base font-bold tracking-label-wide uppercase text-mute">
                         {t('Set')} {setNum} · {sc.own}:{sc.opponent}
                       </span>
                     </div>
@@ -117,7 +117,7 @@ export function Home({
                   onClick={onResume}
                   disabled={lifecycleBlocked}
                   data-resume-btn
-                  className="h-20 sm:w-64 rounded-xl bg-ink text-[#0D0F12] font-display text-2xl font-bold tracking-[0.12em] uppercase disabled:opacity-40"
+                  className="h-20 sm:w-64 rounded-xl bg-ink text-background font-display text-2xl font-bold tracking-display uppercase disabled:opacity-40"
                 >
                   {t('Resume')}
                 </button>
@@ -126,7 +126,7 @@ export function Home({
                 onClick={onNew}
                 disabled={lifecycleBlocked || !!creation}
                 data-new-match
-                className="self-start h-14 px-6 rounded-xl border border-line font-display text-lg font-bold tracking-[0.12em] uppercase"
+                className="self-start h-14 px-6 rounded-xl border border-line font-display text-lg font-bold tracking-display uppercase"
               >
                 {t('New match')}
               </button>
@@ -136,7 +136,7 @@ export function Home({
               onClick={onNew}
               disabled={lifecycleBlocked || !!creation}
               data-new-match
-              className="h-28 rounded-2xl bg-ink text-[#0D0F12] font-display text-3xl font-bold tracking-[0.12em] uppercase"
+              className="h-28 rounded-2xl bg-ink text-background font-display text-3xl font-bold tracking-display uppercase"
             >
               + {t('New match')}
             </button>
@@ -167,7 +167,7 @@ export function Home({
           </div>
           {rows.length > 0 && (
             <div>
-              <div className="font-display text-xs font-bold tracking-[0.14em] uppercase text-mute mb-2">
+              <div className="font-display text-xs font-bold tracking-display-wide uppercase text-mute mb-2">
                 {t('Recent matches')}
               </div>
               <ul>

@@ -10,10 +10,24 @@ export const THEIR_PASS_TO_SERVE: Record<string, ScaleCode> = {
   '#': '-',
 };
 
+const ATTACK_GRADES = new Map<RatingCode, Grade>([
+  ['kill', 'plus'],
+  ['err', 'minus'],
+  ['blk', 'minus'],
+]);
+const SERVE_GRADES = new Map<RatingCode, Grade>([
+  ['#', 'plus'],
+  ['=', 'minus'],
+]);
+const PASS_GRADES = new Map<RatingCode, Grade>([
+  ['#', 'plus'],
+  ['+', 'plus'],
+  ['=', 'minus'],
+  ['/', 'minus'],
+]);
+
 // Coarse grade for the existing reports (stage 4 replaces these with the full scale)
 export function gradeFor(skill: Skill, code: RatingCode): Grade {
-  if (skill === 'attack' || skill === 'set')
-    return code === 'kill' ? 'plus' : code === 'err' || code === 'blk' ? 'minus' : 'zero';
-  if (skill === 'serve') return code === '#' ? 'plus' : code === '=' ? 'minus' : 'zero';
-  return code === '#' || code === '+' ? 'plus' : code === '=' || code === '/' ? 'minus' : 'zero'; // pass
+  const grades = skill === 'attack' || skill === 'set' ? ATTACK_GRADES : skill === 'serve' ? SERVE_GRADES : PASS_GRADES;
+  return grades.get(code) ?? 'zero';
 }

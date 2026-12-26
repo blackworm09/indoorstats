@@ -27,7 +27,7 @@ export function LineupPlayerCard({
   const stateClasses = selected
     ? `border-2 ${border} ${selectedBackground}`
     : suggested
-      ? `border-[1.5px] ${border}`
+      ? `border-emphasis ${border}`
       : 'border border-line';
   return (
     <button
