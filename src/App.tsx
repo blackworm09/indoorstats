@@ -526,7 +526,7 @@ export default function App({
                   <div className="flex flex-wrap justify-center gap-2 mt-2">
                     <button
                       onClick={() => openLiveAnalysis()}
-                      className="h-14 px-6 rounded-lg bg-ink text-on-accent font-display font-bold uppercase tracking-display text-lg"
+                      className="h-14 px-6 rounded-lg bg-ink text-background font-display font-bold uppercase tracking-display text-lg"
                     >
                       {t('Analysis')}
                     </button>

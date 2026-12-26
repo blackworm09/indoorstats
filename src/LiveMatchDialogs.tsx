@@ -115,7 +115,7 @@ export function LiveMatchDialogs({
                 <button
                   data-set-end-confirm
                   onClick={() => closeSet(setEndWinner)}
-                  className="w-full h-14 bg-ink text-on-accent font-display font-bold uppercase tracking-display text-lg rounded-lg"
+                  className="w-full h-14 bg-ink text-background font-display font-bold uppercase tracking-display text-lg rounded-lg"
                 >
                   {willFinishMatch(gameState.sets, setEndWinner) ? t('Finish match') : t('End set')}
                 </button>

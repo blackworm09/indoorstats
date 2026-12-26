@@ -117,7 +117,7 @@ export function Home({
                   onClick={onResume}
                   disabled={lifecycleBlocked}
                   data-resume-btn
-                  className="h-20 sm:w-64 rounded-xl bg-ink text-on-accent font-display text-2xl font-bold tracking-display uppercase disabled:opacity-40"
+                  className="h-20 sm:w-64 rounded-xl bg-ink text-background font-display text-2xl font-bold tracking-display uppercase disabled:opacity-40"
                 >
                   {t('Resume')}
                 </button>
@@ -136,7 +136,7 @@ export function Home({
               onClick={onNew}
               disabled={lifecycleBlocked || !!creation}
               data-new-match
-              className="h-28 rounded-2xl bg-ink text-on-accent font-display text-3xl font-bold tracking-display uppercase"
+              className="h-28 rounded-2xl bg-ink text-background font-display text-3xl font-bold tracking-display uppercase"
             >
               + {t('New match')}
             </button>

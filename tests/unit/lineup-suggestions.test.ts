@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { OppLineupSheet } from '../../src/OppViews';
 import { suggestStartingRoles } from '../../src/lineupSuggestions';
 import { emptyOppLineup } from '../../src/opp';
-import { placeOpponentStarter, validOpponentLineup } from '../../src/opponentRoster';
+import { placeOpponentStarter, prepareOpponentStarterSelection, validOpponentLineup } from '../../src/opponentRoster';
 import type { OppRole, OpponentRosterPlayer } from '../../src/types';
 
 type Anchor = OppRole | undefined;
@@ -221,5 +221,35 @@ describe('IDS-146 RV-B05 safe opponent position changes', () => {
     };
 
     expect(placeOpponentStarter(duplicate, 0, '2', 'OH')).toBeNull();
+  });
+});
+
+describe('opponent lineup selection progression', () => {
+  it('keeps remaining slots in rotation order and restores defaults only after the lineup is complete', () => {
+    const lineup = {
+      ...emptyOppLineup(),
+      nums: ['', '2', '3', '4', '', '6'],
+      roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'] as OppRole[],
+      libero: { mode: 'one' as const, rec: '8', def: '', replaces: [] },
+    };
+    const first = prepareOpponentStarterSelection(lineup, 4, '5', 'OH', true, true);
+    expect(first?.nextSlot).toBe(0);
+    expect(first?.restoredReplacements).toBe(false);
+    expect(first?.lineup.libero.replaces).toEqual([]);
+    expect(lineup.nums[4]).toBe('');
+    const last = prepareOpponentStarterSelection(first!.lineup, 0, '1', 'S', true, true);
+    expect(last).toMatchObject({
+      nextSlot: null,
+      restoredReplacements: true,
+      lineup: { nums: ['1', '2', '3', '4', '5', '6'], libero: { replaces: [2, 5] } },
+    });
+    const manual = prepareOpponentStarterSelection(lineup, 0, '?', 'S', false, false);
+    expect(manual).toMatchObject({
+      nextSlot: 4,
+      restoredReplacements: false,
+      lineup: { nums: ['?', '2', '3', '4', '', '6'] },
+    });
+    expect(prepareOpponentStarterSelection(lineup, null, '1', 'S', true, false)).toBeNull();
+    expect(prepareOpponentStarterSelection(lineup, 0, '?', 'S', true, false)).toBeNull();
   });
 });

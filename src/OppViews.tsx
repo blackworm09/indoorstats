@@ -17,7 +17,8 @@ import {
   opponentCourtRole,
   opponentStartingOrdinals,
   validOpponentLineup,
-  placeOpponentStarter,
+  prepareOpponentStarterSelection,
+  defaultOppReplaces,
 } from './opponentRoster';
 import { buttonClass, MatchRosterLimitNotice } from './RosterEditor';
 import { toggleReplacedSlotByRow } from './liberoSelection';
@@ -33,14 +34,6 @@ import { Keypad, RoleChips } from './OpponentEditorControls';
 // from OpponentLiveDialogs or OpponentLiveViews, where they are defined.
 
 // ---------- Their lineup: one page, libero chosen below the court (IDS-130) ----------
-const defaultOppReplaces = (roles: OppRole[]) => {
-  const middles = roles
-    .map((r, i) => (r === 'MB' ? i : -1))
-    .filter((i) => i >= 0)
-    .slice(0, 2);
-  return middles.length ? middles : [2, 5];
-};
-
 export function OppLineupSheet({
   setNum,
   initial,
@@ -137,34 +130,12 @@ export function OppLineupSheet({
     }) ?? [];
   const others = candidates?.filter((p) => !suggested.includes(p)) ?? [];
   const put = (num: string, role = slot === null ? ('S' as OppRole) : lu.roles[slot]) => {
-    if (slot === null) return;
-    const next = allowStarterSwap
-      ? placeOpponentStarter(lu, slot, num, role)
-      : {
-          ...lu,
-          nums: lu.nums.map((n, i) => (i === slot ? num : n)),
-          roles: lu.roles.map((r, i) => (i === slot ? role : r)),
-        };
-
-    if (!next) return;
-
-    const { nums, roles } = next;
-    const restoreReplacements = reapplyLiberoDefaults && nums.every(Boolean);
-    if (restoreReplacements) setReapplyLiberoDefaults(false);
-
-    setLu({
-      ...next,
-      libero: restoreReplacements ? { ...next.libero, replaces: defaultOppReplaces(roles) } : next.libero,
-    });
+    const selection = prepareOpponentStarterSelection(lu, slot, num, role, allowStarterSwap, reapplyLiberoDefaults);
+    if (!selection) return;
+    if (selection.restoredReplacements) setReapplyLiberoDefaults(false);
+    setLu(selection.lineup);
     setDraft('');
-    for (let k = 1; k <= 6; k++) {
-      const i = (slot + k) % 6;
-      if (!nums[i]) {
-        setSlot(i);
-        return;
-      }
-    }
-    setSlot(null);
+    setSlot(selection.nextSlot);
   };
   const clearAll = () => {
     setReapplyLiberoDefaults(lib.mode !== 'none');
@@ -627,7 +598,7 @@ export function OppLineupSheet({
               onClick={() => canGo && onSave(lu)}
               disabled={!canGo}
               data-opp-go
-              className={`${setupTitle ? 'min-w-24 px-4' : 'flex-1'} h-14 rounded-lg bg-ink text-on-accent font-display text-lg font-bold tracking-display uppercase disabled:opacity-35`}
+              className={`${setupTitle ? 'min-w-24 px-4' : 'flex-1'} h-14 rounded-lg bg-ink text-background font-display text-lg font-bold tracking-display uppercase disabled:opacity-35`}
             >
               {filled < 6 ? `${t('Go')} · ${filled}/6` : t('Go')}
             </button>

@@ -725,7 +725,7 @@ export function LineupSheet({
               onClick={() => canGo && onSave(lineup, false)}
               disabled={!canGo}
               data-lineup-go
-              className={`flex-1 h-14 rounded-lg bg-ink text-on-accent font-display text-lg font-bold tracking-display uppercase disabled:opacity-35`}
+              className={`flex-1 h-14 rounded-lg bg-ink text-background font-display text-lg font-bold tracking-display uppercase disabled:opacity-35`}
             >
               {filled < 6 ? `${t('Go')} · ${filled}/6` : requiredOpponent ? t('Opponent starting lineup') : t('Go')}
             </button>

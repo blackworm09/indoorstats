@@ -57,7 +57,7 @@ export function Keypad({
           onClick={onOk}
           disabled={!value}
           data-key="ok"
-          className={`${key} border-secondary bg-secondary text-on-accent text-lg disabled:opacity-35`}
+          className={`${key} border-secondary bg-secondary text-background text-lg disabled:opacity-35`}
         >
           {okLabel}
         </button>

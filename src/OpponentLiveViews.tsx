@@ -214,7 +214,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
           key={k}
           onClick={() => set(k)}
           data-opp-filter={k}
-          className={`h-8 px-2.5 font-display font-bold text-caption tracking-label-wide uppercase whitespace-nowrap ${v === k ? 'bg-ink text-on-accent' : 'text-mute'}`}
+          className={`h-8 px-2.5 font-display font-bold text-caption tracking-label-wide uppercase whitespace-nowrap ${v === k ? 'bg-ink text-background' : 'text-mute'}`}
         >
           {t(label)}
         </button>

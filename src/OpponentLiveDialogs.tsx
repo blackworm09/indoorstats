@@ -275,7 +275,7 @@ export function OppLiberoSheet({
             onClick={() => onDone(lib)}
             disabled={roster !== undefined && !validOpponentLibero(lib, roster)}
             data-opp-libero-ok
-            className="flex-1 h-14 rounded-lg bg-secondary text-on-accent font-display text-lg font-bold tracking-display uppercase disabled:opacity-35"
+            className="flex-1 h-14 rounded-lg bg-secondary text-background font-display text-lg font-bold tracking-display uppercase disabled:opacity-35"
           >
             {t('Apply')}
           </button>

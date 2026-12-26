@@ -654,13 +654,13 @@ export default function RallyView({
                   <div className="grid grid-cols-2 gap-3 w-full">
                     <button
                       onClick={() => onFirstServe('own')}
-                      className="h-28 rounded-xl bg-primary text-on-accent font-display font-bold tracking-display uppercase text-2xl"
+                      className="h-28 rounded-xl bg-primary text-background font-display font-bold tracking-display uppercase text-2xl"
                     >
                       {t('We serve')}
                     </button>
                     <button
                       onClick={() => onFirstServe('opponent')}
-                      className="h-28 rounded-xl bg-secondary text-on-accent font-display font-bold tracking-display uppercase text-2xl"
+                      className="h-28 rounded-xl bg-secondary text-background font-display font-bold tracking-display uppercase text-2xl"
                     >
                       {t('They serve')}
                     </button>
@@ -668,7 +668,7 @@ export default function RallyView({
                 ) : (
                   <button
                     onClick={onOpenLineup}
-                    className="h-20 px-10 rounded-xl bg-primary text-on-accent font-display font-bold tracking-display uppercase text-xl"
+                    className="h-20 px-10 rounded-xl bg-primary text-background font-display font-bold tracking-display uppercase text-xl"
                   >
                     {t('Set lineup for set {n}', { n: setNum })}
                   </button>

@@ -281,7 +281,7 @@ function StatsTable({
           key={m}
           onClick={() => pickMode(m)}
           data-statsmode={m}
-          className={`h-8 px-3 font-display font-bold text-xs tracking-widest uppercase ${mode === m ? (m === 'opp' ? 'bg-secondary text-on-accent' : 'bg-ink text-on-accent') : 'text-mute'}`}
+          className={`h-8 px-3 font-display font-bold text-xs tracking-widest uppercase ${mode === m ? (m === 'opp' ? 'bg-secondary text-background' : 'bg-ink text-background') : 'text-mute'}`}
         >
           {m === 'set' ? t('Set') : m === 'form' ? t('Form') : t('Opponent')}
         </button>

@@ -86,7 +86,7 @@ export function LayoutControls({ layout }: { layout: Pick<Layout<string>, 'editi
       <button
         onClick={layout.toggle}
         data-layout-edit
-        className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-widest uppercase mr-2 ${layout.editing ? 'bg-ink text-on-accent border border-line' : 'border border-line text-ink'}`}
+        className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-widest uppercase mr-2 ${layout.editing ? 'bg-ink text-background border border-line' : 'border border-line text-ink'}`}
       >
         {layout.editing ? t('Done') : t('Edit layout')}
       </button>

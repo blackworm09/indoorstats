@@ -4,11 +4,11 @@ import type { AttackCode, RatingCode, ScaleCode } from '../../types';
 export type Tone = 'poor' | 'rose' | 'low' | 'neu' | 'good' | 'mid' | 'top';
 export const TONE_CLASS: Record<Tone, string> = {
   poor: 'bg-[#9F1239] text-white',
-  rose: 'bg-[#F43F5E] text-on-accent',
-  low: 'bg-[#FDA4AF] text-on-accent',
+  rose: 'bg-[#F43F5E] text-background',
+  low: 'bg-[#FDA4AF] text-background',
   neu: 'bg-[#262B33] text-[#F5F7FA]',
-  good: 'bg-[#6EE7B7] text-on-accent',
-  mid: 'bg-[#10B981] text-on-accent',
+  good: 'bg-[#6EE7B7] text-background',
+  mid: 'bg-[#10B981] text-background',
   top: 'bg-[#047857] text-white',
 };
 // Only tappable buttons get a border (lighter shade of the fill).

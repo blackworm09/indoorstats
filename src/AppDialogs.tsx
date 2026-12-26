@@ -50,7 +50,7 @@ export function ConfirmDialog({
               )}
               <button
                 onClick={() => onConfirm(confirmState)}
-                className="flex-1 h-12 bg-ink text-on-accent font-display font-bold uppercase text-sm tracking-widest rounded-lg"
+                className="flex-1 h-12 bg-ink text-background font-display font-bold uppercase text-sm tracking-widest rounded-lg"
               >
                 {confirmState.confirmLabel}
               </button>
