@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { GripVertical } from 'lucide-react';
+import type { ComponentProps, ReactNode } from 'react';
 import type { SetHint } from '../../domain/analysis/setDistribution';
 import { t } from '../../i18n';
 import { formatPercent as pct } from '../../shared/ui/formatPercent';
@@ -12,6 +13,8 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 const tone = (value: number | null, sample: number, good: number, bad: number) =>
   value === null || lowSample(sample) ? 'text-mute' : value >= good ? 'text-good' : value < bad ? 'text-bad' : '';
 
+const DRAG = { source: 'opacity-35', target: 'outline-2 outline-ink' } as const;
+
 export function Block({
   id,
   title,
@@ -19,6 +22,8 @@ export function Block({
   scope,
   span = '',
   onDetail,
+  handle,
+  drag,
   children,
 }: {
   id: string;
@@ -27,6 +32,8 @@ export function Block({
   scope?: string;
   span?: string;
   onDetail: () => void;
+  handle?: ComponentProps<'button'>; // set while the blocks can be moved
+  drag?: 'source' | 'target';
   children: ReactNode;
 }) {
   const heading = `block-${id}`;
@@ -34,21 +41,33 @@ export function Block({
     <section
       aria-labelledby={heading}
       data-block={id}
-      className={`@container min-w-0 flex flex-col gap-1.5 rounded-xl border border-line bg-surface px-4 pt-2.5 pb-3 @2xl/quick:min-h-74 ${span}`}
+      className={`@container min-w-0 flex flex-col gap-1.5 rounded-xl border border-line bg-surface px-4 pt-2.5 pb-3 @2xl/quick:min-h-74 ${span} ${drag ? DRAG[drag] : ''}`}
     >
       <div className="flex flex-wrap items-center gap-x-2.5">
         <h2 id={heading} className={`font-display font-bold uppercase tracking-label-wide ${TITLE[team]}`}>
           {t(title)}
         </h2>
         {scope && <span className="font-display text-detail font-bold uppercase text-mute">{scope}</span>}
-        <button
-          type="button"
-          onClick={onDetail}
-          aria-label={t('{title}: open detail', { title: t(title) })}
-          className="ml-auto min-h-11 shrink-0 px-1 font-display text-sm font-bold text-mute"
-        >
-          {t('Detail')} ›
-        </button>
+        {handle ? (
+          <button
+            type="button"
+            {...handle}
+            data-move={id}
+            aria-label={t('{title}: move', { title: t(title) })}
+            className="ml-auto flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg border border-line-strong text-ink"
+          >
+            <GripVertical className="size-5" aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onDetail}
+            aria-label={t('{title}: open detail', { title: t(title) })}
+            className="ml-auto min-h-11 shrink-0 px-1 font-display text-sm font-bold text-mute"
+          >
+            {t('Detail')} ›
+          </button>
+        )}
       </div>
       {children}
     </section>

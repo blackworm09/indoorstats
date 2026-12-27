@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 type Group = 'US' | 'THEM' | 'Both';
 const QUICK_BLOCKS = [
@@ -29,38 +29,73 @@ export function quickBlocks(scouted: boolean, choices: Choices) {
   }));
 }
 
+const IDS: readonly QuickBlockId[] = QUICK_BLOCKS.map(({ id }) => id);
 const KEY = 'indoorstats_quick_blocks';
+const ORDER_KEY = 'indoorstats_quick_order';
+
 export function readChoices(raw: string | null): Choices {
   try {
     const saved: unknown = JSON.parse(raw ?? 'null');
     if (!saved || typeof saved !== 'object') return {};
-    const known = new Set<string>(QUICK_BLOCKS.map(({ id }) => id));
     return Object.fromEntries(
-      Object.entries(saved).filter(([id, shown]) => known.has(id) && typeof shown === 'boolean'),
+      Object.entries(saved).filter(([id, shown]) => IDS.some((known) => known === id) && typeof shown === 'boolean'),
     );
   } catch {
     return {};
   }
 }
 
-/** The choice belongs to this device, not to the match. */
+/** The saved order. Unknown ids are dropped, missing blocks go to the end. */
+export function readOrder(raw: string | null): QuickBlockId[] {
+  try {
+    const saved: unknown = JSON.parse(raw ?? 'null');
+    if (!Array.isArray(saved)) return [...IDS];
+    return [...new Set([...saved.flatMap((id) => IDS.filter((known) => known === id)), ...IDS])];
+  } catch {
+    return [...IDS];
+  }
+}
+
+/** Puts a block where the target is now. Hidden blocks keep their place in between. */
+export function moveBlock(order: readonly QuickBlockId[], id: QuickBlockId, target: QuickBlockId): QuickBlockId[] {
+  const next = order.filter((item) => item !== id);
+  next.splice(order.indexOf(target), 0, id);
+  return next;
+}
+
+function load<T>(key: string, read: (raw: string | null) => T): T {
+  try {
+    return read(localStorage.getItem(key));
+  } catch {
+    return read(null);
+  }
+}
+function store(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* It still holds for this visit. */
+  }
+}
+
+/** Choice and order belong to this device, not to the match. */
 export function useQuickBlocks(scouted: boolean) {
-  const [choices, setChoices] = useState<Choices>(() => {
-    try {
-      return readChoices(localStorage.getItem(KEY));
-    } catch {
-      return {};
-    }
-  });
-  const blocks = quickBlocks(scouted, choices);
+  const [choices, setChoices] = useState(() => load(KEY, readChoices));
+  const [order, setOrder] = useState(() => load(ORDER_KEY, readOrder));
+  const blocks = useMemo(() => quickBlocks(scouted, choices), [scouted, choices]);
+  const visible = useMemo(
+    () => order.filter((id) => blocks.some((block) => block.id === id && block.shown)),
+    [order, blocks],
+  );
   const toggle = (id: QuickBlockId) => {
     const next = { ...choices, [id]: !blocks.find((block) => block.id === id)?.shown };
     setChoices(next);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      /* The choice still holds for this visit. */
-    }
+    store(KEY, next);
   };
-  return { blocks, toggle };
+  const move = (id: QuickBlockId, target: QuickBlockId) => {
+    const next = moveBlock(order, id, target);
+    setOrder(next);
+    store(ORDER_KEY, next);
+  };
+  return { blocks, visible, toggle, move };
 }

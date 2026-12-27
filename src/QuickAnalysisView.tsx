@@ -13,6 +13,7 @@ import {
   TheirAttack,
 } from './features/analysis/AnalysisBlocks';
 import { useQuickBlocks, type QuickBlockId } from './features/analysis/quickBlocks';
+import { useBlockDrag } from './features/analysis/useBlockDrag';
 import { quickData } from './features/analysis/quickData';
 import { SetHistory } from './features/analysis/SetHistory';
 import { t } from './i18n';
@@ -46,7 +47,8 @@ const control =
 /** IDS-213: Quick answers "what do I change now?". Every block leads to one decision. */
 export default function QuickAnalysisView({ gameState, setFilter, onSetFilter, selector, live, onDetail }: Props) {
   const data = useMemo(() => quickData(gameState, setFilter, live), [gameState, setFilter, live]);
-  const { blocks, toggle } = useQuickBlocks(data.scouted);
+  const { blocks, visible, toggle, move } = useQuickBlocks(data.scouted);
+  const { drag, handleProps } = useBlockDrag(visible, move);
   const [choosing, setChoosing] = useState(false);
   const sets = setFilter === null ? analysisSets(gameState) : [setFilter];
   const content: Record<QuickBlockId, ReactNode> = {
@@ -120,8 +122,8 @@ export default function QuickAnalysisView({ gameState, setFilter, onSetFilter, s
         </div>
       )}
       <div className="grid grid-cols-1 gap-3 @2xl/quick:grid-cols-2 @4xl/quick:grid-cols-3" data-quick-blocks>
-        {blocks
-          .filter(({ shown }) => shown)
+        {visible
+          .flatMap((id) => blocks.filter((block) => block.id === id))
           .map(({ id, title, group }) => (
             <Block
               key={id}
@@ -131,6 +133,8 @@ export default function QuickAnalysisView({ gameState, setFilter, onSetFilter, s
               span={SPAN[id]}
               scope={id === 'setter' && setFilter !== null ? t('Match') : undefined}
               onDetail={onDetail}
+              handle={choosing ? handleProps(id) : undefined}
+              drag={drag?.id === id ? 'source' : drag?.over === id ? 'target' : undefined}
             >
               {content[id]}
             </Block>

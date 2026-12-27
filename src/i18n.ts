@@ -685,5 +685,6 @@ const DE: Record<string, string> = {
   'No clear favorite': 'Keine klare Favoritin',
   'All rotations, # +': 'Alle Rotationen, # +',
   '{title}: open detail': '{title}: Detail öffnen',
+  '{title}: move': '{title}: verschieben',
   'Attacker unknown': 'Angreiferin unbekannt',
 };

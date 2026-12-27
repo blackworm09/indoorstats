@@ -2,7 +2,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import QuickAnalysisView from '../../src/QuickAnalysisView';
-import { quickBlocks, readChoices } from '../../src/features/analysis/quickBlocks';
+import { moveBlock, quickBlocks, readChoices, readOrder } from '../../src/features/analysis/quickBlocks';
+import { edgeScroll } from '../../src/features/analysis/useBlockDrag';
 import { quickData, setterView } from '../../src/features/analysis/quickData';
 import { recentSetHistory } from '../../src/recentSetHistory';
 import type { GameState, MatchEvent, OppAttackEvent, ScaleCode, StatEvent } from '../../src/types';
@@ -31,6 +32,39 @@ describe('IDS-213 quick blocks', () => {
       'team',
     ]);
     for (const raw of [null, '', '{', '7', '[]']) expect(readChoices(raw)).toEqual({});
+  });
+
+  it('restores a saved order and completes damaged ones', () => {
+    const standard = readOrder(null);
+    expect(standard).toHaveLength(12);
+    expect(readOrder('["team","first",7,"team","setter"]')).toEqual([
+      'team',
+      'setter',
+      ...standard.filter((id) => id !== 'team' && id !== 'setter'),
+    ]);
+    for (const raw of ['', '{', '7', '{}']) expect(readOrder(raw)).toEqual(standard);
+  });
+
+  it('puts a block in the place of the target, forwards and backwards', () => {
+    expect(moveBlock(['hitting', 'serving', 'setter', 'team'], 'hitting', 'setter')).toEqual([
+      'serving',
+      'setter',
+      'hitting',
+      'team',
+    ]);
+    expect(moveBlock(['hitting', 'serving', 'setter', 'team'], 'setter', 'hitting')).toEqual([
+      'setter',
+      'hitting',
+      'serving',
+      'team',
+    ]);
+  });
+
+  it('scrolls only while a block is held near the edge', () => {
+    expect(edgeScroll(400, 100, 800)).toBe(0);
+    expect(edgeScroll(110, 100, 800)).toBeLessThan(0);
+    expect(edgeScroll(790, 100, 800)).toBeGreaterThan(0);
+    expect(edgeScroll(5000, 100, 800)).toBe(14);
   });
 });
 

@@ -59,3 +59,49 @@ test('shows and hides blocks, remembers the choice and opens detail', async ({ i
   await page.getByRole('button', { name: 'Reception: open detail' }).click();
   await expect(page.locator('[data-nav="detail"]')).toHaveAttribute('aria-current', 'page');
 });
+
+test('moves blocks by dragging and by keyboard and remembers the order', async ({ isolatedPage: page }) => {
+  await openApp(page, syntheticMatch({ scouted: true, points: 30 }));
+  await resume(page);
+  await page.locator('[data-nav="quick"]').click();
+  await expect(page.locator('[data-move]')).toHaveCount(0);
+  await page.locator('[data-quick-choose]').click();
+
+  const grip = (id: string) => page.locator(`[data-move="${id}"]`);
+  const hold = async (id: string) => {
+    const box = (await grip(id).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+  };
+  await hold('setter');
+  await page.locator('[data-block="hitting"]').hover({ force: true });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  expect(await shown(page)).toEqual(['hitting', 'serving', 'setter', 'reception', 'history']);
+
+  await hold('setter');
+  await page.locator('[data-block="hitting"]').hover({ force: true });
+  await page.mouse.up();
+  expect(await shown(page)).toEqual(['setter', 'hitting', 'serving', 'reception', 'history']);
+
+  await grip('setter').press('ArrowRight');
+  await expect(grip('setter')).toBeFocused();
+  const moved = ['hitting', 'setter', 'serving', 'reception', 'history'];
+  expect(await shown(page)).toEqual(moved);
+
+  await page.reload();
+  await resume(page);
+  await page.locator('[data-nav="quick"]').click();
+  expect(await shown(page)).toEqual(moved);
+
+  // Phone: the first block reaches the end of the list because the page scrolls along.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('[data-quick-choose]').click();
+  await grip('hitting').scrollIntoViewIfNeeded();
+  await hold('hitting');
+  await page.mouse.move(195, 838, { steps: 5 });
+  await expect(page.locator('[data-block="history"]')).toBeInViewport({ ratio: 0.9 });
+  await page.locator('[data-block="history"]').hover({ force: true });
+  await page.mouse.up();
+  expect(await shown(page)).toEqual(['setter', 'serving', 'reception', 'history', 'hitting']);
+});
