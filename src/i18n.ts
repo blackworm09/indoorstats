@@ -61,8 +61,7 @@ const DE: Record<string, string> = {
     'Speichere zuerst den vollständigen Stammkader. Danach wählst du die Spielerinnen für dieses Spiel aus.',
   'Next · {target} · {team}': 'Weiter · {target} · {team}',
   'Back · {target} · {team}': 'Zurück · {target} · {team}',
-  '{n} opponent players selected. This roster exceeds {max} players.':
-    '{n} Gegnerinnen ausgewählt. Dieser Spieltagskader enthält mehr als {max} Spielerinnen.',
+  '{n} opponent players · over {max}': '{n} Gegnerinnen · über {max}',
   'Enter opponent manually': 'Gegner manuell eingeben',
   'Opponent lineup': 'Gegneraufstellung',
   'Changing teams clears the own roster and lineup and removes this opponent.':
@@ -133,8 +132,7 @@ const DE: Record<string, string> = {
   'Include {player} in match roster': '{player} in Spieltagskader aufnehmen',
   'Individual statistics available': 'Individuelle Statistiken vorhanden',
   'Player details locked': 'Spielerinnendaten geschützt',
-  '{n} own players selected. This roster exceeds {max} players.':
-    '{n} eigene Spielerinnen ausgewählt. Dieser Spieltagskader enthält mehr als {max} Spielerinnen.',
+  '{n} own players · over {max}': '{n} eigene Spielerinnen · über {max}',
   'Test teams will be added when you save your existing team in team management.':
     'Die Testteams werden ergänzt, sobald du deine vorhandene Mannschaft in der Mannschaftsverwaltung speicherst.',
   'Test teams could not be added on this device. Check storage and reload to try again.':

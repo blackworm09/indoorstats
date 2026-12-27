@@ -23,16 +23,21 @@ export function SetupActionBar({
       }`}
     >
       <div className={navigation ? 'space-y-2' : 'mx-auto max-w-5xl space-y-2'}>
-        {notice}
         {navigation ? (
-          <div className="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] items-stretch gap-2">
-            <div className="flex min-w-0 justify-start [&>button]:max-w-full [&>button]:wrap-anywhere">
+          <div className="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] items-stretch gap-2 has-[>[data-roster-limit-warning]]:flex">
+            <div className="col-start-1 flex min-w-0 flex-1 justify-start empty:hidden [&>button]:max-w-full [&>button]:wrap-anywhere">
               {navigation.back}
             </div>
-            <div className="flex min-w-0 justify-end [&>button]:max-w-full [&>button]:wrap-anywhere">{children}</div>
+            {notice}
+            <div className="col-start-2 flex min-w-0 flex-1 justify-end [&>button]:max-w-full [&>button]:wrap-anywhere">
+              {children}
+            </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-stretch gap-2">{children}</div>
+          <div className="flex items-center gap-2">
+            {notice}
+            <div className="flex min-w-0 flex-1 flex-wrap items-stretch gap-2">{children}</div>
+          </div>
         )}
       </div>
     </footer>
