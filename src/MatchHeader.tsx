@@ -60,8 +60,8 @@ export function MatchHeader({
     </button>
   );
   return (
-    <header className="sticky top-0 z-50 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1 lg:px-4">
-      <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2">
+    <header className="sticky top-0 z-50 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 lg:gap-x-1.5 xl:gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1 lg:px-3 xl:px-4">
+      <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2 lg:gap-1 xl:gap-2">
         <button
           onClick={pauseHome}
           data-nav="home"
@@ -93,13 +93,13 @@ export function MatchHeader({
             data-nav={id}
             aria-current={active ? 'page' : undefined}
             disabled={id === 'track' && (!matchExists || matchOver)}
-            className={`min-h-11 min-w-0 rounded-lg border px-1.5 sm:px-3 font-display font-bold uppercase leading-tight tracking-wide text-sm disabled:opacity-40 [overflow-wrap:anywhere] ${active ? 'border-ink text-ink' : 'border-line text-mute'}`}
+            className={`min-h-11 min-w-0 rounded-lg border px-1.5 sm:px-3 lg:max-w-24 lg:px-2 xl:max-w-none xl:px-3 font-display font-bold uppercase leading-tight tracking-wide text-sm disabled:opacity-40 [overflow-wrap:anywhere] ${active ? 'border-ink text-ink' : 'border-line text-mute'}`}
           >
             {t(label)}
           </button>
         ))}
       </nav>
-      <div className="flex flex-1 items-center justify-center gap-1 sm:gap-2">
+      <div className="flex flex-1 items-center justify-center gap-1 sm:gap-2 lg:gap-1 xl:gap-2">
         {openTeam ? (
           /* IDS-87: team buttons beside the score open each team's lineup and subs */
           <>
@@ -108,7 +108,7 @@ export function MatchHeader({
               type="button"
               onClick={() => openTeam('own')}
               data-open-team="own"
-              className="min-h-11 w-17 sm:w-20 shrink-0 rounded-lg border border-primary/50 px-1 font-display font-bold tracking-label-wide uppercase text-xs text-primary whitespace-nowrap"
+              className="min-h-11 w-17 sm:w-20 lg:w-auto lg:min-w-12 xl:w-20 shrink-0 rounded-lg border border-primary/50 px-1 lg:px-1.5 xl:px-1 font-display font-bold tracking-label-wide lg:tracking-wide xl:tracking-label-wide uppercase text-xs text-primary whitespace-nowrap"
             >
               {t('Us')}
             </button>
@@ -125,7 +125,7 @@ export function MatchHeader({
               type="button"
               onClick={() => openTeam('opponent')}
               data-open-team="opponent"
-              className="min-h-11 w-17 sm:w-20 shrink-0 rounded-lg border border-secondary/50 px-1 font-display font-bold tracking-label-wide uppercase text-xs text-secondary whitespace-nowrap"
+              className="min-h-11 w-17 sm:w-20 lg:w-auto lg:min-w-12 xl:w-20 shrink-0 rounded-lg border border-secondary/50 px-1 lg:px-1.5 xl:px-1 font-display font-bold tracking-label-wide lg:tracking-wide xl:tracking-label-wide uppercase text-xs text-secondary whitespace-nowrap"
             >
               {t('Them')}
             </button>
@@ -153,7 +153,7 @@ export function MatchHeader({
         )}
       </div>
       {view === 'track' && !needsOpponentLineup && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 lg:gap-1 xl:gap-1.5">
           {!matchOver && (
             <>
               <button
@@ -186,7 +186,7 @@ export function MatchHeader({
                 onClick={() => callTimeout(team)}
                 disabled={matchOver || n >= TIMEOUTS_PER_SET}
                 aria-label={`${t('TO')} ${n}/${TIMEOUTS_PER_SET} ${t(team === 'own' ? 'Our timeout' : 'Their timeout')}`}
-                className={`h-9 px-2.5 rounded-md border font-display font-bold tracking-widest uppercase text-xs whitespace-nowrap disabled:opacity-35 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}
+                className={`h-9 px-2.5 lg:px-2 xl:px-2.5 rounded-md border font-display font-bold tracking-widest uppercase text-xs whitespace-nowrap disabled:opacity-35 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}
               >
                 {t('TO')} {n}/{TIMEOUTS_PER_SET}
               </button>
@@ -196,7 +196,7 @@ export function MatchHeader({
             data-manual-end-set
             onClick={manualEndSet}
             disabled={matchOver}
-            className="h-9 px-2.5 rounded-md border border-line font-display font-bold tracking-widest uppercase text-xs whitespace-nowrap disabled:opacity-30"
+            className="h-9 px-2.5 rounded-md border border-line font-display font-bold tracking-widest uppercase text-xs whitespace-nowrap lg:max-w-20 lg:whitespace-normal lg:leading-none xl:max-w-none xl:whitespace-nowrap disabled:opacity-30"
           >
             {t('End set')}
           </button>

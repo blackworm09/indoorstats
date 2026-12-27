@@ -450,7 +450,7 @@ export default function RallyView({
     !!rally && (rally.step === 'our_serve' || rally.step === 'opp_serve' || rally.step === 'our_attack');
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,47fr)_minmax(0,53fr)]">
+    <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,47fr)_minmax(0,53fr)] lg:grid-rows-[minmax(0,1fr)]">
       {/* LEFT: point history, alerts and stats */}
       <LiveScoutingSidebar
         gameState={gameState}
@@ -467,9 +467,12 @@ export default function RallyView({
         onClick={(event) => {
           if (!(event.target as Element).closest('[data-rotation-controls]')) setRotationPreview(null);
         }}
-        className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 gap-3 p-4 lg:px-5 lg:py-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary'}`}
+        className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 lg:overflow-y-auto gap-3 p-4 lg:px-5 lg:pt-3 lg:pb-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary'}`}
       >
-        <div data-rotation-controls className="grid grid-cols-2 gap-2 sm:gap-4">
+        <div
+          data-rotation-controls
+          className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+        >
           <CourtBar
             team="own"
             rotation={court.rotation ? `R${court.rotation}` : t('Lineup')}
@@ -477,6 +480,17 @@ export default function RallyView({
             canRotate={court.hasLineup}
             onRotate={(delta) => rotateTeam('own', delta)}
           />
+          {/* IDS-192: subs and double switch share the rotation row on wide screens to save a row */}
+          <div
+            className={`col-span-2 order-last flex items-center justify-end gap-2 lg:col-span-1 lg:order-none ${rotationPreview ? 'max-lg:hidden' : ''}`}
+          >
+            {!rotationPreview && (
+              <>
+                {doubleSwitch}
+                <SubCount used={used} limit={gameState.subLimit} />
+              </>
+            )}
+          </div>
           <CourtBar
             team="opponent"
             rotation={`R${(oppOn ? oc.rotation : light.rotation) ?? '?'}`}
@@ -568,10 +582,6 @@ export default function RallyView({
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-end gap-2">
-              {doubleSwitch}
-              <SubCount used={used} limit={gameState.subLimit} />
-            </div>
             {showOpp ? (
               <>
                 <OppCourtTiles

@@ -183,8 +183,8 @@ const DE: Record<string, string> = {
   'First attack after reception': 'Erstangriff nach Annahme',
   'N = in play + recycle. TOT = all attacks.': 'N = im Spiel gehalten + Recycle. TOT = alle Angriffe.',
   'Attack errors include blocks.': 'Angriffsfehler einschließlich geblockter Angriffe.',
-  'Quick Analysis': 'Kurzanalyse',
-  'Detail Analysis': 'Detailanalyse',
+  'Quick Analysis': 'Kurz\u00ADanalyse',
+  'Detail Analysis': 'Detail\u00ADanalyse',
   'Action balance: kills and aces minus direct errors and blocked attacks.':
     'Aktionsbilanz: Angriffspunkte und Asse abzüglich direkter Fehler und geblockter Angriffe.',
   'Analysis view': 'Analyseansicht',

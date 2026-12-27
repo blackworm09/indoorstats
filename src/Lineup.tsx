@@ -342,7 +342,7 @@ export function LineupSheet({
     .join(` ${t('and')} `);
 
   return (
-    <div className="fixed inset-0 z-120 bg-background flex flex-col" data-own-lineup>
+    <div className="fixed inset-0 z-120 bg-background flex flex-col pt-[env(safe-area-inset-top)]" data-own-lineup>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}

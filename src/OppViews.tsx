@@ -240,7 +240,7 @@ export function OppLineupSheet({
     .map((s) => `${lu.nums[s] ? `#${lu.nums[s]}` : `P${s + 1}`} (${t(lu.roles[s])})`)
     .join(` ${t('and')} `);
   return (
-    <div className="fixed inset-0 z-125 bg-background flex flex-col" data-opp-lineup>
+    <div className="fixed inset-0 z-125 bg-background flex flex-col pt-[env(safe-area-inset-top)]" data-opp-lineup>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}

@@ -370,7 +370,7 @@ export default function App({
   );
   if (view === 'home' || view === 'setup' || view === 'starting' || view === 'teams') {
     return (
-      <div lang={lang} className="flex h-dvh flex-col">
+      <div lang={lang} className="flex h-dvh flex-col pt-[env(safe-area-inset-top)]">
         {storageNotice}
         {lifecycleNotice}
         {testTeamNotice}
@@ -474,7 +474,7 @@ export default function App({
       <div
         lang={lang}
         inert={!!confirmState}
-        className="h-dvh flex flex-col font-sans bg-background text-ink selection:bg-primary selection:text-black"
+        className="h-dvh flex flex-col pt-[env(safe-area-inset-top)] font-sans bg-background text-ink selection:bg-primary selection:text-black"
       >
         <MatchHeader
           view={view}
