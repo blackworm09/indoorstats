@@ -22,6 +22,7 @@ export interface StatEvent {
   grade: Grade;
   code?: RatingCode; // v2 fine rating (grade is derived from it for older reports)
   recycle?: boolean; // attack kept in play on our side (counts as a 0 attempt)
+  afterReception?: false; // IDS-213: we received, but this is not the first ball (freeball, their attack or recycle in between)
   pos?: number; // player's court position (1-6) when the stat happened
   rot?: number; // team rotation (setter's position) when the stat happened
   oppPass?: ScaleCode; // our serve: how the opponent passed it (#, +, !, −, /, = from their side)

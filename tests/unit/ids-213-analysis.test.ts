@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { courtState } from '../../src/court';
 import { firstBallSideOut, opponentFirstBallSideOut } from '../../src/domain/analysis/firstBall';
 import {
   opponentAttackRows,
@@ -14,6 +15,8 @@ import {
   opponentFirstBallSets,
   ownFirstBallSets,
 } from '../../src/domain/analysis/setDistribution';
+import { freshRally, type RallyAction, transitionRally } from '../../src/domain/rally/rallyEngine';
+import { pointWinner } from '../../src/scoring';
 import type { AttackCode, GameState, MatchEvent, OppAttackEvent, ScaleCode, StatEvent } from '../../src/types';
 import { attack, makeGame, point } from '../fixtures/game';
 
@@ -107,6 +110,62 @@ describe('first-ball side-out', () => {
     ]);
     expect(opponentFirstBallSideOut(state, 1)).toEqual({ won: 1, total: 3 });
     expect(opponentFirstBallSideOut(makeGame(serves), 1)).toBeNull();
+  });
+});
+
+describe('first ball recorded live, without opponent scouting', () => {
+  // Plays the taps through the real rally flow and returns the saved match.
+  const play = (...taps: RallyAction[]) => {
+    const game = makeGame();
+    let rally = freshRally('opponent', 1, 'live');
+    let events: MatchEvent[] = [];
+    let n = 0;
+    for (const tap of taps) {
+      const result = transitionRally(
+        rally,
+        tap,
+        { gameState: game, set: 1, court: courtState(game, 1), selected: 'B', opponent: null },
+        { eventId: () => `live-${n++}`, now: () => 1000 + n },
+      );
+      if (!result) throw new Error(`Tap not possible: ${tap.kind}`);
+      if (result.kind === 'pending') rally = result.pending;
+      else events = result.events;
+    }
+    return makeGame(events);
+  };
+  const receive = { kind: 'pass', code: '+' } as const;
+  const kill = { kind: 'attack', code: 'kill' } as const;
+  const over = { kind: 'freeball' } as const;
+
+  it('counts pass, then kill', () => {
+    const state = play(receive, kill);
+    expect(firstBallSideOut(state, 1)).toEqual({ won: 1, total: 1 });
+    expect(ownFirstBallSets(state, 1)).toHaveLength(1);
+  });
+
+  it.each<[string, RallyAction[]]>([
+    ['freeball over, their attack, our kill', [receive, over, { kind: 'oppAttack', code: 'play' }, kill]],
+    ['freeball over, freeball back, our kill', [receive, over, over, kill]],
+    ['freeball over that they let drop', [receive, over, { kind: 'theirFault' }]],
+    [
+      'our attack dug, their attack, our kill',
+      [receive, { kind: 'attack', code: 'play' }, { kind: 'oppAttack', code: 'play' }, kill],
+    ],
+    ['recycled attack, then our kill', [receive, { kind: 'attack', code: 'rec' }, kill]],
+    ['overpass, their attack, our kill', [{ kind: 'pass', code: '/' }, { kind: 'oppAttack', code: 'play' }, kill]],
+  ])('does not count %s', (_, taps) => {
+    const state = play(...taps);
+    expect(
+      state.events.some((event) => (event.kind === 'stat' || event.kind === 'point') && pointWinner(event) === 'own'),
+    ).toBe(true);
+    expect(firstBallSideOut(state, 1)).toEqual({ won: 0, total: 1 });
+  });
+
+  it('keeps a freeball rally out of the setter distribution and survives saving', () => {
+    const state = play(receive, over, { kind: 'oppAttack', code: 'play' }, kill);
+    const reloaded = JSON.parse(JSON.stringify(state)) as GameState;
+    expect(ownFirstBallSets(reloaded, 1)).toEqual([]);
+    expect(firstBallSideOut(reloaded, 1)).toEqual({ won: 0, total: 1 });
   });
 });
 

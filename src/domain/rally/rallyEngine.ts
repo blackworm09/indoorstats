@@ -186,7 +186,7 @@ export function transitionRally(
       const setterId = setterFor(gameState, selected);
       const setterEvents = setterId ? [stat(setterId, 'set', code, null)] : [];
       const point = code === 'kill' ? 'own' : code === 'err' || code === 'blk' ? 'opponent' : null;
-      const events = [...setterEvents, stat(selected, 'attack', code, point)];
+      const events = [...setterEvents, { ...stat(selected, 'attack', code, point), ...laterBall(rally) }];
       const message = { kind: 'attack', code, playerId: selected, setterId } as const;
       if (point) return commit(events, message);
       return advance(code === 'rec' ? 'our_attack' : 'opp_attack', [...rally.actions, ...events], message);
@@ -218,6 +218,13 @@ export function transitionRally(
     case 'unforcedError':
       return endWithPoint('opponent', 'own_error', [], action, action.playerId);
   }
+}
+
+/** Why: a freeball and an unscouted opponent attack leave no event, so without this mark
+ * pass, freeball over, their attack, our kill would look like a first-ball side-out. Refs: IDS-213 */
+function laterBall({ servingTeam, history }: PendingRally): Pick<StatEvent, 'afterReception'> {
+  const last = history.at(-1);
+  return servingTeam === 'opponent' && last && last.step !== 'opp_serve' ? { afterReception: false } : {};
 }
 
 function oppAttackEv(
