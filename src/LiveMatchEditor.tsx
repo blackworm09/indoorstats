@@ -37,6 +37,7 @@ export function LiveMatchEditor({
   keepOpenUntilSaved = false,
   readOnly = false,
   compact = false,
+  rosterOnly = false,
 }: {
   state: GameState;
   teamPlayers: Player[];
@@ -45,12 +46,21 @@ export function LiveMatchEditor({
   initialDraft?: RosterDraft;
   readOnly?: boolean;
   compact?: boolean; // opened from the team sheet: only what matters during play
+  rosterOnly?: boolean;
   keepOpenUntilSaved?: boolean; // live match: no way out that silently drops entries
   onClose: () => void;
   getSavedState: () => GameState;
   isStorageCurrent: () => boolean;
 }) {
   const [draft, setDraft] = useState(() => initialDraft ?? createRosterDraft(state, teamPlayers));
+  // An older paused draft can still contain unsaved match details. Keep its
+  // controls available until that editing session is safely finished.
+  const [showMatchFields] = useState(() => {
+    if (!rosterOnly) return true;
+    if (!initialDraft) return false;
+    const saved = createRosterDraft(state, teamPlayers);
+    return (['opponent', 'date', 'subLimit'] as const).some((key) => initialDraft[key] !== saved[key]);
+  });
   const draftRef = useRef(draft);
   const baseRef = useRef(state);
   const latestState = useRef(state);
@@ -331,30 +341,11 @@ export function LiveMatchEditor({
           }}
         >
           <fieldset disabled={readOnly} className="min-w-0 border-0 p-4 space-y-4">
-            <div className="flex items-center gap-2">
-              <span>{t('Subs per set')}</span>
-              <button
-                onClick={() => change({ subLimit: Math.max(0, draftRef.current.subLimit - 1) }, true)}
-                className={buttonClass}
-                aria-label="−"
-              >
-                −
-              </button>
-              <output>{draft.subLimit}</output>
-              <button
-                onClick={() => change({ subLimit: draftRef.current.subLimit + 1 }, true)}
-                className={buttonClass}
-                aria-label="+"
-              >
-                +
-              </button>
-            </div>
-            {/* After the sub limit: the dialog focuses its first control, and a text field would open the tablet keyboard */}
-            <MatchFields
-              opponent={draft.opponent}
-              date={draft.date}
-              setOpponent={(opponent) => change({ opponent }, false)}
-              setDate={(date, complete) => change({ date }, complete)}
+            <RosterMatchFields
+              visible={showMatchFields}
+              draft={draft}
+              onChange={change}
+              onAdjustSubLimit={(delta) => change({ subLimit: Math.max(0, draftRef.current.subLimit + delta) }, true)}
             />
             <RosterEditor
               players={draft.players}
@@ -367,6 +358,7 @@ export function LiveMatchEditor({
               checkboxList
               statisticIds={statisticIds}
               compact={compact}
+              addBelowList={rosterOnly}
               onChange={editPlayer}
             />
           </fieldset>
@@ -444,6 +436,40 @@ export function LiveMatchEditor({
         </div>
       )}
     </div>
+  );
+}
+
+function RosterMatchFields({
+  visible,
+  draft,
+  onChange,
+  onAdjustSubLimit,
+}: {
+  visible: boolean;
+  draft: RosterDraft;
+  onChange: (values: Partial<RosterDraft>, complete: boolean) => void;
+  onAdjustSubLimit: (delta: number) => void;
+}) {
+  if (!visible) return null;
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <span>{t('Subs per set')}</span>
+        <button onClick={() => onAdjustSubLimit(-1)} className={buttonClass} aria-label="−">
+          −
+        </button>
+        <output>{draft.subLimit}</output>
+        <button onClick={() => onAdjustSubLimit(1)} className={buttonClass} aria-label="+">
+          +
+        </button>
+      </div>
+      <MatchFields
+        opponent={draft.opponent}
+        date={draft.date}
+        setOpponent={(opponent) => onChange({ opponent }, false)}
+        setDate={(date, complete) => onChange({ date }, complete)}
+      />
+    </>
   );
 }
 

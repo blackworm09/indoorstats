@@ -196,6 +196,7 @@ export function LiveMatchDialogs({
           initialDraft={restoredLive?.editor?.kind === 'roster' ? restoredLive.editor.draft : undefined}
           readOnly={protectedRosterVisit}
           compact={rosterCompact}
+          rosterOnly
           keepOpenUntilSaved
           getSavedState={getSavedState}
           isStorageCurrent={isStorageCurrent}
