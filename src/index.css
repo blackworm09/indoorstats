@@ -29,6 +29,13 @@
 }
 
 /* Shared selected/control border preserves the existing fractional width. */
+/* Keeps buttons clear of the home bar on phones and tablets. */
+@utility pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+@utility bottom-safe {
+  bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
 @utility border-emphasis {
   border-style: var(--tw-border-style);
   border-width: 1.5px;

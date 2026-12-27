@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveAnalysis } from '../../src/LiveAnalysis';
 import QuickAnalysisView from '../../src/QuickAnalysisView';
-import { PauseSheet } from '../../src/features/analysis/PauseSheet';
+import { PauseBlocks } from '../../src/features/analysis/PauseSheet';
 import { pauseBlocks } from '../../src/features/analysis/pauseBlocks';
 import { moveBlock, quickBlocks, readChoices, readOrder } from '../../src/features/analysis/quickBlocks';
 import { edgeScroll } from '../../src/features/analysis/useBlockDrag';
@@ -232,45 +232,31 @@ describe('IDS-213 quick screen', () => {
 });
 
 describe('IDS-213 pause sheets', () => {
-  const render = (kind: 'timeout' | 'setBreak', state: GameState, set: number) =>
-    renderToStaticMarkup(
-      createElement(PauseSheet, { kind, gameState: state, set, onAnalysis: () => {}, onLive: () => {} }),
-    );
+  const blocks = (kind: 'timeout' | 'setBreak', state: GameState, set: number) =>
+    renderToStaticMarkup(createElement(PauseBlocks, { kind, gameState: state, set, onDetail: () => {} }));
   const ids = (html: string) => [...html.matchAll(/data-block="(\w+)"/g)].map(([, id]) => id);
 
   it('shows fixed blocks and replaces those that need scouting', () => {
     for (const kind of ['timeout', 'setBreak'] as const) {
       for (const scouted of [true, false]) {
         const state = syntheticMatch({ scouted, points: 115 });
-        expect(ids(render(kind, state, 2))).toEqual(pauseBlocks(kind, scouted));
+        expect(ids(blocks(kind, state, 2))).toEqual(pauseBlocks(kind, scouted));
       }
       expect(pauseBlocks(kind, false)).not.toContain('setter');
       expect(pauseBlocks(kind, false)).not.toContain('theirs');
     }
   });
 
-  it('shows the running set in a timeout and the finished set plus sets won in the break', () => {
-    const state = syntheticMatch({ scouted: true, points: 115 });
-    const text = (html: string) => html.replace(/<[^>]+>/g, '|');
-    const { own, opponent } = scoreForSet(state.events, 3);
-    const timeout = text(render('timeout', state, 3));
-    expect(timeout).toContain(`${own} : ${opponent}`);
-    const second = state.setHistory[1];
-    const setBreak = text(render('setBreak', state, 2));
-    expect(setBreak).toContain(`Set 2, ${second.own}:${second.opponent}`);
-    expect(setBreak).toContain(`${state.sets.own} : ${state.sets.opponent}`);
-  });
-
   it('gives the hint for the next rotation only while a set is running', () => {
     const state = syntheticMatch({ scouted: true, points: 115 });
-    expect(render('timeout', state, 3)).toContain('data-hint="# +"');
-    expect(render('setBreak', state, 2)).not.toContain('data-hint="# +"');
+    expect(blocks('timeout', state, 3)).toContain('data-hint="# +"');
+    expect(blocks('setBreak', state, 2)).not.toContain('data-hint="# +"');
   });
 
-  it('covers the analysis only while a pause sheet is open', () => {
-    const state = syntheticMatch({ scouted: false, points: 30 });
+  it('covers the analysis with the running set only while a timeout sheet is open', () => {
+    const state = syntheticMatch({ scouted: false, points: 115 });
     const noop = () => {};
-    const analysis = (pauseSheet: 'timeout' | null) =>
+    const analysis = (timeoutSheet: boolean) =>
       renderToStaticMarkup(
         createElement(LiveAnalysis, {
           gameState: state,
@@ -281,21 +267,23 @@ describe('IDS-213 pause sheets', () => {
           reportMatchId: null,
           selectReportMatch: noop,
           analysisMode: 'quick',
-          analysisSet: 1,
+          analysisSet: 3,
           setAnalysisSet: noop,
           betweenSets: false,
           lifecycleBlocked: false,
           handleExport: noop,
           deleteMatch: noop,
           newMatch: noop,
-          pauseSheet,
+          timeoutSheet,
           showAnalysis: noop,
           resumeTracking: noop,
         }),
       );
-    expect(analysis('timeout')).toContain('data-pause="timeout"');
-    expect(analysis('timeout')).not.toContain('data-quick-choose');
-    expect(analysis(null)).toContain('data-quick-choose');
-    expect(analysis(null)).not.toContain('data-pause');
+    const { own, opponent } = scoreForSet(state.events, 3);
+    expect(analysis(true)).toContain('data-pause="timeout"');
+    expect(analysis(true).replace(/<[^>]+>/g, '|')).toContain(`${own} : ${opponent}`);
+    expect(analysis(true)).not.toContain('data-quick-choose');
+    expect(analysis(false)).toContain('data-quick-choose');
+    expect(analysis(false)).not.toContain('data-pause');
   });
 });

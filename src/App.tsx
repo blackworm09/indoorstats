@@ -27,7 +27,7 @@ import { matchIdentity } from './matchIdentity';
 import { Setup } from './Setup';
 import { oppCourt } from './opp';
 import { OpponentRosterSheet } from './OpponentRosterSheet';
-import { PreparedLineups } from './PreparedLineups';
+import { SetPreparation } from './SetPreparation';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { useBackdropCancel } from './useBackdropCancel';
 import { activePlayers } from './roster';
@@ -124,15 +124,16 @@ export default function App({
     confirmSetOpponent,
     confirmOpponentStartRotation,
   } = lifecycle;
+  const invalidateSetCompletion = () => {
+    latestSetCompletionScope.current = null;
+  };
   const resume = useMatchResume(local, match, lifecycle, {
     view,
     setView,
     notify,
     confirm: setConfirmState,
     createOpponentDraft: emptyOpponentDraft,
-    invalidateSetCompletion: () => {
-      latestSetCompletionScope.current = null;
-    },
+    invalidateSetCompletion,
   });
   const {
     preparationStep,
@@ -174,7 +175,7 @@ export default function App({
     protectedRosterVisit,
     closeRoster,
   } = resume;
-  const pause = usePauseSheet(view, resume);
+  const pause = usePauseSheet(view, setView, resume);
   const matchStarted = hasMatch(gameState);
   const matchTeam = teams.find((team) => team.id === gameState.teamId);
   const roster = activePlayers(gameState);
@@ -245,9 +246,7 @@ export default function App({
       needsOpponentLineup,
       setCompletionScope,
       latestSetCompletionScope,
-      invalidateSetCompletionScope: () => {
-        latestSetCompletionScope.current = null;
-      },
+      invalidateSetCompletionScope: invalidateSetCompletion,
       setSetEndWinner,
       setConfirmState,
       notify,
@@ -416,7 +415,7 @@ export default function App({
             />
           )}
           {view === 'starting' && (
-            <PreparedLineups
+            <SetPreparation
               key={gameState.matchId + ':' + setNum}
               state={gameState}
               initial={restoredPreparation}
@@ -424,7 +423,9 @@ export default function App({
               onSaveOwn={confirmSetOwn}
               onSaveOpponent={confirmSetOpponent}
               onSaveOpponentStart={confirmOpponentStartRotation}
-              onComplete={finishSetPreparation}
+              onSaveOpponentRoster={saveOpponentRoster}
+              report={{ onExport: () => handleExport(gameState), onReset: newMatch, resetDisabled: lifecycleBlocked }}
+              onStart={finishSetPreparation}
               onClose={() => setView('home')}
               onRoster={() => setPreparationRosterOpen(true)}
             />
@@ -473,7 +474,6 @@ export default function App({
 
   const headerScore = view === 'report' ? analysisScore(viewedState, analysisSet) : score;
   const matchRosterAvailable = !preparationStep && !matchOver && (view === 'track' || (!reportMatchId && matchStarted));
-  const nextSetAvailable = view === 'report' && !reportMatchId && betweenSets && !matchOver;
   return (
     <>
       <div
@@ -490,7 +490,7 @@ export default function App({
           matchExists={matchExists}
           matchOver={matchOver}
           needsOpponentLineup={needsOpponentLineup}
-          nextSetAvailable={nextSetAvailable}
+          nextSetAvailable={view === 'report' && !reportMatchId && betweenSets && !matchOver}
           pauseHome={pauseHome}
           {...pause}
           handleUndo={handleUndo}

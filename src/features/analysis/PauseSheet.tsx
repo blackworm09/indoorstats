@@ -6,39 +6,64 @@ import { AnalysisBlock } from './AnalysisBlock';
 import { pauseBlocks, type PauseKind } from './pauseBlocks';
 import { quickData } from './quickData';
 
-const TITLE = { timeout: 'Timeout', setBreak: 'Set break' } as const;
 const COLUMNS = { timeout: '', setBreak: '@4xl/quick:grid-cols-3' } as const;
+
+/** Same blocks in the same place every time. The set is the running one in a timeout, the finished one in the break. */
+export function PauseBlocks({
+  kind,
+  gameState,
+  set,
+  onDetail,
+}: {
+  kind: PauseKind;
+  gameState: GameState;
+  set: number;
+  onDetail: () => void;
+}) {
+  const timeout = kind === 'timeout';
+  const data = useMemo(() => quickData(gameState, set, timeout), [gameState, set, timeout]);
+  const content = { data, gameState, sets: gameState.setHistory.map((_, index) => index + 1), brief: true };
+  return (
+    <div data-pause={kind} className="@container/quick p-3 pb-20 lg:p-4">
+      <div className={`grid grid-cols-1 gap-3 @2xl/quick:grid-cols-2 ${COLUMNS[kind]}`}>
+        {pauseBlocks(kind, data.scouted).map((id) => (
+          <AnalysisBlock
+            key={id}
+            id={id}
+            content={content}
+            span={id === 'history' ? '@2xl/quick:col-span-full' : id === 'points' ? '@2xl/quick:col-span-2' : ''}
+            scope={id === 'history' ? undefined : id === 'setter' ? t('Match') : t('Set {n}', { n: set })}
+            onDetail={onDetail}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const button =
   'min-h-11 grow rounded-lg border px-3 font-display text-sm font-bold uppercase tracking-label whitespace-nowrap sm:grow-0';
 
 type Props = {
-  kind: PauseKind;
   gameState: GameState;
-  set: number; // running set in a timeout, finished set in the break
+  set: number;
   onAnalysis: (mode: 'quick' | 'detail') => void;
   onLive: () => void;
 };
 
-/** IDS-213: opens by itself with a timeout or a finished set. Same blocks in the same place every time. */
-export function PauseSheet({ kind, gameState, set, onAnalysis, onLive }: Props) {
-  const timeout = kind === 'timeout';
-  const data = useMemo(() => quickData(gameState, set, timeout), [gameState, set, timeout]);
+/** IDS-213: opens by itself with a timeout. */
+export function TimeoutSheet({ gameState, set, onAnalysis, onLive }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
-  const setScore = analysisScore(gameState, set);
-  const score = timeout ? setScore : gameState.sets;
-  const setName = t('Set {n}', { n: set });
-  const content = { data, gameState, sets: gameState.setHistory.map((_, index) => index + 1), brief: true };
+  const score = analysisScore(gameState, set);
   return (
-    <div data-pause={kind} className="min-h-0 flex-1 overflow-y-auto bg-background">
+    <div data-timeout-sheet className="min-h-0 flex-1 overflow-y-auto bg-background">
       <header className="sticky top-0 z-40 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-surface px-2 py-1.5 lg:px-4">
         <div className="flex flex-1 items-baseline gap-2 whitespace-nowrap font-display font-bold">
           <h1 ref={heading} tabIndex={-1} className="text-xl uppercase tracking-label outline-none sm:text-2xl">
-            {t(TITLE[kind])}
+            {t('Timeout')}
           </h1>
-          <span className="text-mute tabular-nums">
-            {timeout ? setName : `${setName}, ${setScore.own}:${setScore.opponent}`}
-          </span>
+          <span className="text-mute tabular-nums">{t('Set {n}', { n: set })}</span>
         </div>
         <div className="flex items-baseline gap-1.5 font-display font-bold sm:gap-2" data-pause-score>
           <span className="text-detail text-primary">{t('US')}</span>
@@ -67,7 +92,6 @@ export function PauseSheet({ kind, gameState, set, onAnalysis, onLive }: Props) 
           <button
             type="button"
             data-nav="track"
-            data-next-set={timeout ? undefined : ''}
             onClick={onLive}
             className={`${button} border-ink bg-ink text-background`}
           >
@@ -75,20 +99,7 @@ export function PauseSheet({ kind, gameState, set, onAnalysis, onLive }: Props) 
           </button>
         </nav>
       </header>
-      <div className="@container/quick p-3 pb-16 lg:p-4">
-        <div className={`grid grid-cols-1 gap-3 @2xl/quick:grid-cols-2 ${COLUMNS[kind]}`}>
-          {pauseBlocks(kind, data.scouted).map((id) => (
-            <AnalysisBlock
-              key={id}
-              id={id}
-              content={content}
-              span={id === 'history' ? '@2xl/quick:col-span-full' : id === 'points' ? '@2xl/quick:col-span-2' : ''}
-              scope={id === 'history' ? undefined : id === 'setter' ? t('Match') : setName}
-              onDetail={() => onAnalysis('detail')}
-            />
-          ))}
-        </div>
-      </div>
+      <PauseBlocks kind="timeout" gameState={gameState} set={set} onDetail={() => onAnalysis('detail')} />
     </div>
   );
 }

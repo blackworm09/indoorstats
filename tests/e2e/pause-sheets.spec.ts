@@ -8,7 +8,7 @@ const blocks = (page: Page) =>
     .locator('[data-pause] [data-block]')
     .evaluateAll((list) => list.map((block) => block.getAttribute('data-block')));
 
-async function fitsEverySize(page: Page) {
+async function fitsEverySize(page: Page, parts: string) {
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -19,19 +19,18 @@ async function fitsEverySize(page: Page) {
     await page.setViewportSize({ width, height });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const cut = await page
-      .locator('[data-pause] header, [data-pause] [data-block]')
+      .locator(parts)
       .evaluateAll((list) => list.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
     expect(cut).toEqual([]);
   }
 }
 
 for (const scouted of [true, false]) {
-  test(`timeout and set break open their sheet ${scouted ? 'with' : 'without'} opponent scouting`, async ({
+  test(`a timeout opens its sheet ${scouted ? 'with' : 'without'} opponent scouting`, async ({
     isolatedPage: page,
   }) => {
     await openApp(page, syntheticMatch({ scouted, points: 115 }), 'de');
     await resume(page);
-
     await page.getByRole('button', { name: 'Eigene Auszeit' }).click();
     await expect(page.locator('[data-pause="timeout"]')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Auszeit' })).toBeFocused();
@@ -39,21 +38,9 @@ for (const scouted of [true, false]) {
     expect(await blocks(page)).toEqual(
       scouted ? ['hitting', 'setter', 'serving', 'reception'] : ['hitting', 'reception', 'serving', 'rotations'],
     );
-    await fitsEverySize(page);
+    await fitsEverySize(page, '[data-timeout-sheet] header, [data-pause] [data-block]');
     await page.getByRole('button', { name: 'Zurück zu Live' }).click();
     await expect(page.locator('[data-nav="track"]')).toHaveAttribute('aria-current', 'page');
-
-    await page.locator('[data-manual-end-set]').click();
-    await page.getByRole('dialog').getByRole('button').last().click();
-    await expect(page.locator('[data-pause="setBreak"]')).toBeVisible();
-    expect(await blocks(page)).toEqual(
-      scouted
-        ? ['hitting', 'serving', 'setter', 'reception', 'theirs', 'rotations', 'history']
-        : ['hitting', 'serving', 'reception', 'rotations', 'points', 'history'],
-    );
-    await fitsEverySize(page);
-    await page.getByRole('button', { name: 'Zurück zu Live' }).click();
-    await expect(page.locator('[data-own-lineup], [data-set-preparation]')).toBeVisible();
   });
 }
 
@@ -61,7 +48,7 @@ test('the timeout sheet leads to quick and detail and does not come back', async
   await openApp(page, syntheticMatch({ scouted: true, points: 30 }));
   await resume(page);
   await page.getByRole('button', { name: 'Their timeout' }).click();
-  await page.locator('[data-pause]').getByRole('button', { name: 'Quick', exact: true }).click();
+  await page.locator('[data-timeout-sheet]').getByRole('button', { name: 'Quick', exact: true }).click();
   await expect(page.locator('[data-pause]')).toHaveCount(0);
   await expect(page.locator('[data-nav="quick"]')).toHaveAttribute('aria-current', 'page');
   await page.locator('[data-nav="track"]').click();

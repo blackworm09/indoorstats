@@ -87,7 +87,7 @@ function emptyMatch(scouted: boolean): GameState {
   return {
     matchId: 'synthetic-analysis',
     teamName: 'Synthetic team',
-    players,
+    players: [...players],
     events: [],
     setHistory: [],
     sets: { own: 0, opponent: 0 },

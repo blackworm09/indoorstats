@@ -26,9 +26,9 @@ type HeaderProps = Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | '
   openTeam?: (team: TeamSide) => void; // IDS-87: only during live scouting
 };
 
-/** The pause sheets bring their own header. */
-export const MatchHeader = ({ pauseSheet, ...header }: HeaderProps & Partial<Pick<Pause, 'pauseSheet'>>) =>
-  pauseSheet ? null : <Header {...header} />;
+/** The timeout sheet brings its own header. */
+export const MatchHeader = ({ timeoutSheet, ...header }: HeaderProps & Partial<Pick<Pause, 'timeoutSheet'>>) =>
+  timeoutSheet ? null : <Header {...header} />;
 
 function Header({
   view,

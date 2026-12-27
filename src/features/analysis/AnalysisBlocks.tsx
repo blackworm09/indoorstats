@@ -227,7 +227,7 @@ const isToned = (cell: CellValue): cell is { value: ReactNode; color: string } =
   !!cell && typeof cell === 'object' && 'color' in cell;
 
 type NumberRow = { id: string; label: ReactNode; cells: CellValue[] };
-function NumberTable({ head, rows, total }: { head: string[]; rows: NumberRow[]; total?: NumberRow }) {
+export function NumberTable({ head, rows, total }: { head: string[]; rows: NumberRow[]; total?: NumberRow }) {
   if (!rows.length) return <Empty />;
   return (
     <div className="overflow-x-auto">

@@ -36,6 +36,49 @@ function Phase({ label, title, phase }: { label: string; title: string; phase?: 
   );
 }
 
+export function SetChips({
+  state,
+  set,
+  onSet,
+}: {
+  state: GameState;
+  set: number | null;
+  onSet: (set: number | null) => void;
+}) {
+  const chip = (on: boolean) =>
+    `h-11 rounded-lg px-3 font-display font-bold ${on ? 'bg-ink text-background' : 'border border-line text-ink'}`;
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t('Statistics')}>
+      {state.setHistory
+        .map((score, index) => ({ ...score, number: index + 1 }))
+        .map(({ own, opponent, number }) => (
+          <button
+            key={number}
+            type="button"
+            aria-pressed={set === number}
+            data-tactics-set={number}
+            onClick={() => onSet(number)}
+            className={chip(set === number)}
+          >
+            {t('Set {n}', { n: number })}{' '}
+            <span className="font-semibold tabular-nums opacity-70">
+              {own}:{opponent}
+            </span>
+          </button>
+        ))}
+      <button
+        type="button"
+        aria-pressed={set === null}
+        data-tactics-set="all"
+        onClick={() => onSet(null)}
+        className={chip(set === null)}
+      >
+        {t('Whole match')}
+      </button>
+    </div>
+  );
+}
+
 // IDS-162: what happened so far, next to the lineup for the coming set. Statistics never change lineup or history.
 export function SetTactics({
   state,
@@ -62,37 +105,10 @@ export function SetTactics({
   const rows = new Map<number, QuickRotation>(points.rotations.map((row) => [row.rotation, row]));
   const marks = rotationMarks(points.rotations);
   const completed = state.setHistory.map((_, index) => index + 1);
-  const chip = (on: boolean) =>
-    `h-11 rounded-lg px-3 font-display font-bold ${on ? 'bg-ink text-background' : 'border border-line text-ink'}`;
 
   return (
     <section data-set-tactics className="@container min-w-0 flex flex-col gap-4" aria-label={t('Statistics')}>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t('Statistics')}>
-        {completed.map((number) => (
-          <button
-            key={number}
-            type="button"
-            aria-pressed={set === number}
-            data-tactics-set={number}
-            onClick={() => onFilter({ ...filter, set: number })}
-            className={chip(set === number)}
-          >
-            {t('Set {n}', { n: number })}{' '}
-            <span className="font-semibold tabular-nums opacity-70">
-              {state.setHistory[number - 1].own}:{state.setHistory[number - 1].opponent}
-            </span>
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-pressed={set === null}
-          data-tactics-set="all"
-          onClick={() => onFilter({ ...filter, set: null })}
-          className={chip(set === null)}
-        >
-          {t('Whole match')}
-        </button>
-      </div>
+      <SetChips state={state} set={set} onSet={(next) => onFilter({ ...filter, set: next })} />
 
       <div className="flex flex-col gap-2">
         <h2 className="sr-only">{t('Own rotations')}</h2>
