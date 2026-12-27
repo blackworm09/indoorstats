@@ -89,7 +89,7 @@ test('the set break opens the finished set, and without scouting THEM stays empt
   await expect(page.getByRole('button', { name: 'Set 3', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('sorts and groups the attack table for both teams', async ({ isolatedPage: page }) => {
+test('sorts the attack table for both teams', async ({ isolatedPage: page }) => {
   await openApp(page, syntheticMatch({ scouted: true, points: 115 }));
   await resume(page);
   await page.locator('[data-nav="detail"]').click();
@@ -99,8 +99,6 @@ test('sorts and groups the attack table for both teams', async ({ isolatedPage: 
       .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row')));
   await page.getByLabel('Sort by').selectOption('name');
   expect(await order()).toEqual(['Bea', 'Cleo', 'Dora', 'Edda', 'Fay', 'team']);
-  await page.getByLabel('Group by role').check();
-  expect(await order()).toEqual(['Bea', 'Edda', 'Cleo', 'Fay', 'Dora', 'team']);
   await page.locator('[data-detail-team="opponent"]').click();
   await page.getByLabel('Sort by').selectOption('number');
   const numbers = (await order()).slice(0, -1).map(Number);

@@ -59,7 +59,6 @@ const SORTS = [
 function Attack(props: Props) {
   const { attack, attackTeam, roster } = props.data;
   const [sort, setSort] = useState<AttackSort>('attempts');
-  const [grouped, setGrouped] = useState(false);
   const lines = attack.map((row) => {
     const neg = row.errors + row.blocked;
     return {
@@ -68,7 +67,7 @@ function Attack(props: Props) {
       line: { att: row.total, kills: row.kills, neg, eff: share(row.kills - neg, row.total) },
     };
   });
-  const rows = sortAttackRows(lines, roster, sort, grouped, getLang());
+  const rows = sortAttackRows(lines, roster, sort, getLang());
   const cells = ({ total, kills, errors, blocked, situations }: typeof attackTeam): Cell[] => [
     count(total),
     count(kills),
@@ -97,10 +96,6 @@ function Attack(props: Props) {
                 </option>
               ))}
             </select>
-          </label>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked={grouped} onChange={(event) => setGrouped(event.target.checked)} />
-            {t('Group by role')}
           </label>
         </div>
       )}

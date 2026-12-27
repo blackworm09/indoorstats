@@ -385,7 +385,6 @@ const DE: Record<string, string> = {
     'Im System = erster Angriff nach # oder + Annahme. Außer System = nach ! oder −. Transition = alle anderen Angriffe (nach eigenem Aufschlag, Abwehr oder Recycle). Kleine Zahl = Versuche.',
   'Jersey number': 'Trikotnummer',
   'Sort by': 'Sortieren nach',
-  'Group by role': 'Nach Position gruppieren',
   Kill: 'Punkt',
   L: 'L',
   Libero: 'Libero',
