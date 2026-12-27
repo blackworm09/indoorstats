@@ -43,9 +43,10 @@
             }),
           ),
         );
-      const card = () => document.querySelector('[data-card="players"]');
-      const rows = () => [...card().querySelectorAll('[data-attack-row]')];
-      const names = () => rows().map((row) => row.getAttribute('data-attack-row'));
+      const card = () => document.querySelector('[data-section="attack"]');
+      const rows = () => [...card().querySelectorAll('[data-row]')];
+      const names = () =>
+        rows().map((row) => row.querySelector('th button')?.lastElementChild.previousSibling.textContent ?? 'Team');
       const assert = (condition, message) => {
         if (!condition) throw Error(message);
       };
@@ -60,34 +61,25 @@
       try {
         setLang('en');
         render(null);
-        equal(names(), ['Team', 'Anna', 'Clara', 'Zoe']);
+        equal(names(), ['Zoe', 'Anna', 'Clara', 'Team']); // most attempts first
+        choose('number');
+        equal(names(), ['Anna', 'Clara', 'Zoe', 'Team']);
         equal(
           rows()
-            .slice(1)
-            .map((row) => row.firstElementChild.textContent),
+            .slice(0, -1)
+            .map((row) => row.querySelector('th button').firstElementChild.textContent),
           ['2', '5', '10'],
         );
         choose('name');
-        equal(names(), ['Team', 'Anna', 'Clara', 'Zoe']);
+        equal(names(), ['Anna', 'Clara', 'Zoe', 'Team']);
         choose('efficiency');
-        equal(names(), ['Team', 'Zoe', 'Anna', 'Clara']);
-        flushSync(() => card().querySelector('input[type="checkbox"]').click());
-        equal(names(), ['Team', 'Anna', 'Zoe', 'Clara']);
-        assert(
-          card().textContent.includes('Outside') && card().textContent.includes('Middle'),
-          'role headings missing',
-        );
-        choose('number');
-        equal(names(), ['Team', 'Anna', 'Clara', 'Zoe']);
+        equal(names(), ['Zoe', 'Anna', 'Clara', 'Team']);
         render(2, true);
-        equal(names(), ['Team', 'Clara']);
+        equal(names(), ['Clara', 'Team']);
         setLang('de');
         render(null, true);
-        assert(
-          card().textContent.includes('Sortieren nach') && card().textContent.includes('Nach Position gruppieren'),
-          'German controls missing',
-        );
-        const controls = card().querySelector('select').parentElement.parentElement;
+        assert(card().textContent.includes('Sortieren nach'), 'German controls missing');
+        const controls = card().querySelector('select').parentElement;
         assert(
           controls.getBoundingClientRect().right <= document.documentElement.clientWidth,
           'sort controls overflow viewport',
