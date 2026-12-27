@@ -1,17 +1,19 @@
 import { oppCourt } from '../../opp';
 import { quickPoints } from '../../quickAnalysis';
-import type { GameState, MatchEvent, OppAttackEvent } from '../../types';
+import type { GameState, MatchEvent, OppAttackEvent, OppCat } from '../../types';
 import { passScale, type Share } from './firstBall';
+import { mostFrequent } from './setDistribution';
 
-export interface OpponentAttackLine {
+interface OpponentAttackLine {
   total: number;
   kills: number;
   errors: number;
   blocked: number;
 }
-export type AttackSituation = 'in' | 'out' | 'transition';
-export interface OpponentAttackRow extends OpponentAttackLine {
+type AttackSituation = 'in' | 'out' | 'transition';
+interface OpponentAttackRow extends OpponentAttackLine {
   id: string; // jersey number, '' = attacker not tapped
+  cat: OppCat | null; // where she attacked most
   situations: Record<AttackSituation, OpponentAttackLine>;
 }
 
@@ -28,18 +30,23 @@ const situationOf = ({ pass }: OppAttackEvent): AttackSituation =>
 /** Same situations as for our attack: in system after # +, out after ! −, everything else transition. */
 export function opponentAttackRows(state: GameState, set: number | null): OpponentAttackRow[] {
   const rows = new Map<string, OpponentAttackRow>();
+  const cats = new Map<string, OppCat[]>();
   for (const event of state.events) {
     if (event.kind !== 'oppAttack' || (set !== null && event.set !== set)) continue;
     const id = jersey(event.num);
     let row = rows.get(id);
-    if (!row) rows.set(id, (row = { id, ...line(), situations: { in: line(), out: line(), transition: line() } }));
+    if (!row)
+      rows.set(id, (row = { id, ...line(), cat: null, situations: { in: line(), out: line(), transition: line() } }));
+    if (event.cat) cats.set(id, [...(cats.get(id) ?? []), event.cat]);
     add(row, event);
     add(row.situations[situationOf(event)], event);
   }
-  return [...rows.values()].sort((a, b) => Number(!a.id) - Number(!b.id) || b.total - a.total);
+  return [...rows.values()]
+    .map((row) => ({ ...row, cat: mostFrequent(cats.get(row.id) ?? []) }))
+    .sort((a, b) => Number(!a.id) - Number(!b.id) || b.total - a.total);
 }
 
-export interface OpponentServeRow {
+interface OpponentServeRow {
   id: string; // jersey number, '' = server unknown
   total: number;
   aces: number;
@@ -79,7 +86,7 @@ export function opponentServeRows(state: GameState, set: number | null): Opponen
   return [...rows.values()].sort((a, b) => Number(!a.id) - Number(!b.id) || b.total - a.total);
 }
 
-export interface OpponentRotationRow {
+interface OpponentRotationRow {
   rotation: number;
   sideOut: Share;
   breakPoint: Share;
@@ -107,7 +114,7 @@ export function opponentRotationRows(state: GameState, set: number | null): Oppo
   return rows;
 }
 
-export interface ServerPressure {
+interface ServerPressure {
   id: string;
   serves: number; // in play, aces included
   positive: number; // their # and + passes

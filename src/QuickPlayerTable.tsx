@@ -6,14 +6,14 @@ import { t } from './i18n';
 import type { GameState, Player } from './types';
 
 // IDS-162: shared by Quick Analysis and the set preparation, so both show the same figures.
-export const share = (count: number, total: number) => (total ? count / total : null);
+const share = (count: number, total: number) => (total ? count / total : null);
 const tone = (value: number | null) => (value === null || value === 0 ? '' : value < 0 ? 'text-bad' : 'text-good');
-export const attackTone = (line?: EffLine) => {
+const attackTone = (line?: EffLine) => {
   if (!line || line.eff === null) return 'text-mute';
   const value = line.eff;
   return `${value >= 0.25 ? 'text-good' : value < 0 ? 'text-bad' : ''} ${line.att < N_MIN ? 'opacity-55' : ''}`;
 };
-export const caption = 'font-display text-sm font-bold tracking-label-wide uppercase';
+const caption = 'font-display text-sm font-bold tracking-label-wide uppercase';
 export const groupHeading = 'font-display text-base font-bold tracking-label-wide uppercase';
 const playerGrid = '@2xl:grid-cols-[minmax(7rem,2fr)_repeat(10,minmax(0,1fr))] @2xl:gap-x-3';
 const playerDivider =
@@ -81,6 +81,7 @@ type PlayerTableProps = {
   serves: ReturnType<typeof serveRows>;
   setters: ReturnType<typeof setterRows>;
   balance: ReturnType<typeof winLoss>;
+  notes?: boolean; // IDS-213: Quick shows the full list and keeps the explanation for screen readers only
 };
 
 export function SetterEfficiency({ gameState, setters }: Pick<PlayerTableProps, 'gameState' | 'setters'>) {
@@ -110,7 +111,7 @@ export function SetterEfficiency({ gameState, setters }: Pick<PlayerTableProps, 
   );
 }
 
-export function PlayerTable({ gameState, attacks, passes, serves, setters, balance }: PlayerTableProps) {
+export function PlayerTable({ gameState, attacks, passes, serves, setters, balance, notes = true }: PlayerTableProps) {
   const players = gameState.players.flatMap((player, index) => {
     const a = attacks.find((row) => row.id === player.id);
     const p = passes.find((row) => row.id === player.id);
@@ -123,7 +124,12 @@ export function PlayerTable({ gameState, attacks, passes, serves, setters, balan
   return (
     <>
       {players.length ? (
-        <div role="region" className="max-h-144 overflow-y-auto" tabIndex={0} aria-label={t('Players')}>
+        <div
+          role="region"
+          className={notes ? 'max-h-144 overflow-y-auto' : ''}
+          tabIndex={notes ? 0 : undefined}
+          aria-label={t('Players')}
+        >
           <div role="table" aria-label={t('Players')}>
             <div role="rowgroup" className="sticky top-0 z-10 hidden bg-background @2xl:block">
               <div role="row" className={`grid ${playerGrid} text-center`}>
@@ -228,7 +234,7 @@ export function PlayerTable({ gameState, attacks, passes, serves, setters, balan
       ) : (
         <p className="text-sm text-mute">–</p>
       )}
-      <div className="space-y-1 text-sm text-mute">
+      <div className={notes ? 'space-y-1 text-sm text-mute' : 'sr-only'}>
         <p id="quick-action-balance">
           W–L · {t('Action balance: kills and aces minus direct errors and blocked attacks.')}
         </p>

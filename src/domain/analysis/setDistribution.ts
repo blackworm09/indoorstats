@@ -3,7 +3,7 @@ import { firstBallAttacks, passScale } from './firstBall';
 
 // Why: after # and + the setter can use everybody. After ! the quick attack is gone.
 // After − the high ball is obvious for the block, so it is left out. Refs: IDS-213
-export type SetQuality = 'good' | 'ok';
+type SetQuality = 'good' | 'ok';
 
 export interface FirstBallSet {
   id: string; // our player ID or their jersey number
@@ -50,7 +50,7 @@ export function opponentFirstBallSets(state: GameState, set: number | null): Fir
   });
 }
 
-const mostFrequent = <T>(values: T[]): T | null => {
+export const mostFrequent = <T>(values: T[]): T | null => {
   const counts = new Map<T, number>();
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;

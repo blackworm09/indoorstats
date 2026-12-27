@@ -26,6 +26,7 @@ export function MatchAnalysis({
   handleExport,
   deleteMatch,
   newMatch,
+  showDetail,
 }: Pick<
   Resume,
   | 'preparationStep'
@@ -42,6 +43,7 @@ export function MatchAnalysis({
     viewedState: GameState;
     handleExport: (state: GameState) => void;
     deleteMatch: (id: string) => void;
+    showDetail: () => void;
   }) {
   const reportSelector =
     matches.length > 0 ? (
@@ -78,7 +80,8 @@ export function MatchAnalysis({
             setFilter={analysisSet}
             onSetFilter={setAnalysisSet}
             selector={reportSelector}
-            completedSet={betweenSets && !reportMatchId ? gameState.setHistory.length : null}
+            live={!reportMatchId && !betweenSets}
+            onDetail={showDetail}
           />
         ) : (
           <ReportView

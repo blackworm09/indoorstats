@@ -601,6 +601,7 @@ export default function App({
               handleExport={handleExport}
               deleteMatch={deleteMatch}
               newMatch={newMatch}
+              showDetail={() => showAnalysis('detail')}
             />
           )}
         </main>
