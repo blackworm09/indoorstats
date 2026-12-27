@@ -14,17 +14,23 @@ test('creates a match and confirms six starters through the setup UI', async ({ 
     .locator('[data-setup-actions]')
     .getByRole('button', { name: /Own starting lineup/ })
     .click();
-  if (await page.locator('[data-set-preparation]').isVisible()) {
-    await page.locator('[data-preparation-next="own"]').click();
-  }
-  await expect(page.locator('[data-own-lineup]')).toBeVisible();
-  for (let position = 1; position <= 6; position++) {
-    await page.locator('[data-own-lineup] button[data-pos="' + position + '"]').click();
-    await page.getByRole('button', { name: new RegExp('^#' + position + ' ') }).click();
-  }
-  await page.locator('[data-lineup-go]').click();
-  if (await page.locator('[data-set-preparation]').isVisible())
-    await page.locator('[data-preparation-next="start"]').click();
+  // Straight to our lineup with P1 open, no overview in between. Back leads to the roster and nothing is lost.
+  const card = (name: string) => page.locator('[data-lineup-player-card]').filter({ hasText: name });
+  await expect(page.locator('[data-first-lineup="own"]')).toBeVisible();
+  await card('A').first().click();
+  await page.locator('[data-screen-back]').click();
+  await expect(page.locator('[data-setup]')).toBeVisible();
+  await page
+    .locator('[data-setup-actions]')
+    .getByRole('button', { name: /Own starting lineup/ })
+    .click();
+  await expect(page.locator('[data-lineup-pos="1"]')).toContainText('A');
+  await expect(page.locator('[data-start-set]')).toBeDisabled();
+  for (const name of ['B', 'C', 'D', 'E', 'F'])
+    await page.getByRole('button', { name: new RegExp(`^#\\d ${name}`) }).click();
+  await page.locator('[data-lineup-confirm]').click();
+  await expect(page.locator('[data-opponent-rotation]')).toBeVisible();
+  await page.locator('[data-start-set]').click();
   await page.getByRole('button', { name: 'We serve', exact: true }).click();
   await expectScore(page, 0, 0);
   await expect.poll(async () => (await savedMatch(page)).lineups[1].positions).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);

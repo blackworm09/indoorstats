@@ -737,7 +737,7 @@ export function LineupSheet({
 }
 
 // Shared field presentation for the editor and read-only preparation card.
-export function OwnStartingSix({
+function OwnStartingSix({
   lineup,
   players,
   activePosition = null,

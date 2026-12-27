@@ -105,3 +105,23 @@ test('moves blocks by dragging and by keyboard and remembers the order', async (
   await page.mouse.up();
   expect(await shown(page)).toEqual(['setter', 'serving', 'reception', 'history', 'hitting']);
 });
+
+test('back in the analysis leads one screen back', async ({ isolatedPage: page }) => {
+  await openApp(page, syntheticMatch({ scouted: true, points: 30 }));
+  await resume(page);
+  const back = page.locator('[data-screen-back]');
+  await expect(back).toHaveCount(0); // during a set Undo is the way back
+  await page.locator('[data-nav="quick"]').click();
+  await page.getByRole('button', { name: 'Reception: open detail' }).click();
+  await back.click();
+  await expect(page.locator('[data-nav="quick"]')).toHaveAttribute('aria-current', 'page');
+  await back.click();
+  await expect(page.locator('[data-nav="track"]')).toHaveAttribute('aria-current', 'page');
+
+  await page.getByRole('button', { name: /Our timeout/ }).click();
+  await page.locator('[data-timeout-sheet] [data-nav="detail"]').click();
+  await back.click();
+  await expect(page.locator('[data-timeout-sheet]')).toBeVisible();
+  await back.click();
+  await expect(page.locator('[data-nav="track"]')).toHaveAttribute('aria-current', 'page');
+});

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { t } from '../../i18n';
 import { analysisScore } from '../../quickAnalysis';
+import { BackButton } from '../../shared/ui/BackButton';
 import type { GameState } from '../../types';
 import type { DetailTarget, OpenDetail } from '../detail/detailTarget';
 import { AnalysisBlock } from './AnalysisBlock';
@@ -60,6 +61,7 @@ export function TimeoutSheet({ gameState, set, onAnalysis, onLive }: Props) {
   return (
     <div data-timeout-sheet className="min-h-0 flex-1 overflow-y-auto bg-background">
       <header className="sticky top-0 z-40 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-surface px-2 py-1.5 lg:px-4">
+        <BackButton onBack={onLive} />
         <div className="flex flex-1 items-baseline gap-2 whitespace-nowrap font-display font-bold">
           <h1 ref={heading} tabIndex={-1} className="text-xl uppercase tracking-label outline-none sm:text-2xl">
             {t('Timeout')}

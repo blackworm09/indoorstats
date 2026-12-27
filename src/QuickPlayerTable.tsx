@@ -40,7 +40,7 @@ function PlayerCells({ group, cells }: { group: (typeof groups)[number]; cells: 
           <div
             role="cell"
             key={column}
-            className={`min-w-0 px-1 text-center font-display text-lg tabular-nums ${i === 0 ? playerDivider : ''} ${color ?? ''}`}
+            className={`min-w-0 px-1 text-center font-display text-lg tabular-nums @2xl:@max-3xl:px-0 @2xl:@max-3xl:text-base ${i === 0 ? playerDivider : ''} ${color ?? ''}`}
           >
             <div className={`${caption} ${columnTone(column)} @2xl:hidden`}>{t(column)}</div>
             {value}

@@ -703,7 +703,6 @@ const DE: Record<string, string> = {
   'Back to live': 'Zurück zu Live',
   'Start set {n}': 'Satz {n} starten',
   'New #': 'Neue #',
-  'Choose a setter starting position': 'Startposition der Zuspielerin wählen',
   'Att #': 'Ang #',
   'Rec #': 'Ann #',
   'Srv #': 'Auf #',

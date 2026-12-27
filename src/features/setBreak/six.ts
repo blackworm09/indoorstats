@@ -1,7 +1,7 @@
 import { toggleReplacedSlotByRow } from '../../liberoSelection';
 import { opponentCourtRole } from '../../opponentRoster';
 import { rotateSlots } from '../../rotation';
-import type { OppLineup, OppRole, Player, Role, SetLineup } from '../../types';
+import type { OppLineup, OppLineupDraft, OppRole, OwnLineupDraft, Player, Role, SetLineup } from '../../types';
 
 // IDS-213: one lineup model for both teams, so both use the same screen.
 // A player is her id on our side and her jersey number on theirs. '' = empty position.
@@ -67,6 +67,27 @@ export const toOpponentLineup = ({ ids, roles, libero, replaces }: Six): OppLine
   nums: [...ids],
   roles: [...roles],
   libero: { ...libero, replaces: [...replaces] },
+});
+
+// Unconfirmed lineups are stored in the format the app has always used for them.
+const LIBEROS = { none: 0, one: 1, two: 2 } as const;
+export const ownDraft = (six: Six, base: SetLineup): OwnLineupDraft => ({
+  lineup: toOwnLineup(six, base),
+  editor: {
+    libMode: LIBEROS[six.libero.mode],
+    pendingLibero: null,
+    customLiberoReplaces: six.custom,
+    pendingLiberoReplaces: [],
+  },
+});
+export const opponentDraft = (six: Six): OppLineupDraft => ({
+  lineup: toOpponentLineup(six),
+  slot: null,
+  number: '',
+  liberoNumber: '',
+  pending: null,
+  phase: null,
+  reapplyReplacements: false,
 });
 
 /** Players who left the roster meanwhile leave the lineup, too. */

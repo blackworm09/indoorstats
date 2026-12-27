@@ -17,7 +17,7 @@ import { newId } from './storage';
 import { localDate, validMatchDate } from './matchDate';
 import { usableLineup, validLineup, validateRoster, validRosterIdentities } from './roster';
 import { hasCustomLiberoReplaces } from './liberoSelection';
-import { newMatchOpponentDraft, selectedOpponentRoster } from './opponentDraft';
+import { newMatchOpponentDraft, selectedOpponentRoster, withAddedPlayers } from './opponentDraft';
 import { updateOpponentEditor } from './opponentRoster';
 import type { PreparationSaves } from './setupContracts';
 
@@ -33,6 +33,7 @@ export type SetupProps = PreparationSaves & {
   renameTeam: (team: Team, name: string) => boolean;
   addTeam: (team: Team) => boolean;
   onPrepare: (state: GameState) => boolean;
+  onSaveOpponentRoster: (players: OpponentRosterPlayer[]) => boolean;
   onClose: () => void;
 };
 
@@ -47,6 +48,7 @@ export function useSetupController({
   onClose,
   initial,
   onPause,
+  preparedState,
 }: SetupProps) {
   const [step, setStep] = useState(initial?.step ?? 1);
   const [preparationSide, setPreparationSide] = useState<PreparedDraft['side']>(
@@ -364,7 +366,10 @@ export function useSetupController({
     setDraftLineup(draft.own?.lineup ?? null);
     setOwnLineupEditor(draft.own?.editor);
     setOpponentEditor(draft.opponent);
-    setOpponentDraft((prev) => ({ ...prev, lineup: draft.opponent?.lineup ?? null }));
+    setOpponentDraft((prev) => ({
+      ...withAddedPlayers(prev, preparedState?.oppRoster),
+      lineup: draft.opponent?.lineup ?? null,
+    }));
     setOpponentPendingLibero(
       selectedOpponentRoster(opponentDraft).find((p) => p.role === 'libero' && p.number === draft.opponent?.pending),
     );

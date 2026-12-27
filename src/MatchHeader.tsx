@@ -1,7 +1,9 @@
-import { Home as HomeIcon, Redo2, Undo2 } from 'lucide-react';
+import { Redo2, Undo2 } from 'lucide-react';
 import { FullscreenButton } from './FullscreenButton';
 import { canUndo } from './domain/match/matchEngine';
 import { t } from './i18n';
+import { MatchNav } from './MatchNav';
+import { canEditSetPreparation } from './matchPreparation';
 import { TIMEOUTS_PER_SET, type GameState, type TeamSide } from './types';
 import type { Pause } from './usePauseSheet';
 import type { MatchView, useMatchResume } from './useMatchResume';
@@ -23,12 +25,21 @@ type HeaderProps = Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | '
   callTimeout: (team: TeamSide) => void;
   manualEndSet: () => void;
   adjustScore?: (team: TeamSide, delta: 1 | -1) => void;
+  back?: () => void; // one screen back
   openTeam?: (team: TeamSide) => void; // IDS-87: only during live scouting
 };
 
+type Props = Omit<HeaderProps, 'back'> &
+  Partial<Pick<Pause, 'timeoutSheet' | 'backInAnalysis'>> & { openLineup?: () => void };
+
 /** The timeout sheet brings its own header. */
-export const MatchHeader = ({ timeoutSheet, ...header }: HeaderProps & Partial<Pick<Pause, 'timeoutSheet'>>) =>
-  timeoutSheet ? null : <Header {...header} />;
+export function MatchHeader({ timeoutSheet, backInAnalysis, openLineup, ...header }: Props) {
+  if (timeoutSheet) return null;
+  // Live scouting starts with the lineup. Once a rally is recorded, Undo is the way back.
+  const back = header.view === 'report' ? backInAnalysis : openLineup;
+  const started = header.view === 'track' && !canEditSetPreparation(header.gameState);
+  return <Header {...header} back={started ? undefined : back} />;
+}
 
 function Header({
   view,
@@ -49,6 +60,7 @@ function Header({
   timeoutsUsed,
   callTimeout,
   manualEndSet,
+  back,
   openTeam,
   adjustScore,
 }: HeaderProps) {
@@ -68,44 +80,10 @@ function Header({
   );
   return (
     <header className="sticky top-0 z-50 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1 lg:px-4">
-      <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2">
-        <button
-          onClick={pauseHome}
-          data-nav="home"
-          aria-label={t('Home')}
-          className="w-11 min-h-11 rounded-lg border border-line flex items-center justify-center text-mute"
-        >
-          <HomeIcon className="w-5 h-5" />
-        </button>
-        {(
-          [
-            { id: 'track', label: 'Live', active: view === 'track', select: resumeTracking },
-            {
-              id: 'quick',
-              label: 'Quick Analysis',
-              active: view === 'report' && analysisMode === 'quick',
-              select: () => showAnalysis('quick'),
-            },
-            {
-              id: 'detail',
-              label: 'Detail Analysis',
-              active: view === 'report' && analysisMode === 'detail',
-              select: () => showAnalysis('detail'),
-            },
-          ] as const
-        ).map(({ id, label, active, select }) => (
-          <button
-            key={id}
-            onClick={select}
-            data-nav={id}
-            aria-current={active ? 'page' : undefined}
-            disabled={id === 'track' && (!matchExists || matchOver)}
-            className={`min-h-11 min-w-0 rounded-lg border px-1.5 sm:px-3 font-display font-bold uppercase leading-tight tracking-wide text-sm disabled:opacity-40 [overflow-wrap:anywhere] ${active ? 'border-ink text-ink' : 'border-line text-mute'}`}
-          >
-            {t(label)}
-          </button>
-        ))}
-      </nav>
+      <MatchNav
+        {...{ view, analysisMode, back, pauseHome, resumeTracking, showAnalysis }}
+        liveAvailable={matchExists && !matchOver}
+      />
       <div className="flex flex-1 items-center justify-center gap-1 sm:gap-2">
         {openTeam ? (
           /* IDS-87: team buttons beside the score open each team's lineup and subs */

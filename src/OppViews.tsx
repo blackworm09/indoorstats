@@ -610,7 +610,7 @@ export function OppLineupSheet({
 }
 
 // Shared field presentation for the editor and read-only preparation card.
-export function OpponentStartingSix({
+function OpponentStartingSix({
   lineup: lu,
   roster,
   current,

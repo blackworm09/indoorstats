@@ -120,9 +120,7 @@ export default function App({
     requestDeleteMatch,
     requestResumeSavedMatch,
     requestDeleteCreation,
-    confirmSetOwn,
-    confirmSetOpponent,
-    confirmOpponentStartRotation,
+    preparationSaves,
   } = lifecycle;
   const invalidateSetCompletion = () => {
     latestSetCompletionScope.current = null;
@@ -408,9 +406,8 @@ export default function App({
               preparedState={gameState}
               onCompletePreparation={finishSetPreparation}
               onPrepare={prepareAndSaveMatch}
-              onSaveOwn={confirmSetOwn}
-              onSaveOpponent={confirmSetOpponent}
-              onSaveOpponentStart={confirmOpponentStartRotation}
+              {...preparationSaves}
+              onSaveOpponentRoster={saveOpponentRoster}
               onClose={() => setView('home')}
             />
           )}
@@ -419,14 +416,12 @@ export default function App({
               key={gameState.matchId + ':' + setNum}
               state={gameState}
               initial={restoredPreparation}
-              onPause={(draft) => pauseActive({ page: 'starting', draft })}
-              onSaveOwn={confirmSetOwn}
-              onSaveOpponent={confirmSetOpponent}
-              onSaveOpponentStart={confirmOpponentStartRotation}
+              onHome={(draft) => pauseActive({ page: 'starting', draft })}
+              {...preparationSaves}
               onSaveOpponentRoster={saveOpponentRoster}
               report={{ onExport: () => handleExport(gameState), onReset: newMatch, resetDisabled: lifecycleBlocked }}
               onStart={finishSetPreparation}
-              onClose={() => setView('home')}
+              onReopen={() => reopenLastSet() && setView('track')}
               onRoster={() => setPreparationRosterOpen(true)}
             />
           )}
@@ -493,6 +488,7 @@ export default function App({
           nextSetAvailable={view === 'report' && !reportMatchId && betweenSets && !matchOver}
           pauseHome={pauseHome}
           {...pause}
+          openLineup={() => openSetPreparation('own')}
           handleUndo={handleUndo}
           redoLast={redoLast}
           canRedo={canRedo}

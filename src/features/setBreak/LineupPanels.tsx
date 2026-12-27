@@ -11,7 +11,7 @@ import { toRole } from './opponents';
 import { chooseMode, pickLibero, type Candidate, type Six } from './six';
 
 const byJersey = (a: Candidate, b: Candidate) => compareJerseys(a.number, b.number);
-const CARDS = 'grid grid-cols-2 gap-2 @md:grid-cols-3';
+const CARDS = 'grid grid-cols-2 gap-2 @sm:grid-cols-3';
 
 type SideProps = {
   accent: (typeof ACCENT)[TeamSide];
@@ -22,10 +22,14 @@ type SideProps = {
   canAdd: boolean;
 };
 
+const Caption = ({ children }: { children: ReactNode }) => (
+  <h3 className="font-display text-xs font-bold uppercase tracking-display-wide text-mute">{children}</h3>
+);
+
 function PanelTitle({ title, accent, typed, setTyped, canAdd }: { title: string } & Omit<SideProps, 'team' | 'six'>) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-2">
-      <h2 className="font-display text-3xl font-bold uppercase tracking-label">{title}</h2>
+    <div className={`flex items-center justify-between gap-2 ${canAdd ? 'min-h-11' : ''}`}>
+      <Caption>{title}</Caption>
       {canAdd && (
         <button
           type="button"
@@ -53,10 +57,6 @@ const NumberPad = ({
     <Keypad value={typed} onChange={setTyped} onOk={onOk} okLabel="OK" />
   </div>
 );
-const Caption = ({ children, className = 'text-mute' }: { children: ReactNode; className?: string }) => (
-  <h3 className={`font-display text-xs font-bold uppercase tracking-display-wide ${className}`}>{children}</h3>
-);
-
 export function SlotPanel({
   slot,
   court,
@@ -69,7 +69,7 @@ export function SlotPanel({
   onPick: (player: Candidate) => void;
   onNumber: (role: Candidate['role']) => void;
 }) {
-  const { team, six, typed, setTyped, accent } = side;
+  const { team, six, typed, setTyped } = side;
   const wanted = suggestStartingRoles(
     six.ids.map((id, i) => (id && id !== '?' ? six.roles[i] : undefined)),
     slot,
@@ -87,7 +87,6 @@ export function SlotPanel({
             name={player.name}
             role={player.role}
             side={team}
-            suggested={suggests(player)}
             selected={at === slot}
             occupiedPosition={at >= 0 && at !== slot ? at + 1 : undefined}
             onPick={() => onPick(player)}
@@ -106,7 +105,6 @@ export function SlotPanel({
         <>
           {suggested.length > 0 && (
             <>
-              <Caption className={accent.text}>{t('Suggested')}</Caption>
               {cards(suggested)}
               <Caption>{t('Others')}</Caption>
             </>

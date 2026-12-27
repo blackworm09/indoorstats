@@ -112,18 +112,55 @@ test('a new number joins the opponent roster', async ({ isolatedPage: page }) =>
   expect(saved.oppLineups![3]).toEqual(syntheticMatch({ scouted: true, points: 115 }).oppLineups![3]);
 });
 
-test('without scouting one tap on their setter is enough', async ({ isolatedPage: page }) => {
+test('without scouting their rotation is optional and sits next to our sheet', async ({ isolatedPage: page }) => {
   await endSet(page, false);
   await tab(page, 'lineup').click();
   await page.locator('[data-lineup-confirm]').click();
-  const setter = page.locator('[data-setter-start]');
-  await expect(setter).toContainText('Choose a setter starting position');
-  await expect(page.locator('[data-start-set]')).toBeDisabled();
-  await page.locator('[data-setter-pos="4"]').click();
-  await expect(setter).toContainText('R4');
-  await page.locator('[data-setter-pos="2"]').click();
-  await expect(setter).toContainText('R2');
-  expect((await savedMatch(page)).oppStartRotations).toEqual({ 4: 2 });
+  const rotation = page.locator('[data-opponent-rotation]');
+  await expect(rotation.locator('[data-sheet-position="1"]')).toContainText('1');
+  await expect(rotation.getByRole('button', { name: 'Unknown' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-start-set]')).toBeEnabled();
+  await rotation.getByRole('button', { name: 'R4' }).click();
+  await expect(side(page, 'opponent')).toContainText('✓');
+  expect((await savedMatch(page)).oppStartRotations).toEqual({ 4: 4 });
+  await rotation.getByRole('button', { name: 'Change lineup' }).click();
+  await expect(page.locator('[data-lineup-team="own"]')).toBeVisible();
+  await page.locator('[data-start-set]').click();
+  await expect(page.locator('[data-nav="track"]')).toHaveAttribute('aria-current', 'page');
+});
+
+test('back always leads one screen back', async ({ isolatedPage: page }) => {
+  await endSet(page, true);
+  const back = page.locator('[data-screen-back]');
+  const at = (id: string) => expect(page.locator(`[data-set-break="${id}"]`)).toBeVisible();
+  await page.getByRole('button', { name: 'Reception: open detail' }).click();
+  await page.locator('[data-break-tab="quick"]').click();
+  await tab(page, 'lineup').click();
+  await position(page, 4).click();
+  await expect(page.locator('[data-lineup-picker]')).toBeVisible();
+  await expect(page.locator('[data-set-tactics]')).toBeVisible(); // the statistics stay
+  await page.locator('[data-lineup-confirm]').click();
+  await expect(side(page, 'opponent')).toHaveAttribute('aria-pressed', 'true');
+  await back.click();
+  await expect(side(page, 'own')).toHaveAttribute('aria-pressed', 'true');
+  for (const id of ['quick', 'detail', 'break']) {
+    await back.click();
+    await at(id);
+  }
+  // Before the set break comes the set itself: it opens again, nothing is lost.
+  await back.click();
+  await expect(page.locator('[data-nav="track"]')).toHaveAttribute('aria-current', 'page');
+  expect((await savedMatch(page)).setHistory).toHaveLength(2);
+  await page.locator('[data-manual-end-set]').click();
+  await page.getByRole('dialog').getByRole('button').last().click();
+  await tab(page, 'lineup').click();
+  await expect(side(page, 'own')).toContainText('✓');
+  await page.locator('[data-lineup-confirm]').click();
+  await page.locator('[data-start-set]').click();
+
+  // Until the first rally the lineup is one step back.
+  await back.click();
+  await at('lineup');
   await page.locator('[data-start-set]').click();
   await expect(page.locator('[data-nav="track"]')).toHaveAttribute('aria-current', 'page');
 });
@@ -166,9 +203,14 @@ for (const scouted of [true, false]) {
         if (width >= 820)
           expect((await page.locator('[data-set-break] > header').boundingBox())!.height).toBeLessThan(64);
         const cut = await page
-          .locator('[data-set-break] > header, [data-lineup-team], [data-setter-start], [data-block]')
+          .locator('[data-set-break] > header, [data-lineup-team], [data-opponent-rotation], [data-block]')
           .evaluateAll((list) => list.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
         expect(cut).toEqual([]);
+        // Every number of the player table stays readable, too.
+        const clipped = await page
+          .locator('[data-set-tactics] [role="cell"]')
+          .evaluateAll((cells) => cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).length);
+        expect(clipped).toBe(0);
       }
     };
     await fits();
@@ -179,7 +221,7 @@ for (const scouted of [true, false]) {
     await page.locator('[data-lineup-confirm]').click();
     await fits();
     if (scouted) await page.locator('[data-lineup-confirm]').click();
-    else await page.locator('[data-setter-pos="1"]').click();
+    else await page.getByRole('button', { name: 'R1' }).click();
     await expect(page.locator('[data-start-set]')).toBeEnabled();
     await fits();
   });

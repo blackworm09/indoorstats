@@ -13,7 +13,9 @@ import {
   isSame,
   nextEmpty,
   onlyAvailable,
+  opponentDraft,
   opponentSix,
+  ownDraft,
   ownSix,
   pickLibero,
   place,
@@ -25,6 +27,8 @@ import {
   type Six,
 } from '../../src/features/setBreak/six';
 import type { GameState, OppLineup, Player, PreparedDraft, SetLineup } from '../../src/types';
+import { emptyStartingLineup } from '../../src/court';
+import { withAddedPlayers } from '../../src/opponentDraft';
 import { syntheticMatch } from '../fixtures/syntheticMatch';
 
 const six = (change: Partial<Six> = {}): Six => ({
@@ -229,6 +233,7 @@ describe('IDS-213 set break', () => {
         onSaveOpponentRoster: () => true,
         onRoster: () => {},
         onStart: () => {},
+        onReopen: () => {},
         report: { onExport: () => {}, onReset: () => {}, resetDisabled: false },
       }),
     );
@@ -253,20 +258,42 @@ describe('IDS-213 set break', () => {
     }
   });
 
-  it('asks only for the position of their setter without scouting', () => {
+  it('offers their rotation next to our sheet without scouting and starts without it', () => {
     const state = afterSet(false);
     const html = render(state, { side: 'opponent' });
-    expect(html.match(/data-setter-pos=/g)).toHaveLength(6);
-    expect(html).toContain('Choose a setter starting position');
-    expect(html).not.toContain('data-lineup-confirm');
-    const ready: GameState = {
-      ...state,
-      lineups: { ...state.lineups, 2: { ...state.lineups[1], firstServe: 'own' } },
-      oppStartRotations: { 2: 4 },
-    };
-    const done = render(ready, { side: 'opponent' });
-    expect(done).toContain('>R4<');
-    expect(start(done)).not.toContain('disabled=""');
-    expect(start(render({ ...ready, oppStartRotations: {} }))).toContain('disabled=""');
+    expect(html).toContain('data-opponent-rotation-picker');
+    expect(html.match(/data-sheet-position=/g)).toHaveLength(6);
+    expect(html).toContain('Not confirmed');
+    expect(html).not.toContain('data-lineup-team');
+    expect(start(html)).toContain('disabled=""');
+    const ready = render({ ...state, lineups: { ...state.lineups, 2: { ...state.lineups[1], firstServe: 'own' } } });
+    expect(start(ready)).not.toContain('disabled=""');
+  });
+
+  it('keeps the statistics in view while a position is open', () => {
+    const state = afterSet(true);
+    const lineup = { ...state.lineups[1], positions: [null, ...state.lineups[1].positions.slice(1)] };
+    const html = render({ ...state, lineups: { ...state.lineups, 1: lineup } }, { side: 'own' });
+    expect(html).toContain('data-lineup-picker');
+    expect(html).toContain('data-set-tactics');
+  });
+
+  it('stores an unconfirmed lineup in the format of the earlier screens', () => {
+    const draft = chooseMode(six({ ids: ['A', '', '', '', '', ''] }), 'two');
+    expect(opponentDraft(draft)).toMatchObject({ lineup: { nums: ['A', '', '', '', '', ''] }, slot: null });
+    expect(ownDraft(draft, emptyStartingLineup())).toMatchObject({
+      lineup: { positions: ['A', null, null, null, null, null] },
+      editor: { libMode: 2 },
+    });
+  });
+
+  it('keeps a number added on the lineup screen when going back to the match roster', () => {
+    const player = { id: 'a', number: '4', name: '', role: 'outside' as const };
+    const added = { ...player, id: 'b', number: '17' };
+    expect(withAddedPlayers({ roster: [player], selected: ['a'], lineup: null }, [player, added])).toEqual({
+      roster: [player, added],
+      selected: ['a', 'b'],
+      lineup: null,
+    });
   });
 });

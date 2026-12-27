@@ -332,11 +332,12 @@ export function useLiveMatchActions(
     const next = reopenSet(gameState);
     if (typeof next === 'string') {
       notify(historyError[next]);
-      return;
+      return false;
     }
-    if (next === gameState) return;
+    if (next === gameState) return false;
     clearRestoredLive();
     setGameState(next);
+    return true;
   };
 
   const manualEndSet = () => {

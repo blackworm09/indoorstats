@@ -13,3 +13,13 @@ export function newMatchOpponentDraft(source: readonly OpponentRosterPlayer[] = 
 export function selectedOpponentRoster({ roster, selected }: OpponentDraft) {
   return selected === undefined ? roster : roster.filter((p) => selected.includes(p.id));
 }
+
+/** Numbers added on the lineup screen stay when someone goes back to the match roster. */
+export function withAddedPlayers(draft: OpponentDraft, roster: readonly OpponentRosterPlayer[] = []): OpponentDraft {
+  const added = roster.filter(({ number }) => !draft.roster.some((player) => player.number === number));
+  return {
+    ...draft,
+    roster: [...draft.roster, ...added],
+    ...(draft.selected && { selected: [...draft.selected, ...added.map(({ id }) => id)] }),
+  };
+}

@@ -88,6 +88,7 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
         onPrepare: () => true,
         onSaveOwn: () => true,
         onSaveOpponent: () => true,
+        onSaveOpponentRoster: () => true,
         onClose: () => {},
       }),
     );
@@ -177,6 +178,7 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
         onPrepare: () => true,
         onSaveOwn: () => true,
         onSaveOpponent: () => true,
+        onSaveOpponentRoster: () => true,
         onClose: () => {},
       }),
     );
@@ -198,6 +200,7 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
         onPrepare: () => true,
         onSaveOwn: () => true,
         onSaveOpponent: () => true,
+        onSaveOpponentRoster: () => true,
         onClose: () => {},
       }),
     );

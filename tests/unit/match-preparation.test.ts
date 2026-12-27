@@ -14,7 +14,7 @@ import {
   confirmSetOpponentPreparation,
 } from '../../src/matchPreparation';
 import { Home } from '../../src/Home';
-import { PreparedLineups } from '../../src/PreparedLineups';
+import { FirstLineup } from '../../src/features/setBreak/FirstLineup';
 import { makeGame, point, attack } from '../fixtures/game';
 
 const ownLineup: SetLineup = { ...makeGame().lineups[1], firstServe: null };
@@ -200,40 +200,28 @@ describe('IDS-146 A2 prepared-match flow', () => {
     );
     expect(home).toContain('Prepared match');
     expect(home).toContain('data-resume-btn');
-    const render = (s: GameState) =>
+    const render = (s: GameState, onRoster?: () => void) =>
       renderToStaticMarkup(
-        createElement(PreparedLineups, {
+        createElement(FirstLineup, {
           state: s,
           onSaveOwn: () => true,
           onSaveOpponent: () => true,
-          onClose: noop,
-          onComplete: noop,
-        }),
-      );
-    expect(render(state)).toContain('data-set-preparation');
-    expect(render(state)).toContain('data-preparation-team="own"');
-    expect(render(state)).toContain('data-preparation-team="opponent"');
-    const ownConfirmed = confirmOwnPreparation(state, 'A', ownLineup, true)!;
-    expect(render(ownConfirmed)).toContain('Confirmed');
-    expect(render(ownConfirmed)).toContain('Not confirmed');
-    expect(render(ownConfirmed)).toContain('Opponent starting lineup');
-  });
-
-  it('IDS-180: opens the own roster from the set overview, only where a roster action is provided', () => {
-    const noop = () => {};
-    const render = (onRoster?: () => void) =>
-      renderToStaticMarkup(
-        createElement(PreparedLineups, {
-          state: draft('A', true),
-          onSaveOwn: () => true,
-          onSaveOpponent: () => true,
-          onClose: noop,
-          onComplete: noop,
+          onSaveOpponentRoster: () => true,
+          onHome: noop,
+          onStart: noop,
           onRoster,
         }),
       );
-    expect(render(noop)).toContain('data-team-roster');
-    expect(render()).not.toContain('data-team-roster');
+    // Straight to our lineup, then to theirs. No overview in between (IDS-213).
+    expect(render(state)).toContain('data-first-lineup="own"');
+    expect(render(state)).toContain('data-lineup-team="own"');
+    const ownConfirmed = render(confirmOwnPreparation(state, 'A', ownLineup, true)!);
+    expect(ownConfirmed).toContain('data-first-lineup="opponent"');
+    expect(ownConfirmed).toContain('Us ✓');
+    expect(ownConfirmed).toMatch(/data-start-set="true" disabled=""/);
+    // IDS-180: the roster button needs a roster action.
+    expect(render(state, noop)).toContain('data-team-roster');
+    expect(render(state)).not.toContain('data-team-roster');
   });
 });
 

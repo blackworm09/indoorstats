@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import type { Team } from './types';
 import { buttonClass, inputClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
 import { LineupSheet } from './Lineup';
-import { PreparedLineups } from './PreparedLineups';
+import { FirstLineup } from './features/setBreak/FirstLineup';
 import { emptyStartingLineup } from './court';
 import { OpponentMatchRoster } from './OpponentRosterEditor';
 import { OppLineupSheet } from './OppViews';
@@ -218,7 +218,7 @@ export function Setup(props: SetupProps) {
   ) {
     const state = props.preparedState;
     screen = (
-      <PreparedLineups
+      <FirstLineup
         key={state.matchId}
         state={state}
         initial={{
@@ -229,17 +229,10 @@ export function Setup(props: SetupProps) {
         onSaveOwn={props.onSaveOwn}
         onSaveOpponent={props.onSaveOpponent}
         onSaveOpponentStart={props.onSaveOpponentStart}
-        onComplete={props.onCompletePreparation}
-        onPause={pausePreparation}
-        onClose={props.onClose}
-        backToRoster={
-          !state.oppLineups?.[1]
-            ? {
-                label: scouting ? 'Opponent match roster' : 'Own match roster',
-                onBack: backFromPreparation,
-              }
-            : undefined
-        }
+        onSaveOpponentRoster={props.onSaveOpponentRoster}
+        onStart={props.onCompletePreparation}
+        onHome={pausePreparation ?? props.onClose}
+        onBack={state.oppLineups?.[1] ? undefined : backFromPreparation}
       />
     );
   } else if (step === 5 && team && draftLineup) {
