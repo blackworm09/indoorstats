@@ -47,8 +47,7 @@ export function receptionAttacks(events: MatchEvent[]) {
     } else if (event.kind === 'oppAttack' || (event.kind === 'stat' && event.skill === 'serve')) {
       rally.invalid = true;
     } else if (event.kind === 'stat' && event.skill === 'attack') {
-      if (!rally.attacked && !rally.invalid && rally.pass)
-        result.push({ attack: event, pass: rally.pass, index });
+      if (!rally.attacked && !rally.invalid && rally.pass) result.push({ attack: event, pass: rally.pass, index });
       rally.attacked = true;
     }
     if (event.kind === 'point' || (event.kind === 'stat' && event.point)) rally.invalid = true;
