@@ -1,7 +1,7 @@
 import { oppCourt } from '../../opp';
 import { quickPoints } from '../../quickAnalysis';
-import type { GameState, OppAttackEvent, StatEvent } from '../../types';
-import type { Share } from './firstBall';
+import type { GameState, MatchEvent, OppAttackEvent } from '../../types';
+import { passScale, type Share } from './firstBall';
 
 export interface OpponentAttackLine {
   total: number;
@@ -30,7 +30,7 @@ export function opponentAttackRows(state: GameState, set: number | null): Oppone
   const rows = new Map<string, OpponentAttackRow>();
   for (const event of state.events) {
     if (event.kind !== 'oppAttack' || (set !== null && event.set !== set)) continue;
-    const id = event.num.trim() === '?' ? '' : event.num.trim();
+    const id = jersey(event.num);
     let row = rows.get(id);
     if (!row) rows.set(id, (row = { id, ...line(), situations: { in: line(), out: line(), transition: line() } }));
     add(row, event);
@@ -46,32 +46,38 @@ export interface OpponentServeRow {
   errors: number;
 }
 
+type ServeResult = 'ace' | 'error' | 'play';
+const serveResult = (event: MatchEvent): ServeResult | null => {
+  if (event.kind === 'point') return event.reason === 'opp_serve_error' ? 'error' : null;
+  if (event.kind !== 'stat' || event.skill !== 'pass') return null;
+  return passScale(event) === '=' ? 'ace' : 'play';
+};
+
+const jersey = (number: string | undefined) => (number?.trim() === '?' ? '' : (number?.trim() ?? ''));
+
 /** Why: their server is not stored. She is the player on P1 of the replayed court when the rally started. */
+const serverAt = (state: GameState, set: number, index: number) => {
+  const court = oppCourt(state, set, index);
+  return court.has ? jersey(court.nums[court.posSlot[0]]) : '';
+};
+
 export function opponentServeRows(state: GameState, set: number | null): OpponentServeRow[] {
   const rows = new Map<string, OpponentServeRow>();
   const seen = new Set<string>();
   state.events.forEach((event, index) => {
-    if (set !== null && event.set !== set) return;
-    const received = event.kind === 'stat' && event.skill === 'pass';
-    const error = event.kind === 'point' && event.reason === 'opp_serve_error';
-    if (!received && !error) return;
-    if (event.rallyId) {
-      const key = `${event.set}:${event.rallyId}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-    }
-    const court = oppCourt(state, event.set, index);
-    const number = court.has ? (court.nums[court.posSlot[0]] ?? '').trim() : '';
-    const id = number === '?' ? '' : number;
-    let row = rows.get(id);
-    if (!row) rows.set(id, (row = { id, total: 0, aces: 0, errors: 0 }));
+    const result = set === null || event.set === set ? serveResult(event) : null;
+    const rally = `${event.set}:${event.rallyId ?? event.id}`;
+    if (!result || seen.has(rally)) return;
+    seen.add(rally);
+    const id = serverAt(state, event.set, index);
+    const row = rows.get(id) ?? { id, total: 0, aces: 0, errors: 0 };
+    rows.set(id, row);
     row.total++;
-    if (error) row.errors++;
-    else if (isAce(event as StatEvent)) row.aces++;
+    if (result === 'ace') row.aces++;
+    if (result === 'error') row.errors++;
   });
   return [...rows.values()].sort((a, b) => Number(!a.id) - Number(!b.id) || b.total - a.total);
 }
-const isAce = (pass: StatEvent) => (pass.code ? pass.code === '=' : pass.grade === 'minus');
 
 export interface OpponentRotationRow {
   rotation: number;
