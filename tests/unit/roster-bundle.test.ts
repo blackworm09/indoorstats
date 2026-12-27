@@ -250,10 +250,10 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
       expect(html).toMatch(/<button(?![^>]* disabled="")[^>]*>Next/);
       expect(html).not.toContain('Select at most 14 players.');
       if (count > 14) {
-        expect(html).toContain(`${count} opponent players selected.`);
-        expect(html.indexOf('roster exceeds 14')).toBeLessThan(html.indexOf('Next'));
+        expect(html).toContain(`${count} opponent players · over 14`);
+        expect(html.indexOf('over 14')).toBeLessThan(html.indexOf('Next'));
       } else {
-        expect(html).not.toContain('roster exceeds 14');
+        expect(html).not.toContain('over 14');
       }
     }
   });
@@ -329,7 +329,7 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
     expect(addButton(own)).toBeDefined();
     expect(addButton(own)).not.toContain(' disabled=""');
     const footer = own.match(/<footer[^]*?<\/footer>/)?.[0];
-    expect(footer?.includes(`${count} own players selected.`)).toBe(count > 14);
+    expect(footer?.includes(`${count} own players · over 14`)).toBe(count > 14);
     if (count > 14) expect(footer!.indexOf('text-yellow-300')).toBeLessThan(footer!.indexOf('Roster saved'));
     expect(own).not.toContain('data-roster-row-tap');
     expect(opponent).toContain('aria-label="Opponent match roster · Same name"');

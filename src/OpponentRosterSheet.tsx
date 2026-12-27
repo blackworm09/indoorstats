@@ -68,20 +68,22 @@ export function OpponentRosterSheet({
           />
         </div>
         <footer className="shrink-0 p-3 border-t border-line space-y-2">
-          <MatchRosterLimitNotice count={entered.length} />
           <div className="flex items-center justify-end gap-2">
-            <p role="alert" className="min-w-0 flex-1 text-sm text-bad">
-              {problem && t(problem)}
-            </p>
+            <div className="min-w-0 flex-1 space-y-1">
+              <MatchRosterLimitNotice count={entered.length} />
+              <p role="alert" className="min-w-0 flex-1 text-sm text-bad">
+                {problem && t(problem)}
+              </p>
+            </div>
             {changed && (
-              <button type="button" className={buttonClass} onClick={onClose}>
+              <button type="button" className={buttonClass + ' shrink-0'} onClick={onClose}>
                 {t('Cancel')}
               </button>
             )}
             <button
               type="button"
               data-opponent-roster-done
-              className={changed ? primaryClass : buttonClass}
+              className={(changed ? primaryClass : buttonClass) + ' shrink-0'}
               disabled={changed && !correctOpponentRoster(state, entered, court)}
               onClick={() => {
                 if (!changed || onSave(entered)) onClose();

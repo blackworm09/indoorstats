@@ -364,25 +364,27 @@ export function LiveMatchEditor({
           </fieldset>
         </div>
         <footer className="shrink-0 p-3 border-t border-line space-y-1">
-          <MatchRosterLimitNotice count={draft.selected.length} own />
           <div className="flex items-center justify-between gap-2">
-            {/* Beside Done, so a message never moves the button away from the finger */}
-            {compact ? (
-              <p role="alert" className="min-w-0 flex-1 text-sm text-bad">
-                {visibleProblem && t(visibleProblem)}
-              </p>
-            ) : (
-              <p role="status" className={saved ? 'text-good text-sm' : 'text-mute text-sm'}>
-                {t(saved ? 'Roster saved' : 'Roster not saved')}
-              </p>
-            )}
+            <div className="min-w-0 flex-1 space-y-1">
+              <MatchRosterLimitNotice count={draft.selected.length} own />
+              {/* Beside Done, so a message never moves the button away from the finger */}
+              {compact ? (
+                <p role="alert" className="min-w-0 flex-1 text-sm text-bad">
+                  {visibleProblem && t(visibleProblem)}
+                </p>
+              ) : (
+                <p role="status" className={saved ? 'text-good text-sm' : 'text-mute text-sm'}>
+                  {t(saved ? 'Roster saved' : 'Roster not saved')}
+                </p>
+              )}
+            </div>
             {lastFailure.current === draft && (
-              <button className={buttonClass} onClick={() => tryCommit(true)}>
+              <button className={buttonClass + ' shrink-0'} onClick={() => tryCommit(true)}>
                 {t('Retry')}
               </button>
             )}
             {keepOpenUntilSaved && (
-              <button className={buttonClass} onClick={requestClose}>
+              <button className={buttonClass + ' shrink-0'} onClick={requestClose}>
                 {t('Done')}
               </button>
             )}

@@ -85,8 +85,8 @@ describe('IDS-125 / IDS-129 full match roster selection', () => {
       const own = renderNotice(count, true);
       const opponent = renderNotice(count, false);
       expect(own.match(/class="([^"]+)"/)?.[1]).toBe(opponent.match(/class="([^"]+)"/)?.[1]);
-      expect(own).toContain(`${count} own players selected. This roster exceeds 14 players.`);
-      expect(opponent).toContain(`${count} opponent players selected.`);
+      expect(own).toContain(`${count} own players · over 14`);
+      expect(opponent).toContain(`${count} opponent players · over 14`);
       expect(own).toContain('text-yellow-300');
     }
   });

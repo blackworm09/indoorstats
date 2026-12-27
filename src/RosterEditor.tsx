@@ -30,14 +30,13 @@ export function MatchRosterLimitNotice({ count, own = false }: { count: number; 
   return (
     <p
       role="status"
-      className="rounded-lg border border-yellow-300/50 bg-yellow-300/10 px-3 py-2 text-sm text-yellow-300"
+      data-roster-limit-warning
+      className="min-w-0 basis-24 shrink-0 self-center wrap-anywhere rounded-lg border border-yellow-300/50 bg-yellow-300/10 px-2 py-1 text-xs text-yellow-300 sm:basis-40 sm:text-sm"
     >
-      {t(
-        own
-          ? '{n} own players selected. This roster exceeds {max} players.'
-          : '{n} opponent players selected. This roster exceeds {max} players.',
-        { n: count, max: MATCH_ROSTER_WARNING_THRESHOLD },
-      )}
+      {t(own ? '{n} own players · over {max}' : '{n} opponent players · over {max}', {
+        n: count,
+        max: MATCH_ROSTER_WARNING_THRESHOLD,
+      })}
     </p>
   );
 }
