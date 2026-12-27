@@ -60,6 +60,7 @@ export function OpponentRosterSheet({
             players={players}
             opponent
             compact
+            addBelowList
             validationRoster={players}
             onChange={change}
             onAdd={(player) => edit([...players, player])}
