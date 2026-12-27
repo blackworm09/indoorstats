@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog, SettingsDialog } from './AppDialogs';
 import { LiveMatchDialogs } from './LiveMatchDialogs';
 import { LiveMatchEditor } from './LiveMatchEditor';
-import { MatchAnalysis } from './MatchAnalysis';
+import { LiveAnalysis } from './LiveAnalysis';
 import { MatchHeader } from './MatchHeader';
 import type { GameState, Team, TeamSide } from './types';
 import { getSetLimit, scoreForSet } from './scoring';
@@ -46,6 +46,7 @@ import {
   useMatchLifecycle,
   type MatchConfirmation,
 } from './useMatchLifecycle';
+import { usePauseSheet } from './usePauseSheet';
 import { useMatchResume, type MatchView } from './useMatchResume';
 
 type ConfirmState = MatchConfirmation | null;
@@ -161,10 +162,8 @@ export default function App({
     openMatch,
     selectReportMatch,
     restoreMatchLocation,
-    resumeTracking,
     resumeCurrentMatch,
     openLiveAnalysis,
-    showAnalysis,
     resumeCreation,
     newMatch,
     pauseHome,
@@ -175,6 +174,7 @@ export default function App({
     protectedRosterVisit,
     closeRoster,
   } = resume;
+  const pause = usePauseSheet(view, resume);
   const matchStarted = hasMatch(gameState);
   const matchTeam = teams.find((team) => team.id === gameState.teamId);
   const roster = activePlayers(gameState);
@@ -230,24 +230,29 @@ export default function App({
     saveOppLineup,
     setPending,
     timeoutsUsed,
-  } = useLiveMatchActions(match, lifecycle, resume, {
-    view,
-    setLimit,
-    score,
-    currentSetEvents,
-    court,
-    roster,
-    needsLineup,
-    needsOpponentLineup,
-    setCompletionScope,
-    latestSetCompletionScope,
-    invalidateSetCompletionScope: () => {
-      latestSetCompletionScope.current = null;
+  } = useLiveMatchActions(
+    match,
+    lifecycle,
+    { ...resume, ...pause },
+    {
+      view,
+      setLimit,
+      score,
+      currentSetEvents,
+      court,
+      roster,
+      needsLineup,
+      needsOpponentLineup,
+      setCompletionScope,
+      latestSetCompletionScope,
+      invalidateSetCompletionScope: () => {
+        latestSetCompletionScope.current = null;
+      },
+      setSetEndWinner,
+      setConfirmState,
+      notify,
     },
-    setSetEndWinner,
-    setConfirmState,
-    notify,
-  });
+  );
 
   const deleteCreation = () => requestDeleteCreation(clearRestoredSetup);
   const renameSetupTeam = (team: Team, name: string) => {
@@ -487,8 +492,7 @@ export default function App({
           needsOpponentLineup={needsOpponentLineup}
           nextSetAvailable={nextSetAvailable}
           pauseHome={pauseHome}
-          resumeTracking={resumeTracking}
-          showAnalysis={showAnalysis}
+          {...pause}
           handleUndo={handleUndo}
           redoLast={redoLast}
           canRedo={canRedo}
@@ -585,7 +589,7 @@ export default function App({
             </div>
           )}
           {view === 'report' && (
-            <MatchAnalysis
+            <LiveAnalysis
               gameState={gameState}
               viewedState={viewedState}
               matches={matches}
@@ -601,7 +605,7 @@ export default function App({
               handleExport={handleExport}
               deleteMatch={deleteMatch}
               newMatch={newMatch}
-              showDetail={() => showAnalysis('detail')}
+              {...pause}
             />
           )}
         </main>

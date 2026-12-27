@@ -1,25 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import AnalysisHeader from './AnalysisHeader';
-import {
-  Block,
-  ByPosition,
-  Hitting,
-  Reception,
-  Rotations,
-  Serving,
-  SetterDistribution,
-  SettingEfficiency,
-  TeamPerformance,
-  TheirAttack,
-} from './features/analysis/AnalysisBlocks';
+import { AnalysisBlock } from './features/analysis/AnalysisBlock';
 import { useQuickBlocks, type QuickBlockId } from './features/analysis/quickBlocks';
 import { useBlockDrag } from './features/analysis/useBlockDrag';
 import { quickData } from './features/analysis/quickData';
-import { SetHistory } from './features/analysis/SetHistory';
 import { t } from './i18n';
-import PointsDistribution from './PointsDistribution';
 import { analysisSets } from './quickAnalysis';
-import { PlayerTable } from './QuickPlayerTable';
 import type { GameState } from './types';
 
 type Props = {
@@ -31,7 +17,6 @@ type Props = {
   onDetail: () => void;
 };
 
-const TEAM = { US: 'own', THEM: 'opponent', Both: 'both' } as const;
 const GROUPS = [
   { group: 'US', color: 'text-primary' },
   { group: 'THEM', color: 'text-secondary' },
@@ -51,30 +36,6 @@ export default function QuickAnalysisView({ gameState, setFilter, onSetFilter, s
   const { drag, handleProps } = useBlockDrag(visible, move);
   const [choosing, setChoosing] = useState(false);
   const sets = setFilter === null ? analysisSets(gameState) : [setFilter];
-  const content: Record<QuickBlockId, ReactNode> = {
-    hitting: <Hitting rows={data.hitting} />,
-    serving: <Serving data={data.serving} />,
-    setter: <SetterDistribution data={data.setter} />,
-    reception: <Reception data={data.reception} />,
-    rotations: <Rotations rows={data.rotations} />,
-    history: <SetHistory state={gameState} sets={sets} />,
-    setting: <SettingEfficiency rows={data.setters} />,
-    theirs: <TheirAttack rows={data.theirs} />,
-    positions: <ByPosition rows={data.positions} />,
-    points: <PointsDistribution compact result={data.points} />,
-    players: (
-      <PlayerTable
-        gameState={gameState}
-        attacks={data.attacks}
-        passes={data.passes}
-        serves={data.serves}
-        setters={data.setters}
-        balance={data.balance}
-        notes={false}
-      />
-    ),
-    team: <TeamPerformance data={data} />,
-  };
   return (
     <div className="@container/quick flex flex-col gap-3 p-3 pb-16 lg:p-4">
       <AnalysisHeader gameState={gameState} setFilter={setFilter} onSetFilter={onSetFilter}>
@@ -122,23 +83,18 @@ export default function QuickAnalysisView({ gameState, setFilter, onSetFilter, s
         </div>
       )}
       <div className="grid grid-cols-1 gap-3 @2xl/quick:grid-cols-2 @4xl/quick:grid-cols-3" data-quick-blocks>
-        {visible
-          .flatMap((id) => blocks.filter((block) => block.id === id))
-          .map(({ id, title, group }) => (
-            <Block
-              key={id}
-              id={id}
-              title={title}
-              team={TEAM[group]}
-              span={SPAN[id]}
-              scope={id === 'setter' && setFilter !== null ? t('Match') : undefined}
-              onDetail={onDetail}
-              handle={choosing ? handleProps(id) : undefined}
-              drag={drag?.id === id ? 'source' : drag?.over === id ? 'target' : undefined}
-            >
-              {content[id]}
-            </Block>
-          ))}
+        {visible.map((id) => (
+          <AnalysisBlock
+            key={id}
+            id={id}
+            content={{ data, gameState, sets }}
+            span={SPAN[id]}
+            scope={id === 'setter' && setFilter !== null ? t('Match') : undefined}
+            onDetail={onDetail}
+            handle={choosing ? handleProps(id) : undefined}
+            drag={drag?.id === id ? 'source' : drag?.over === id ? 'target' : undefined}
+          />
+        ))}
       </div>
     </div>
   );

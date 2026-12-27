@@ -3,11 +3,34 @@ import { FullscreenButton } from './FullscreenButton';
 import { canUndo } from './domain/match/matchEngine';
 import { t } from './i18n';
 import { TIMEOUTS_PER_SET, type GameState, type TeamSide } from './types';
+import type { Pause } from './usePauseSheet';
 import type { MatchView, useMatchResume } from './useMatchResume';
 
 type Resume = ReturnType<typeof useMatchResume>;
 
-export function MatchHeader({
+type HeaderProps = Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | 'resumeTracking' | 'showAnalysis'> & {
+  view: MatchView;
+  gameState: GameState;
+  headerScore: { own: number; opponent: number };
+  matchExists: boolean;
+  matchOver: boolean;
+  needsOpponentLineup: boolean;
+  nextSetAvailable: boolean;
+  handleUndo: () => void;
+  redoLast: () => void;
+  canRedo: boolean;
+  timeoutsUsed: (team: TeamSide) => number;
+  callTimeout: (team: TeamSide) => void;
+  manualEndSet: () => void;
+  adjustScore?: (team: TeamSide, delta: 1 | -1) => void;
+  openTeam?: (team: TeamSide) => void; // IDS-87: only during live scouting
+};
+
+/** The pause sheets bring their own header. */
+export const MatchHeader = ({ pauseSheet, ...header }: HeaderProps & Partial<Pick<Pause, 'pauseSheet'>>) =>
+  pauseSheet ? null : <Header {...header} />;
+
+function Header({
   view,
   gameState,
   headerScore,
@@ -28,23 +51,7 @@ export function MatchHeader({
   manualEndSet,
   openTeam,
   adjustScore,
-}: Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | 'resumeTracking' | 'showAnalysis'> & {
-  view: MatchView;
-  gameState: GameState;
-  headerScore: { own: number; opponent: number };
-  matchExists: boolean;
-  matchOver: boolean;
-  needsOpponentLineup: boolean;
-  nextSetAvailable: boolean;
-  handleUndo: () => void;
-  redoLast: () => void;
-  canRedo: boolean;
-  timeoutsUsed: (team: TeamSide) => number;
-  callTimeout: (team: TeamSide) => void;
-  manualEndSet: () => void;
-  adjustScore?: (team: TeamSide, delta: 1 | -1) => void;
-  openTeam?: (team: TeamSide) => void; // IDS-87: only during live scouting
-}) {
+}: HeaderProps) {
   const scoreButton = (team: TeamSide, delta: 1 | -1) => (
     <button
       type="button"

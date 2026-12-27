@@ -119,8 +119,8 @@ function Bars({
                 />
               </div>
             </td>
-            <td className={`text-right ${lowSample(row.sample) ? 'text-mute' : ''}`}>{pct(row.value)}</td>
-            <td className="text-right text-base text-mute">{row.sample}</td>
+            <td className={`pl-2 text-right ${lowSample(row.sample) ? 'text-mute' : ''}`}>{pct(row.value)}</td>
+            <td className="pl-3 text-right text-base text-mute">{row.sample}</td>
           </tr>
         ))}
       </tbody>
@@ -226,7 +226,8 @@ type CellValue = ReactNode | { value: ReactNode; color: string };
 const isToned = (cell: CellValue): cell is { value: ReactNode; color: string } =>
   !!cell && typeof cell === 'object' && 'color' in cell;
 
-function NumberTable({ head, rows }: { head: string[]; rows: { id: string; label: ReactNode; cells: CellValue[] }[] }) {
+type NumberRow = { id: string; label: ReactNode; cells: CellValue[] };
+function NumberTable({ head, rows, total }: { head: string[]; rows: NumberRow[]; total?: NumberRow }) {
   if (!rows.length) return <Empty />;
   return (
     <div className="overflow-x-auto">
@@ -245,8 +246,8 @@ function NumberTable({ head, rows }: { head: string[]; rows: { id: string; label
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ id, label, cells }) => (
-            <tr key={id}>
+          {[...rows, ...(total ? [total] : [])].map(({ id, label, cells }) => (
+            <tr key={id} className={id === total?.id ? '*:border-t-2 *:border-t-secondary uppercase' : ''}>
               <th
                 scope="row"
                 className="h-7 border-b border-r-2 border-line border-r-line-strong pr-2.5 text-left font-bold whitespace-nowrap"
@@ -269,10 +270,10 @@ function NumberTable({ head, rows }: { head: string[]; rows: { id: string; label
   );
 }
 
-export function Rotations({ rows }: { rows: QuickData['rotations'] }) {
+export function Rotations({ rows, brief = false }: { rows: QuickData['rotations']; brief?: boolean }) {
   return (
     <NumberTable
-      head={['Rot', 'Points', '+/−', 'SO', 'Break']}
+      head={['Rot', 'Points', '+/−', ...(brief ? [] : ['SO', 'Break'])]}
       rows={rows.map((row) => {
         const difference = 2 * row.won - row.total;
         return {
@@ -281,8 +282,7 @@ export function Rotations({ rows }: { rows: QuickData['rotations'] }) {
           cells: [
             `${row.won}:${row.total - row.won}`,
             { value: signed(difference), color: difference > 0 ? 'text-good' : difference < 0 ? 'text-bad' : '' },
-            pct(row.so.total ? row.so.won / row.so.total : null),
-            pct(row.bp.total ? row.bp.won / row.bp.total : null),
+            ...(brief ? [] : [row.so, row.bp].map(({ won, total }) => pct(total ? won / total : null))),
           ],
         };
       })}
@@ -301,13 +301,19 @@ export const SettingEfficiency = ({ rows }: { rows: QuickData['setters'] }) => (
   />
 );
 
-export const TheirAttack = ({ rows }: { rows: QuickData['theirs'] }) => (
-  <NumberTable
-    head={['Player', '#', 'K', 'Err', 'Eff']}
-    rows={rows.map((row) => {
-      const negative = row.errors + row.blocked;
-      const efficiency = (row.kills - negative) / row.total;
-      return {
+const attackCells = (row: Pick<QuickData['theirs'][number], 'total' | 'kills' | 'errors' | 'blocked'>) => {
+  const negative = row.errors + row.blocked;
+  const efficiency = (row.kills - negative) / row.total;
+  return [row.total, row.kills, negative, { value: pct(efficiency), color: tone(efficiency, row.total, 0.25, 0) }];
+};
+
+export function TheirAttack({ rows }: { rows: QuickData['theirs'] }) {
+  const sum = (key: 'total' | 'kills' | 'errors' | 'blocked') => rows.reduce((n, row) => n + row[key], 0);
+  const team = { total: sum('total'), kills: sum('kills'), errors: sum('errors'), blocked: sum('blocked') };
+  return (
+    <NumberTable
+      head={['Player', '#', 'K', 'Err', 'Eff']}
+      rows={rows.map((row) => ({
         id: row.id,
         label: row.id ? (
           <>
@@ -316,16 +322,12 @@ export const TheirAttack = ({ rows }: { rows: QuickData['theirs'] }) => (
         ) : (
           <span className="text-mute">{t('Attacker unknown')}</span>
         ),
-        cells: [
-          row.total,
-          row.kills,
-          negative,
-          { value: pct(efficiency), color: tone(efficiency, row.total, 0.25, 0) },
-        ],
-      };
-    })}
-  />
-);
+        cells: attackCells(row),
+      }))}
+      total={{ id: 'team', label: t('Team'), cells: attackCells(team) }}
+    />
+  );
+}
 
 export const ByPosition = ({ rows }: { rows: QuickData['positions'] }) => (
   <div className="font-display text-lg font-bold tabular-nums">

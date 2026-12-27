@@ -94,6 +94,7 @@ test('finishes a set and opens the next-set preparation', async ({ isolatedPage:
   await expectScore(page, 25, 20);
   await page.locator('[data-set-end-confirm]').click();
   await expect.poll(async () => (await savedMatch(page)).setHistory).toEqual([{ own: 25, opponent: 20 }]);
+  await expect(page.locator('[data-pause="setBreak"]')).toBeVisible();
   await page.locator('[data-next-set]').click();
   await expect(page.locator('[data-own-lineup], [data-set-preparation]')).toBeVisible();
 });

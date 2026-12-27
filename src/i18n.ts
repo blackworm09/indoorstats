@@ -687,4 +687,7 @@ const DE: Record<string, string> = {
   '{title}: open detail': '{title}: Detail öffnen',
   '{title}: move': '{title}: verschieben',
   'Attacker unknown': 'Angreiferin unbekannt',
+  Timeout: 'Auszeit',
+  'Set break': 'Satzpause',
+  'Back to live': 'Zurück zu Live',
 };

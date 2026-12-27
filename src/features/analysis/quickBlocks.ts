@@ -16,6 +16,7 @@ const QUICK_BLOCKS = [
   { id: 'team', title: 'Team performance', group: 'US' },
 ] as const satisfies readonly { id: string; title: string; group: Group }[];
 export type QuickBlockId = (typeof QUICK_BLOCKS)[number]['id'];
+export const blockInfo = (id: QuickBlockId) => QUICK_BLOCKS.find((block) => block.id === id)!;
 
 const NEEDS_SCOUTING: readonly QuickBlockId[] = ['setter', 'theirs', 'positions'];
 const ALWAYS: readonly QuickBlockId[] = ['hitting', 'serving', 'reception', 'history'];
