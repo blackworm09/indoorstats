@@ -19,7 +19,7 @@ test('both teams fit every size', async ({ isolatedPage: page }) => {
     await page.setViewportSize({ width, height });
     for (const team of ['own', 'opponent']) {
       await page.locator(`[data-detail-team="${team}"]`).click();
-      await expect(page.locator('[data-section]')).toHaveCount(8);
+      await expect(page.locator('[data-section]')).toHaveCount(9);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       const cut = await page
         .locator('[data-section]')
@@ -87,4 +87,22 @@ test('the set break opens the finished set, and without scouting THEM stays empt
   await expect(page.locator('[data-set-break="detail"]')).toBeVisible();
   await expect(section(page, 'rotations')).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Set 3', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('sorts and groups the attack table for both teams', async ({ isolatedPage: page }) => {
+  await openApp(page, syntheticMatch({ scouted: true, points: 115 }));
+  await resume(page);
+  await page.locator('[data-nav="detail"]').click();
+  const order = () =>
+    section(page, 'attack')
+      .locator('[data-row]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row')));
+  await page.getByLabel('Sort by').selectOption('name');
+  expect(await order()).toEqual(['Bea', 'Cleo', 'Dora', 'Edda', 'Fay', 'team']);
+  await page.getByLabel('Group by role').check();
+  expect(await order()).toEqual(['Bea', 'Edda', 'Cleo', 'Fay', 'Dora', 'team']);
+  await page.locator('[data-detail-team="opponent"]').click();
+  await page.getByLabel('Sort by').selectOption('number');
+  const numbers = (await order()).slice(0, -1).map(Number);
+  expect(numbers.length).toBeGreaterThan(2);
 });

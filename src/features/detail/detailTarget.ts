@@ -3,6 +3,7 @@ import type { QuickBlockId } from '../analysis/quickBlocks';
 
 export const SECTIONS = [
   { id: 'attack', title: 'Attack', jump: 'Attack' },
+  { id: 'attackRotations', title: 'Attack per rotation', jump: null }, // right below Attack
   { id: 'setter', title: 'Setter distribution', jump: 'Setter' },
   { id: 'reception', title: 'Reception', jump: 'Reception' },
   { id: 'serve', title: 'Serve', jump: 'Serve' },

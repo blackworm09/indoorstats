@@ -46,6 +46,19 @@ export function opponentAttackRows(state: GameState, set: number | null): Oppone
     .sort((a, b) => Number(!a.id) - Number(!b.id) || b.total - a.total);
 }
 
+/** Jersey number → her attacks in their rotations 1 to 6. Attacks without a known rotation are left out. */
+export function opponentAttackByRotation(state: GameState, set: number | null): Map<string, OpponentAttackLine[]> {
+  const rows = new Map<string, OpponentAttackLine[]>();
+  for (const event of state.events) {
+    if (event.kind !== 'oppAttack' || !event.rot || (set !== null && event.set !== set)) continue;
+    const id = jersey(event.num);
+    const lines = rows.get(id) ?? [1, 2, 3, 4, 5, 6].map(line);
+    rows.set(id, lines);
+    add(lines[event.rot - 1], event);
+  }
+  return rows;
+}
+
 interface OpponentServeRow {
   id: string; // jersey number, '' = server unknown
   total: number;

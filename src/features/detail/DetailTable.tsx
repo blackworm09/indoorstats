@@ -16,6 +16,7 @@ export interface Cell {
   value: ReactNode;
   sample?: number; // small number behind the value
   tone?: Tone;
+  fill?: number; // 0 to 1, how strong the team color shows behind the value
 }
 export interface Column {
   id: string;
@@ -34,6 +35,8 @@ const TEAM = {
   own: { text: 'text-primary', total: '*:border-t-primary', marked: 'bg-marked-own' },
   opponent: { text: 'text-secondary', total: '*:border-t-secondary', marked: 'bg-marked-opponent' },
 } as const;
+const tint = (team: TeamSide, fill: number) =>
+  `color-mix(in srgb, var(--color-${team === 'own' ? 'primary' : 'secondary'}) ${Math.round(fill * 60)}%, transparent)`;
 const line = (column: Column) => (column.group ? 'border-l-2 border-l-line-strong' : '');
 
 /** As wide as its content. The first column stays in place when the rest scrolls. */
@@ -88,10 +91,11 @@ export function DetailTable({
                 {row.label}
               </th>
               {columns.map((column, i) => {
-                const { value, sample, tone = '' } = row.cells[i];
+                const { value, sample, tone = '', fill } = row.cells[i];
                 return (
                   <td
                     key={column.id}
+                    style={fill ? { backgroundColor: tint(team, fill) } : undefined}
                     className={`border-b border-line px-2.5 text-right whitespace-nowrap ${line(column)} ${TONE[tone]}`}
                   >
                     {value}

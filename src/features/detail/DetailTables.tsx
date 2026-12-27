@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { type AttackSort, sortAttackRows } from '../../attackReportSort';
 import type { Share } from '../../domain/analysis/firstBall';
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import { formatPercent as pct } from '../../shared/ui/formatPercent';
 import type { TeamSide } from '../../types';
 import { lowSample } from '../analysis/quickData';
@@ -48,8 +49,26 @@ const teamRow = (cells: Cell[], label = 'Team'): Row => ({
   cells,
 });
 
+const SORTS = [
+  ['attempts', 'Attempts'],
+  ['number', 'Jersey number'],
+  ['name', 'Player name'],
+  ['efficiency', 'Attack efficiency'],
+] as const satisfies readonly [AttackSort, string][];
+
 function Attack(props: Props) {
-  const { attack, attackTeam } = props.data;
+  const { attack, attackTeam, roster } = props.data;
+  const [sort, setSort] = useState<AttackSort>('attempts');
+  const [grouped, setGrouped] = useState(false);
+  const lines = attack.map((row) => {
+    const neg = row.errors + row.blocked;
+    return {
+      ...row,
+      name: '',
+      line: { att: row.total, kills: row.kills, neg, eff: share(row.kills - neg, row.total) },
+    };
+  });
+  const rows = sortAttackRows(lines, roster, sort, grouped, getLang());
   const cells = ({ total, kills, errors, blocked, situations }: typeof attackTeam): Cell[] => [
     count(total),
     count(kills),
@@ -62,89 +81,133 @@ function Attack(props: Props) {
     situation(situations.transition),
   ];
   return (
+    <>
+      {attack.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <label className="flex items-center gap-2">
+            {t('Sort by')}
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value as AttackSort)}
+              className="min-h-11 rounded-lg border border-line bg-surface px-3"
+            >
+              {SORTS.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {t(label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={grouped} onChange={(event) => setGrouped(event.target.checked)} />
+            {t('Group by role')}
+          </label>
+        </div>
+      )}
+      <DetailTable
+        team={props.team}
+        head="Player"
+        columns={[
+          ...['#', 'K', 'Err', 'Blk', 'K%', 'Eff'].map((label) => col(label)),
+          col('In system', true),
+          col('Out of system'),
+          col('Transition'),
+        ]}
+        rows={people(props, rows, (index) => cells(rows[index]))}
+        total={teamRow(cells(attackTeam))}
+      />
+    </>
+  );
+}
+
+const ROTATIONS = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'].map((label) => col(label));
+
+function AttackRotations(props: Props) {
+  const { attack, attackTeam, attackRotations } = props.data;
+  const all = ({ total, kills, errors, blocked }: typeof attackTeam) =>
+    situation({ eff: share(kills - errors - blocked, total), total });
+  return (
     <DetailTable
       team={props.team}
       head="Player"
-      columns={[
-        ...['#', 'K', 'Err', 'Blk', 'K%', 'Eff'].map((label) => col(label)),
-        col('In system', true),
-        col('Out of system'),
-        col('Transition'),
-      ]}
-      rows={people(props, attack, (index) => cells(attack[index]))}
-      total={teamRow(cells(attackTeam))}
+      columns={[...ROTATIONS, col('All', true)]}
+      rows={people(props, attack, (index) => [
+        ...attackRotations.rows[index].rotations.map(situation),
+        all(attack[index]),
+      ])}
+      total={teamRow([...attackRotations.team.map(situation), all(attackTeam)])}
+    />
+  );
+}
+
+function SetterEfficiency(props: Props) {
+  const { setters } = props.data;
+  const sum = (value: (row: (typeof setters)[number]) => number) => setters.reduce((n, row) => n + value(row), 0);
+  const touches = sum((row) => row.total);
+  const team = share(
+    sum((row) => (row.eff ?? 0) * row.total),
+    touches,
+  );
+  const cells = (total: number, assists: number, eff: number | null) => [
+    count(total),
+    count(assists),
+    efficiency(eff, total),
+  ];
+  return (
+    <DetailTable
+      team={props.team}
+      head="Setter"
+      columns={['# +', 'Assists', 'Eff'].map((label) => col(label))}
+      rows={people(props, setters, (index) => {
+        const { total, assists, eff } = setters[index];
+        return cells(total, assists, eff);
+      })}
+      total={
+        setters.length > 1
+          ? teamRow(
+              cells(
+                touches,
+                sum((row) => row.assists),
+                team,
+              ),
+            )
+          : undefined
+      }
     />
   );
 }
 
 function Setter(props: Props) {
-  const { setter, setters, person } = props.data;
-  const { rows, team, rotations } = setter;
-  const name = (id: string) => person(id).name || person(id).number;
+  const { setter, setters } = props.data;
+  const { rows, team } = setter;
   const pair = (part: { count: number; share: number | null }): Cell[] => [
     count(part.count),
     part.count ? { value: pct(part.share) } : count(0),
   ];
   const all = (total: number) => pair({ count: total, share: 1 });
-  const touches = setters.reduce((sum, row) => sum + row.total, 0);
-  const assists = setters.reduce((sum, row) => sum + row.assists, 0);
   return (
     <div className="flex flex-wrap gap-x-14 gap-y-6">
       <DetailTable
         team={props.team}
         head="Player"
         columns={[
-          { id: 'good', label: '# +' },
+          ...ROTATIONS,
+          { id: 'good', label: '# +', group: true },
           { id: 'goodShare', label: 'Share' },
           { id: 'ok', label: '!', group: true },
           { id: 'okShare', label: 'Share' },
         ]}
-        rows={people(props, rows, (index) => [...pair(rows[index].good), ...pair(rows[index].ok)])}
-        total={teamRow([...all(team.good), ...all(team.ok)])}
-      />
-      <DetailTable
-        team={props.team}
-        head="Rot"
-        columns={['# +', 'Most set', 'Share'].map((label) => col(label))}
-        rows={rotations.map(({ rotation, total, top, share: part }) => {
-          const tone = lowSample(total) ? 'mute' : '';
-          return {
-            id: `R${rotation}`,
-            label: `R${rotation}`,
-            cells: [
-              { ...count(total), tone },
-              { value: top.length && top.length < 3 ? top.map(name).join(', ') : '·', tone },
-              { value: top.length && top.length < 3 ? pct(part) : '·', tone },
-            ],
-          };
+        rows={people(props, rows, (index) => {
+          const { rotations, good, ok } = rows[index];
+          return [
+            ...rotations.map((balls, i) => ({ ...count(balls), fill: share(balls, team.rotations[i]) ?? 0 })),
+            ...pair(good),
+            ...pair(ok),
+          ];
         })}
+        total={teamRow([...team.rotations.map(count), ...all(team.good), ...all(team.ok)])}
       />
-      {setters.length > 0 && (
-        <DetailTable
-          team={props.team}
-          head="Setter"
-          columns={['# +', 'Assists', 'Eff'].map((label) => col(label))}
-          rows={people(props, setters, (index) => {
-            const row = setters[index];
-            return [count(row.total), count(row.assists), efficiency(row.eff, row.total)];
-          })}
-          total={
-            setters.length > 1
-              ? teamRow([
-                  count(touches),
-                  count(assists),
-                  efficiency(
-                    share(
-                      setters.reduce((sum, row) => sum + (row.eff ?? 0) * row.total, 0),
-                      touches,
-                    ),
-                    touches,
-                  ),
-                ])
-              : undefined
-          }
-        />
-      )}
+      {setters.length > 0 && <SetterEfficiency {...props} />}
     </div>
   );
 }
@@ -274,6 +337,7 @@ function Points(props: Props) {
 /** One table per section. US and THEM are the same page with other data. */
 export const detailTables = (props: Props, link: ReactNode) => ({
   attack: <Attack {...props} />,
+  attackRotations: <AttackRotations {...props} />,
   setter: <Setter {...props} />,
   reception: <Reception {...props} />,
   serve: <Serve {...props} link={link} />,

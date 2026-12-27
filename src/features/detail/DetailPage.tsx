@@ -15,10 +15,14 @@ import { type DetailTarget, isPosition, SECTIONS, type SectionId } from './detai
 import { useDetail } from './useDetail';
 
 const LAYOUT_KEY = 'indoorstats_detail_layout';
-const OLDER = ['players', 'rotation', 'passing', 'serving', 'history', 'impact'] as const;
+const OLDER = ['history', 'impact'] as const;
 export type OlderCard = (typeof OLDER)[number];
+export interface Marks {
+  isMarked: (playerId: string) => boolean;
+  isDecisive?: (eventId: string) => boolean; // set while someone is marked
+}
 const ORDER = [...SECTIONS.map(({ id }) => id), ...OLDER];
-const WIDE = { attack: true, setter: true, rallies: true, players: true, rotation: true };
+const WIDE = { attack: true, attackRotations: true, setter: true, rallies: true };
 const OUTLINE = { own: 'outline-2 outline-primary', opponent: 'outline-2 outline-secondary' } as const;
 const OTHER_RECEPTION = { own: 'Their reception', opponent: 'Our reception' } as const;
 const TITLE = { own: 'text-primary', opponent: 'text-secondary' } as const;
@@ -84,7 +88,7 @@ type Props = {
   onSetFilter: (set: number | null) => void;
   selector?: ReactNode;
   target?: DetailTarget;
-  older: Record<OlderCard, ReactNode>; // our statistics the new tables do not cover
+  older: (marks: Marks) => Record<OlderCard, ReactNode>; // about the match from our side, only on US
 };
 
 /** IDS-213: Detail answers "why did it happen, what do we train?". US and THEM share one layout. */
@@ -100,11 +104,12 @@ export function DetailPage({ gameState, setFilter, onSetFilter, selector, target
 
   const { isMarked, markedName } = marking(marked, data);
   const link = scouted && <OtherReception team={team} onOpen={(other) => showTeam(other, 'reception')} />;
+  const isDecisive = marked ? (event: string) => !!deciders.get(event)?.some(isMarked) : undefined;
   const rallies = (
     <SetHistory
       state={gameState}
       sets={setFilter === null ? analysisSets(gameState) : [setFilter]}
-      marked={marked ? (point) => !!deciders.get(point)?.some(isMarked) : undefined}
+      marked={isDecisive}
     />
   );
   const sections = { ...detailTables({ data, team, isMarked, pick: mark }, link), rallies };
@@ -125,7 +130,7 @@ export function DetailPage({ gameState, setFilter, onSetFilter, selector, target
         </Section>,
       ]),
     ),
-    ...(own && older),
+    ...(own && older({ isMarked, isDecisive })),
   };
 
   return (

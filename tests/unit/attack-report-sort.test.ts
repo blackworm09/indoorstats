@@ -26,6 +26,15 @@ function fixture() {
 }
 
 describe('IDS-92 attack report sorting', () => {
+  it('puts the most attempts first', () => {
+    const line = (att: number) => ({ att, kills: 0, neg: 0, eff: 0 });
+    const rows = [
+      { id: 'a', name: '', line: line(2) },
+      { id: 'b', name: '', line: line(9) },
+    ];
+    expect(sortAttackRows(rows, [], 'attempts', false, 'en').map((row) => row.id)).toEqual(['b', 'a']);
+  });
+
   it('sorts numerically, keeps team first and handles duplicate or missing numbers', () => {
     const state = fixture();
     const rows = attackBreakdown(state, null);

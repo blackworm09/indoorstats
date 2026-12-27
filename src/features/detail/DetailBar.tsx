@@ -51,17 +51,20 @@ export function DetailBar({ team, onTeam, empty, onJump, marked, markedName, onM
             aria-label={t('Sections')}
             className="order-last flex w-full min-w-0 gap-1.5 overflow-x-auto lg:order-none lg:w-auto lg:flex-1"
           >
-            {SECTIONS.map(({ id, jump }) => (
-              <button
-                key={id}
-                type="button"
-                data-jump={id}
-                onClick={() => onJump(id)}
-                className={`${button} border-line`}
-              >
-                {t(jump)}
-              </button>
-            ))}
+            {SECTIONS.map(
+              ({ id, jump }) =>
+                jump && (
+                  <button
+                    key={id}
+                    type="button"
+                    data-jump={id}
+                    onClick={() => onJump(id)}
+                    className={`${button} border-line`}
+                  >
+                    {t(jump)}
+                  </button>
+                ),
+            )}
           </nav>
           <div className="ml-auto flex gap-1.5">
             {markedName && marked ? (

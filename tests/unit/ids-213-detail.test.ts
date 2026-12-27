@@ -66,21 +66,37 @@ describe('IDS-213 detail data', () => {
     expect(data.person('16')).toMatchObject({ number: '16', role: 'OH' });
   });
 
-  it('shows who gets the ball per rotation and keeps a tie visible', () => {
+  it('shows who gets the ball per rotation and overall in one table', () => {
     const state = scouted([
       ...['16', '16', '5'].map((num) => theirHit(num, 'play', '+', 1)),
       ...['16', '5'].map((num) => theirHit(num, 'play', '#', 2)),
       theirHit('5', 'play', '!', 2),
     ]);
-    const { rows, team, rotations } = detailData(state, 1, 'opponent').setter;
+    const { rows, team } = detailData(state, 1, 'opponent').setter;
     expect(rows).toEqual([
-      { id: '16', good: { count: 3, share: 3 / 5 }, ok: { count: 0, share: null } },
-      { id: '5', good: { count: 2, share: 2 / 5 }, ok: { count: 1, share: 1 } },
+      { id: '16', rotations: [2, 1, 0, 0, 0, 0], good: { count: 3, share: 3 / 5 }, ok: { count: 0, share: null } },
+      { id: '5', rotations: [1, 1, 0, 0, 0, 0], good: { count: 2, share: 2 / 5 }, ok: { count: 1, share: 1 } },
     ]);
-    expect(team).toEqual({ good: 5, ok: 1 });
-    expect(rotations[0]).toEqual({ rotation: 1, total: 3, top: ['16'], share: 2 / 3 });
-    expect(rotations[1]).toMatchObject({ total: 2, top: ['5', '16'], share: 1 / 2 });
-    expect(rotations[2]).toMatchObject({ total: 0, top: [], share: null });
+    expect(team).toEqual({ rotations: [3, 2, 0, 0, 0, 0], good: 5, ok: 1 });
+  });
+
+  it('splits the attack of both teams by rotation', () => {
+    const state = scouted([
+      theirHit('16', 'kill', '#', 1),
+      theirHit('16', 'err', '!', 1),
+      theirHit('5', 'kill', null, 1),
+      theirHit('5', 'blk', '+', 6),
+      stat('attack', 'B', 'kill', { rot: 3 }),
+      stat('attack', 'B', 'play', { rot: 3 }),
+    ]);
+    const { rows, team } = detailData(state, 1, 'opponent').attackRotations;
+    expect(rows.find((row) => row.id === '16')?.rotations[0]).toEqual({ total: 2, eff: 0 });
+    expect(rows.find((row) => row.id === '5')?.rotations[5]).toEqual({ total: 1, eff: -1 });
+    expect(team[0]).toEqual({ total: 3, eff: 1 / 3 });
+    expect(team[1]).toEqual({ total: 0, eff: null });
+    expect(detailData(state, 1, 'own').attackRotations.rows).toMatchObject([
+      { id: 'B', rotations: [{}, {}, { total: 2, eff: 1 / 2 }, {}, {}, {}] },
+    ]);
   });
 
   it('agrees with Quick and between both teams on a whole match', () => {
@@ -104,6 +120,8 @@ describe('IDS-213 detail data', () => {
         const { situations } = data.attackTeam;
         expect(situations.in.total + situations.out.total + situations.transition.total).toBe(data.attackTeam.total);
         expect(data.attack.reduce((sum, row) => sum + row.total, 0)).toBe(data.attackTeam.total);
+        expect(data.attackRotations.team.reduce((sum, part) => sum + part.total, 0)).toBe(data.attackTeam.total);
+        expect(data.setter.team.rotations.reduce((sum, balls) => sum + balls, 0)).toBe(data.setter.team.good);
       }
       for (const row of rows) expect(row.own.reduce((a, b) => a + b)).toBe(row.score.own);
     }
@@ -151,7 +169,17 @@ describe('IDS-213 detail screen', () => {
       }),
     );
   const sections = (html: string) => [...html.matchAll(/data-section="(\w+)"/g)].map(([, id]) => id);
-  const ALL = ['overview', 'attack', 'setter', 'reception', 'serve', 'rotations', 'points', 'rallies'];
+  const ALL = [
+    'overview',
+    'attack',
+    'attackRotations',
+    'setter',
+    'reception',
+    'serve',
+    'rotations',
+    'points',
+    'rallies',
+  ];
 
   it('has the same sections for both teams and marks the tapped player', () => {
     const state = syntheticMatch({ scouted: true, points: 115 });
@@ -162,10 +190,11 @@ describe('IDS-213 detail screen', () => {
     expect(their).not.toMatch(/NaN|Infinity|undefined/);
   });
 
-  it('keeps every older statistic the tables do not cover', () => {
-    const html = render(syntheticMatch({ scouted: false, points: 115 }));
-    const cards = [...html.matchAll(/data-card="(\w+)"/g)].map(([, id]) => id);
-    expect(cards.slice(7)).toEqual(['players', 'rotation', 'passing', 'serving', 'history', 'impact']);
+  it('keeps the match log and the impact on US only', () => {
+    const state = syntheticMatch({ scouted: true, points: 115 });
+    const cards = (html: string) => [...html.matchAll(/data-card="(\w+)"/g)].map(([, id]) => id);
+    expect(cards(render(state)).slice(8)).toEqual(['history', 'impact']);
+    expect(cards(render(state, { section: 'attack', team: 'opponent' }))).toHaveLength(8);
   });
 
   it('leaves THEM empty without opponent scouting and survives an empty match', () => {

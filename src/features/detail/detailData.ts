@@ -1,6 +1,7 @@
 import {
   attackBreakdown,
   attackByPhase,
+  attackByRotation,
   passRows,
   serveRows,
   setterRows,
@@ -8,7 +9,12 @@ import {
   type ScaleRow,
 } from '../../analysis';
 import { firstBallSideOut, opponentFirstBallSideOut, type Share } from '../../domain/analysis/firstBall';
-import { opponentAttackRows, opponentRotationRows, opponentServeRows } from '../../domain/analysis/opponentReport';
+import {
+  opponentAttackByRotation,
+  opponentAttackRows,
+  opponentRotationRows,
+  opponentServeRows,
+} from '../../domain/analysis/opponentReport';
 import {
   type FirstBallSet,
   hitterShares,
@@ -18,7 +24,7 @@ import {
 import { oppPassRows } from '../../opp';
 import { pointDistribution } from '../../pointDistribution';
 import { quickPoints } from '../../quickAnalysis';
-import { ROLE_SHORT, type GameState, type TeamSide } from '../../types';
+import { ROLE_SHORT, type GameState, type Player, type TeamSide } from '../../types';
 import { playerLabel } from '../../utils';
 import { catRole } from '../analysis/quickData';
 import { knownOpponents } from '../setBreak/opponents';
@@ -34,6 +40,10 @@ interface Rate {
   total: number;
 }
 type Situation = 'in' | 'out' | 'transition';
+interface Attempts {
+  total: number;
+  net: number; // kills minus errors and blocked
+}
 interface AttackLine {
   total: number;
   kills: number;
@@ -59,6 +69,8 @@ interface Source {
   people: Person[];
   attack: By<AttackLine>;
   attackTeam: AttackLine;
+  perRotation: Map<string, Attempts[]>;
+  roster: Player[];
   sets: FirstBallSet[];
   setters: { id: string; total: number; assists: number; eff: number | null }[];
   reception: By<ReceptionLine>;
@@ -113,6 +125,13 @@ function ownSource(state: GameState, set: number | null): Source {
     })),
     attack: attack.slice(1),
     attackTeam: attack[0] ?? NO_ATTACK,
+    perRotation: new Map(
+      attackByRotation(state, set).rows.map(({ id, byRot }) => [
+        id,
+        byRot.map(({ att, kills, neg }) => ({ total: att, net: kills - neg })),
+      ]),
+    ),
+    roster: state.players,
     sets: ownFirstBallSets(state, null),
     setters: setterRows(state, null).map(({ id, att, assists, eff }) => ({ id, total: att, assists, eff })),
     reception: reception.slice(1),
@@ -190,6 +209,13 @@ function opponentSource(state: GameState, set: number | null): Source {
     people: [...people, ...extra],
     attack,
     attackTeam: theirAttackLine(attacks),
+    perRotation: new Map(
+      [...opponentAttackByRotation(state, set)].map(([id, lines]) => [
+        id,
+        lines.map(({ total, kills, errors, blocked }) => ({ total, net: kills - errors - blocked })),
+      ]),
+    ),
+    roster: knownOpponents(state),
     sets: opponentFirstBallSets(state, null),
     setters: [], // which of their setters touched the ball is not recorded
     reception: reception.slice(1),
@@ -210,11 +236,27 @@ function opponentSource(state: GameState, set: number | null): Source {
 const byTotal = <Row extends { id: string; total: number }>(rows: Row[]) =>
   [...rows].sort((a, b) => Number(!a.id) - Number(!b.id) || b.total - a.total);
 
-/** Who got the # and + balls, next to who got the ! balls. */
+const ROTATIONS = [0, 1, 2, 3, 4, 5];
+const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0);
+
+/** The attack table once more, split by rotation. */
+function attackRotations(attack: By<AttackLine>, perRotation: Source['perRotation']) {
+  const rate = (parts: Attempts[]): Rate => {
+    const attempts = total(parts.map((part) => part.total));
+    return { total: attempts, eff: attempts ? total(parts.map((part) => part.net)) / attempts : null };
+  };
+  const rows = attack.map(({ id }) => {
+    const parts = perRotation.get(id) ?? [];
+    return { id, rotations: ROTATIONS.map((i) => rate(parts.slice(i, i + 1))) };
+  });
+  return { rows, team: ROTATIONS.map((i) => rate([...perRotation.values()].map((parts) => parts[i]))) };
+}
+
+/** Who gets the ball: per rotation and overall after # and +, next to the ! balls. */
 function distribution(sets: FirstBallSet[]) {
   const good = hitterShares(sets, 'good');
   const ok = hitterShares(sets, 'ok');
-  const count = (rows: typeof good) => rows.reduce((sum, row) => sum + row.count, 0);
+  const counts = ROTATIONS.map((i) => new Map(hitterShares(sets, 'good', i + 1).map(({ id, count }) => [id, count])));
   const line = (rows: typeof good, id: string) => {
     const row = rows.find((candidate) => candidate.id === id);
     return { count: row?.count ?? 0, share: row?.share ?? null };
@@ -222,15 +264,15 @@ function distribution(sets: FirstBallSet[]) {
   return {
     rows: [...new Set([...good, ...ok].map(({ id }) => id))].map((id) => ({
       id,
+      rotations: counts.map((rotation) => rotation.get(id) ?? 0),
       good: line(good, id),
       ok: line(ok, id),
     })),
-    team: { good: count(good), ok: count(ok) },
-    rotations: [1, 2, 3, 4, 5, 6].map((rotation) => {
-      const here = hitterShares(sets, 'good', rotation);
-      const top = here.filter((row) => row.count === here[0].count);
-      return { rotation, total: count(here), top: top.map(({ id }) => id), share: here[0]?.share ?? null };
-    }),
+    team: {
+      rotations: counts.map((rotation) => total([...rotation.values()])),
+      good: total(good.map(({ count }) => count)),
+      ok: total(ok.map(({ count }) => count)),
+    },
   };
 }
 
@@ -256,11 +298,12 @@ function pointRows({ attack, serve, balance }: Source, blocks: number) {
 export function detailData(state: GameState, set: number | null, team: TeamSide) {
   const source = team === 'own' ? ownSource(state, set) : opponentSource(state, set);
   const [, ownBlocks, theirBlocks] = pointDistribution(state, set).rows.find(([label]) => label === 'Blocks')!;
-  const { attack, reception, serve, people, sets, ...rest } = source;
+  const { attack, reception, serve, people, sets, perRotation, ...rest } = source;
   return {
     ...rest,
     person: (id: string): Person => people.find((row) => row.id === id) ?? { id, number: id, name: '', role: null },
     attack: byTotal(attack),
+    attackRotations: attackRotations(byTotal(attack), perRotation),
     reception: byTotal(reception),
     serve: byTotal(serve),
     setter: distribution(sets),
