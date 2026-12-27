@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { t } from '../../i18n';
 import { analysisScore } from '../../quickAnalysis';
 import type { GameState } from '../../types';
+import type { DetailTarget, OpenDetail } from '../detail/detailTarget';
 import { AnalysisBlock } from './AnalysisBlock';
 import { pauseBlocks, type PauseKind } from './pauseBlocks';
 import { quickData } from './quickData';
@@ -18,7 +19,7 @@ export function PauseBlocks({
   kind: PauseKind;
   gameState: GameState;
   set: number;
-  onDetail: () => void;
+  onDetail: OpenDetail;
 }) {
   const timeout = kind === 'timeout';
   const data = useMemo(() => quickData(gameState, set, timeout), [gameState, set, timeout]);
@@ -47,7 +48,7 @@ const button =
 type Props = {
   gameState: GameState;
   set: number;
-  onAnalysis: (mode: 'quick' | 'detail') => void;
+  onAnalysis: (mode: 'quick' | 'detail', target?: DetailTarget) => void;
   onLive: () => void;
 };
 
@@ -99,7 +100,7 @@ export function TimeoutSheet({ gameState, set, onAnalysis, onLive }: Props) {
           </button>
         </nav>
       </header>
-      <PauseBlocks kind="timeout" gameState={gameState} set={set} onDetail={() => onAnalysis('detail')} />
+      <PauseBlocks kind="timeout" gameState={gameState} set={set} onDetail={(target) => onAnalysis('detail', target)} />
     </div>
   );
 }

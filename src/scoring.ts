@@ -67,7 +67,7 @@ export function pointWinner(event: MatchEvent): TeamSide | null {
   return event.kind === 'point' ? (event.manual ? null : event.team) : event.kind === 'stat' ? event.point : null;
 }
 
-function applyScoreEvent(score: { own: number; opponent: number }, event: MatchEvent): void {
+export function applyScoreEvent(score: { own: number; opponent: number }, event: MatchEvent): void {
   const winner = pointWinner(event);
   if (winner) score[winner]++;
   if (event.kind === 'point' && event.manual) score[event.team]++;

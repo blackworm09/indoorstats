@@ -137,12 +137,15 @@ function byPosition(state: GameState, set: number | null) {
   });
 }
 
+export const isScouted = (state: GameState) =>
+  !!state.oppScout || state.events.some((event) => event.kind === 'oppAttack' && !!event.num.trim());
+
 /** Everything Quick shows. Existing statistics stay the only source of their numbers. */
 export function quickData(state: GameState, set: number | null, live: boolean) {
   const points = quickPoints(state, set);
   const attacks = attackBreakdown(state, set);
   return {
-    scouted: state.events.some((event) => event.kind === 'oppAttack' && !!event.num.trim()) || !!state.oppScout,
+    scouted: isScouted(state),
     hitting: hitting(state, set),
     serving: serving(state, set),
     reception: reception(state, set),

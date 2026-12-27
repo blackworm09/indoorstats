@@ -11,6 +11,6 @@ export function LiveAnalysis({ timeoutSheet, showAnalysis, resumeTracking, ...an
   return timeoutSheet && analysisSet !== null ? (
     <TimeoutSheet gameState={gameState} set={analysisSet} onAnalysis={showAnalysis} onLive={resumeTracking} />
   ) : (
-    <MatchAnalysis {...analysis} showDetail={() => showAnalysis('detail')} />
+    <MatchAnalysis {...analysis} showDetail={(target) => showAnalysis('detail', target)} />
   );
 }

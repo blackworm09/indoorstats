@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { DetailTarget } from './features/detail/detailTarget';
 import type { MatchView, useMatchResume } from './useMatchResume';
 
 type Resume = Pick<
@@ -13,6 +14,7 @@ export function usePauseSheet(
   { openLiveAnalysis, showAnalysis, resumeTracking, setRestoredPreparation }: Resume,
 ) {
   const [timeoutSheet, setTimeoutSheet] = useState(false);
+  const [detailTarget, setDetailTarget] = useState<DetailTarget>();
   if (timeoutSheet && view !== 'report') setTimeoutSheet(false);
   return {
     timeoutSheet,
@@ -27,8 +29,10 @@ export function usePauseSheet(
       openLiveAnalysis(completedSet, final);
       setTimeoutSheet(!final);
     },
-    showAnalysis: (mode: 'quick' | 'detail') => {
+    detailTarget,
+    showAnalysis: (mode: 'quick' | 'detail', target?: DetailTarget) => {
       setTimeoutSheet(false);
+      setDetailTarget(target);
       showAnalysis(mode);
     },
   };

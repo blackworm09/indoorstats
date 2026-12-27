@@ -52,15 +52,20 @@ function PlayerCells({ group, cells }: { group: (typeof groups)[number]; cells: 
   );
 }
 
-function PlayerIdentity({ number, name }: { number: string; name: string }) {
+type OnPlayer = (id: string) => void;
+type IdentityProps = { id?: string; number: string; name: string; onPlayer?: OnPlayer };
+function PlayerIdentity({ id, number, name, onPlayer }: IdentityProps) {
+  const onClick = id && onPlayer ? () => onPlayer(id) : undefined;
+  const Tag = onClick ? 'button' : 'span';
   return (
-    <span
-      className="inline-grid max-w-full grid-cols-[minmax(3ch,auto)_minmax(0,1fr)] items-baseline gap-2"
+    <Tag
+      {...(onClick && { type: 'button', onClick })}
+      className={`inline-grid max-w-full grid-cols-[minmax(3ch,auto)_minmax(0,1fr)] items-baseline gap-2 ${onClick ? 'text-left uppercase' : ''}`}
       title={[number && `#${number}`, name].filter(Boolean).join(' ')}
     >
       <span className="font-display font-bold tabular-nums text-primary">{number && `#${number}`}</span>
       <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
-    </span>
+    </Tag>
   );
 }
 
@@ -81,6 +86,7 @@ type PlayerTableProps = {
   serves: ReturnType<typeof serveRows>;
   setters: ReturnType<typeof setterRows>;
   balance: ReturnType<typeof winLoss>;
+  onPlayer?: OnPlayer;
   notes?: boolean; // IDS-213: Quick shows the full list and keeps the explanation for screen readers only
 };
 
@@ -111,7 +117,16 @@ export function SetterEfficiency({ gameState, setters }: Pick<PlayerTableProps, 
   );
 }
 
-export function PlayerTable({ gameState, attacks, passes, serves, setters, balance, notes = true }: PlayerTableProps) {
+export function PlayerTable({
+  gameState,
+  attacks,
+  passes,
+  serves,
+  setters,
+  balance,
+  onPlayer,
+  notes = true,
+}: PlayerTableProps) {
   const players = gameState.players.flatMap((player, index) => {
     const a = attacks.find((row) => row.id === player.id);
     const p = passes.find((row) => row.id === player.id);
@@ -177,7 +192,7 @@ export function PlayerTable({ gameState, attacks, passes, serves, setters, balan
                   className={`grid grid-cols-2 items-start gap-y-2 py-2 @2xl:items-stretch @2xl:gap-y-0 @2xl:py-1 ${playerGrid}`}
                 >
                   <span role="rowheader" className="min-w-0 font-display text-lg font-bold uppercase">
-                    <PlayerIdentity number={number} name={name} />
+                    <PlayerIdentity number={number} name={name} id={id} onPlayer={onPlayer} />
                   </span>
                   <div role="cell" className="text-right @2xl:text-center" aria-describedby="quick-action-balance">
                     <span className={`${caption} mr-2 text-mute @2xl:hidden`}>W–L</span>

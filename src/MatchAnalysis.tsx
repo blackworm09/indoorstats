@@ -2,6 +2,7 @@ import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { matchIdentity } from './matchIdentity';
 import QuickAnalysisView from './QuickAnalysisView';
 import ReportView from './ReportView';
+import type { DetailTarget, OpenDetail } from './features/detail/detailTarget';
 import { t } from './i18n';
 import { storedMatchStatus } from './storage';
 import type { GameState } from './types';
@@ -27,6 +28,7 @@ export function MatchAnalysis({
   deleteMatch,
   newMatch,
   showDetail,
+  detailTarget,
 }: Pick<
   Resume,
   | 'preparationStep'
@@ -43,7 +45,8 @@ export function MatchAnalysis({
     viewedState: GameState;
     handleExport: (state: GameState) => void;
     deleteMatch: (id: string) => void;
-    showDetail: () => void;
+    showDetail: OpenDetail;
+    detailTarget?: DetailTarget;
   }) {
   const reportSelector =
     matches.length > 0 ? (
@@ -93,6 +96,7 @@ export function MatchAnalysis({
             resetDisabled={lifecycleBlocked}
             past={!!reportMatchId}
             selector={reportSelector}
+            target={detailTarget}
           />
         )}
       </div>

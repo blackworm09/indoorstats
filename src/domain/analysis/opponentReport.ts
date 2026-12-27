@@ -63,7 +63,7 @@ const serveResult = (event: MatchEvent): ServeResult | null => {
 const jersey = (number: string | undefined) => (number?.trim() === '?' ? '' : (number?.trim() ?? ''));
 
 /** Why: their server is not stored. She is the player on P1 of the replayed court when the rally started. */
-const serverAt = (state: GameState, set: number, index: number) => {
+export const serverAt = (state: GameState, set: number, index: number) => {
   const court = oppCourt(state, set, index);
   return court.has ? jersey(court.nums[court.posSlot[0]]) : '';
 };

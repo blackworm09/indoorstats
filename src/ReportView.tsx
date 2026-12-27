@@ -7,7 +7,6 @@ import { GameState, ROLE_LABEL, ROLE_SHORT, Role } from './types';
 import { EffLine, N_MIN } from './alerts';
 import {
   attackBreakdown,
-  attackByPhase,
   attackByRotation,
   bestFirst,
   historyLog,
@@ -16,16 +15,13 @@ import {
   Rating,
   ScaleRow,
   serveRows,
-  setterRows,
 } from './analysis';
 import { sortAttackRows, type AttackSort } from './attackReportSort';
-import { pointDistribution } from './pointDistribution';
 import { ROTATIONS } from './opponentRotation';
 import { InfoDot } from './shared/ui/InfoDot';
 import { ATTACK_SCALE, PASS_SCALE, SERVE_SCALE, TONE_CLASS } from './shared/ui/ratingScales';
-import AnalysisHeader from './AnalysisHeader';
-import { LayoutControls, LayoutSlot, useAnalysisLayout } from './AnalysisLayout';
-import PointsDistribution from './PointsDistribution';
+import { DetailPage, type OlderCard } from './features/detail/DetailPage';
+import type { DetailTarget } from './features/detail/detailTarget';
 
 interface ReportViewProps {
   gameState: GameState;
@@ -36,14 +32,11 @@ interface ReportViewProps {
   selector?: React.ReactNode;
   setFilter: number | null;
   onSetFilter: (set: number | null) => void;
+  target?: DetailTarget; // opened from a statistic or a name
 }
 
 const share = (a: number, b: number) => (b ? a / b : null);
 
-// ---------- Analysis layout: card order and width, saved per device ----------
-const LAYOUT_KEY = 'indoorstats_analysis_layout';
-const DEFAULT_ORDER = ['players', 'rotation', 'phase', 'passing', 'serving', 'points', 'setter', 'history', 'impact'];
-const DEFAULT_WIDE: Record<string, boolean> = { players: true };
 function Card({
   title,
   info,
@@ -56,7 +49,7 @@ function Card({
   className?: string;
 }) {
   return (
-    <section className={`border-t border-line pt-4 flex flex-col gap-4 min-w-0 ${className}`}>
+    <section className={`flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-3 ${className}`}>
       <div className="flex items-center justify-between">
         <span className="font-display text-base font-bold tracking-display-wide uppercase">{title}</span>
         <InfoDot light text={info} />
@@ -102,19 +95,6 @@ function HeatCell({ line }: { line: EffLine }) {
   );
 }
 
-// Efficiency as a number: green from 25%, red below 0, faded under N_MIN. Small number = attempts.
-function EffNum({ line }: { line: EffLine }) {
-  if (!line.att) return <span className="font-display text-mute">–</span>;
-  const v = line.eff!;
-  const tone = v >= 0.25 ? 'text-good' : v < 0 ? 'text-bad' : '';
-  return (
-    <span className={`font-display tabular-nums ${line.att < N_MIN ? 'opacity-55' : ''}`}>
-      <span className={`text-xl font-bold ${tone}`}>{pct(v)}</span>{' '}
-      <span className="text-sm text-mute">{line.att}</span>
-    </span>
-  );
-}
-
 // One small count column per rating, in the rating colours (worst → best)
 function ScaleHead({ scale }: { scale: typeof PASS_SCALE }) {
   return (
@@ -155,21 +135,11 @@ export default function ReportView({
   selector,
   setFilter,
   onSetFilter,
+  target,
 }: ReportViewProps) {
   const heat = useMemo(() => {
     const h = attackByRotation(gameState, setFilter);
     return { ...h, rows: bestFirst(h.rows, (r) => r.all) };
-  }, [gameState, setFilter]);
-  const phase = useMemo(() => {
-    const rows = attackByPhase(gameState, setFilter);
-    const total = (r: (typeof rows)[number]): EffLine => {
-      const ls = [r.byPhase.in, r.byPhase.out, r.byPhase.transition];
-      const att = ls.reduce((a, l) => a + l.att, 0),
-        kills = ls.reduce((a, l) => a + l.kills, 0),
-        neg = ls.reduce((a, l) => a + l.neg, 0);
-      return { att, kills, neg, eff: att ? (kills - neg) / att : null };
-    };
-    return rows.length ? [rows[0], ...bestFirst(rows.slice(1), total)] : rows;
   }, [gameState, setFilter]);
   // Rate as an EffLine so the same best-first rule applies: passing by Positive %, serving by Pressure %
   const asLine = (n: number, good: number): EffLine => ({ att: n, kills: good, neg: 0, eff: n ? good / n : null });
@@ -193,14 +163,11 @@ export default function ReportView({
     [attackRows, gameState.players, attackSort, groupAttackByRole, lang],
   );
   const impact = useMemo(() => impactReport(gameState, setFilter), [gameState, setFilter]);
-  const setters = useMemo(() => setterRows(gameState, setFilter), [gameState, setFilter]);
-  const points = useMemo(() => pointDistribution(gameState, setFilter), [gameState, setFilter]);
 
   const th = 'font-display text-detail font-bold tracking-display uppercase text-mute';
   const name = 'font-display text-lg font-bold uppercase truncate';
-  const layout = useAnalysisLayout(LAYOUT_KEY, DEFAULT_ORDER, DEFAULT_WIDE);
 
-  const cardBlocks: Record<string, React.ReactNode> = {
+  const older: Record<OlderCard, React.ReactNode> = {
     players: (
       <Card
         title={t('Attack · Players')}
@@ -374,35 +341,6 @@ export default function ReportView({
         )}
       </Card>
     ),
-    phase: (
-      <Card
-        title={t('Attack · Pass')}
-        info={t(
-          'In system = first attack after a # or + pass. Out of system = after ! or −. Transition = every other attack (after our serve, a dig or a recycle). Small number = attempts.',
-        )}
-      >
-        {phase.length === 0 ? (
-          <Empty />
-        ) : (
-          <div className="grid grid-cols-[110px_repeat(3,minmax(0,1fr))] gap-x-2 gap-y-3 items-center">
-            <span />
-            {['In system', 'Out of system', 'Transition'].map((h) => (
-              <span key={h} className={th}>
-                {t(h)}
-              </span>
-            ))}
-            {phase.map((r) => (
-              <div key={r.id} className="contents" data-phase={r.name}>
-                <span className={`${name} ${r.id === 'team' ? 'text-primary' : ''}`}>{r.name}</span>
-                <EffNum line={r.byPhase.in} />
-                <EffNum line={r.byPhase.out} />
-                <EffNum line={r.byPhase.transition} />
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-    ),
     passing: (
       <Card
         title={t('Passing')}
@@ -467,43 +405,6 @@ export default function ReportView({
                   {pct(share(r.counts['#'] + r.counts['+'] + r.counts['/'], r.n))}
                 </span>
                 <ScaleCounts row={r} scale={SERVE_SCALE} />
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-    ),
-    points: (
-      <Card
-        title={t('Points distribution')}
-        info={t(
-          "What each team scored its points from. Errors = points from the other team's errors. Bright bar = that team won the row, right column = difference for us.",
-        )}
-      >
-        <PointsDistribution result={points} />
-      </Card>
-    ),
-    setter: (
-      <Card
-        title={t('Setter')}
-        info={t(
-          'Nominal setter · first recorded attack after #/+ reception. Assist counts kills. Eff is the net efficiency of those attacks.',
-        )}
-      >
-        {setters.length === 0 ? (
-          <Empty />
-        ) : (
-          <div className="grid grid-cols-[110px_repeat(3,72px)] gap-x-2 gap-y-2 items-center">
-            <span />
-            <span className={`${th} text-right`}>{t('Sets')}</span>
-            <span className={`${th} text-right`}>{t('Assists')}</span>
-            <span className={`${th} text-right`}>{t('Eff')}</span>
-            {setters.map((r) => (
-              <div key={r.id} className="contents">
-                <span className={name}>{r.name}</span>
-                <span className="text-right font-display text-base text-mute tabular-nums">{r.att}</span>
-                <span className="text-right font-display text-lg font-bold tabular-nums">{r.assists}</span>
-                <span className="text-right font-display text-lg tabular-nums">{pct(r.eff)}</span>
               </div>
             ))}
           </div>
@@ -614,7 +515,7 @@ export default function ReportView({
               </div>
             )}
             {impact.players.length > 0 && (
-              <div className="grid grid-cols-[minmax(80px,1fr)_repeat(3,minmax(64px,auto))_48px] gap-x-2 gap-y-2 items-center">
+              <div className="grid grid-cols-[minmax(80px,1fr)_repeat(3,minmax(64px,auto))_48px] gap-x-2 gap-y-2 items-center overflow-x-auto">
                 <span className={th}>{t('Player')}</span>
                 <span className={th}>{t('Attack')}</span>
                 <span className={th}>{t('Pass')}</span>
@@ -661,22 +562,15 @@ export default function ReportView({
   };
 
   return (
-    <div className="p-4 lg:p-7 flex flex-col gap-7 pb-16">
-      <AnalysisHeader gameState={gameState} setFilter={setFilter} onSetFilter={onSetFilter}>
-        <LayoutControls layout={layout} />
-        {selector}
-      </AnalysisHeader>
-
-      <div
-        className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-x-9 gap-y-7"
-        data-layout={layout.editing ? 'edit' : 'view'}
-      >
-        {layout.order.map((id, i) => (
-          <LayoutSlot key={id} id={id} index={i} layout={layout}>
-            {cardBlocks[id]}
-          </LayoutSlot>
-        ))}
-      </div>
+    <div className="flex flex-col gap-7 px-3 pt-3 pb-16 lg:px-4 lg:pt-4">
+      <DetailPage
+        gameState={gameState}
+        setFilter={setFilter}
+        onSetFilter={onSetFilter}
+        selector={selector}
+        target={target}
+        older={older}
+      />
 
       <div className="flex flex-wrap gap-2 border-t border-line pt-5">
         <button

@@ -4,6 +4,7 @@ import { AnalysisBlock } from './features/analysis/AnalysisBlock';
 import { useQuickBlocks, type QuickBlockId } from './features/analysis/quickBlocks';
 import { useBlockDrag } from './features/analysis/useBlockDrag';
 import { quickData } from './features/analysis/quickData';
+import type { OpenDetail } from './features/detail/detailTarget';
 import { t } from './i18n';
 import { analysisSets } from './quickAnalysis';
 import type { GameState } from './types';
@@ -14,7 +15,7 @@ type Props = {
   onSetFilter: (set: number | null) => void;
   selector?: ReactNode;
   live: boolean; // a set of this match is being played
-  onDetail: () => void;
+  onDetail: OpenDetail;
 };
 
 const GROUPS = [

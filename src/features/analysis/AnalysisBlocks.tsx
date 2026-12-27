@@ -74,6 +74,17 @@ export function Block({
   );
 }
 
+type OnPlayer = (id: string, team: 'own' | 'opponent') => void;
+/** Tapping a name opens Detail with her marked. */
+const Name = ({ onPick, children }: { onPick?: () => void; children: ReactNode }) =>
+  onPick ? (
+    <button type="button" data-player onClick={onPick} className="min-h-6 max-w-full truncate text-left">
+      {children}
+    </button>
+  ) : (
+    children
+  );
+
 const Empty = () => <p className="text-mute">–</p>;
 
 function Bars({
@@ -81,11 +92,15 @@ function Bars({
   unit,
   team,
   max = 1,
+  person = team,
+  onPlayer,
 }: {
   rows: readonly Bar[];
   unit: string;
   team: 'own' | 'opponent';
   max?: number;
+  person?: 'own' | 'opponent'; // whose players the rows are
+  onPlayer?: OnPlayer;
 }) {
   if (!rows.length) return <Empty />;
   return (
@@ -108,8 +123,10 @@ function Bars({
         {rows.slice(0, TOP).map((row) => (
           <tr key={row.id} className="h-8 text-lg leading-none">
             <th scope="row" className="max-w-28 truncate pr-2 text-left">
-              <span className={row.role ? '' : 'text-secondary'}>{row.name}</span>
-              {row.role && <span className="ml-1 text-sm text-mute">{t(row.role)}</span>}
+              <Name onPick={onPlayer && (() => onPlayer(row.id, person))}>
+                <span className={row.role ? '' : 'text-secondary'}>{row.name}</span>
+                {row.role && <span className="ml-1 text-sm text-mute">{t(row.role)}</span>}
+              </Name>
             </th>
             <td className="w-1/2">
               <div className="h-3.5 rounded-sm bg-card">
@@ -140,28 +157,34 @@ const Figures = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">{children}</div>
 );
 
-export const Hitting = ({ rows }: { rows: QuickData['hitting'] }) => (
-  <Bars rows={rows} unit="Eff" team="own" max={Math.max(0.01, ...rows.slice(0, TOP).map((row) => row.value ?? 0))} />
+export const Hitting = ({ rows, onPlayer }: { rows: QuickData['hitting']; onPlayer?: OnPlayer }) => (
+  <Bars
+    onPlayer={onPlayer}
+    rows={rows}
+    unit="Eff"
+    team="own"
+    max={Math.max(0.01, ...rows.slice(0, TOP).map((row) => row.value ?? 0))}
+  />
 );
 
-export const Serving = ({ data }: { data: QuickData['serving'] }) => (
+export const Serving = ({ data, onPlayer }: { data: QuickData['serving']; onPlayer?: OnPlayer }) => (
   <>
     <Figures>
       <Figure large value={pct(data.positive)} label="positive" />
       <Figure value={data.aces} label={data.aces === 1 ? 'ace' : 'aces'} />
       <Figure value={data.errors} label={data.errors === 1 ? 'error' : 'errors'} />
     </Figures>
-    <Bars rows={data.rows} unit="Pos" team="opponent" />
+    <Bars rows={data.rows} unit="Pos" team="opponent" person={data.their ? 'opponent' : 'own'} onPlayer={onPlayer} />
   </>
 );
 
-export const Reception = ({ data }: { data: QuickData['reception'] }) => (
+export const Reception = ({ data, onPlayer }: { data: QuickData['reception']; onPlayer?: OnPlayer }) => (
   <>
     <Figures>
       <Figure large value={pct(data.positive)} label="positive" />
       <Figure value={pct(data.perfect)} label="perfect" />
     </Figures>
-    <Bars rows={data.rows} unit="Pos" team="own" />
+    <Bars rows={data.rows} unit="Pos" team="own" onPlayer={onPlayer} />
   </>
 );
 
@@ -190,7 +213,7 @@ function HintLine({ quality, hint }: { quality: string; hint: SetHint | null }) 
   );
 }
 
-export const SetterDistribution = ({ data }: { data: QuickData['setter'] }) => (
+export const SetterDistribution = ({ data, onPlayer }: { data: QuickData['setter']; onPlayer?: OnPlayer }) => (
   <>
     {data.live && <HintLine quality="# +" hint={data.good} />}
     <HintLine quality="!" hint={data.ok} />
@@ -203,7 +226,9 @@ export const SetterDistribution = ({ data }: { data: QuickData['setter'] }) => (
             className="flex h-6 items-center gap-2 font-display text-lg leading-none font-bold tabular-nums"
           >
             <span className="w-18 shrink-0">
-              {row.id} <span className="text-sm text-mute">{row.cat && t(catRole(row.cat)!)}</span>
+              <Name onPick={onPlayer && (() => onPlayer(row.id, 'opponent'))}>
+                {row.id} <span className="text-sm text-mute">{row.cat && t(catRole(row.cat)!)}</span>
+              </Name>
             </span>
             <div className="h-3.5 min-w-0 flex-1 rounded-sm bg-card">
               <div
@@ -290,12 +315,12 @@ export function Rotations({ rows, brief = false }: { rows: QuickData['rotations'
   );
 }
 
-export const SettingEfficiency = ({ rows }: { rows: QuickData['setters'] }) => (
+export const SettingEfficiency = ({ rows, onPlayer }: { rows: QuickData['setters']; onPlayer?: OnPlayer }) => (
   <NumberTable
     head={['Setter', '# +', 'Assists', 'Eff']}
     rows={rows.map((row) => ({
       id: row.id,
-      label: row.name,
+      label: <Name onPick={onPlayer && (() => onPlayer(row.id, 'own'))}>{row.name}</Name>,
       cells: [row.att, row.assists, { value: pct(row.eff), color: tone(row.eff, row.att, 0.25, 0) }],
     }))}
   />
@@ -307,7 +332,7 @@ const attackCells = (row: Pick<QuickData['theirs'][number], 'total' | 'kills' | 
   return [row.total, row.kills, negative, { value: pct(efficiency), color: tone(efficiency, row.total, 0.25, 0) }];
 };
 
-export function TheirAttack({ rows }: { rows: QuickData['theirs'] }) {
+export function TheirAttack({ rows, onPlayer }: { rows: QuickData['theirs']; onPlayer?: OnPlayer }) {
   const sum = (key: 'total' | 'kills' | 'errors' | 'blocked') => rows.reduce((n, row) => n + row[key], 0);
   const team = { total: sum('total'), kills: sum('kills'), errors: sum('errors'), blocked: sum('blocked') };
   return (
@@ -316,9 +341,9 @@ export function TheirAttack({ rows }: { rows: QuickData['theirs'] }) {
       rows={rows.map((row) => ({
         id: row.id,
         label: row.id ? (
-          <>
+          <Name onPick={onPlayer && (() => onPlayer(row.id, 'opponent'))}>
             {row.id} <span className="text-sm text-mute">{row.cat && t(catRole(row.cat)!)}</span>
-          </>
+          </Name>
         ) : (
           <span className="text-mute">{t('Attacker unknown')}</span>
         ),

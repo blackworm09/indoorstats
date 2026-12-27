@@ -7,7 +7,15 @@ import type { GameState } from '../../types';
 const LETTER = { ace: 'A', attack: 'K', block: 'B' } as const;
 
 /** Every rally of the given sets. The row shows who got the point, the color who caused it. */
-export function SetHistory({ state, sets }: { state: GameState; sets: readonly number[] }) {
+export function SetHistory({
+  state,
+  sets,
+  marked,
+}: {
+  state: GameState;
+  sets: readonly number[];
+  marked?: (pointId: string) => boolean; // the others step back
+}) {
   return (
     <div className="flex flex-col gap-4 pt-1.5">
       {sets.map((set) => {
@@ -36,7 +44,11 @@ export function SetHistory({ state, sets }: { state: GameState; sets: readonly n
                 const byUs = own !== !!info?.directError;
                 const letter = !cause ? '' : cause in LETTER ? LETTER[cause as keyof typeof LETTER] : 'E';
                 return (
-                  <li key={id} className="flex w-3 flex-col gap-0.5 text-center text-detail leading-6 text-background">
+                  <li
+                    key={id}
+                    data-dimmed={marked && !marked(id) ? '' : undefined}
+                    className="flex w-3 flex-col gap-0.5 text-center text-detail leading-6 text-background data-dimmed:opacity-20"
+                  >
                     <span className="sr-only">
                       {t('{team} won the point · {cause}', {
                         team: t(own ? 'Own team' : 'Opponent'),

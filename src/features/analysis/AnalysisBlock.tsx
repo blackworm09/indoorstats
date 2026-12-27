@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react';
 import PointsDistribution from '../../PointsDistribution';
 import { PlayerTable } from '../../QuickPlayerTable';
-import type { GameState } from '../../types';
+import type { GameState, TeamSide } from '../../types';
+import { detailTarget, type OpenDetail } from '../detail/detailTarget';
 import {
   Block,
   ByPosition,
@@ -23,21 +24,22 @@ type Content = {
   data: QuickData;
   gameState: GameState;
   sets: readonly number[]; // shown in the point history
+  onPlayer?: (id: string, team: TeamSide) => void;
   brief?: boolean; // the pause sheets leave out side-out and break per rotation
 };
 
 const CONTENT: Record<QuickBlockId, (content: Content) => ReactNode> = {
-  hitting: ({ data }) => <Hitting rows={data.hitting} />,
-  serving: ({ data }) => <Serving data={data.serving} />,
-  setter: ({ data }) => <SetterDistribution data={data.setter} />,
-  reception: ({ data }) => <Reception data={data.reception} />,
+  hitting: ({ data, onPlayer }) => <Hitting rows={data.hitting} onPlayer={onPlayer} />,
+  serving: ({ data, onPlayer }) => <Serving data={data.serving} onPlayer={onPlayer} />,
+  setter: ({ data, onPlayer }) => <SetterDistribution data={data.setter} onPlayer={onPlayer} />,
+  reception: ({ data, onPlayer }) => <Reception data={data.reception} onPlayer={onPlayer} />,
   rotations: ({ data, brief }) => <Rotations rows={data.rotations} brief={brief} />,
   history: ({ gameState, sets }) => <SetHistory state={gameState} sets={sets} />,
-  setting: ({ data }) => <SettingEfficiency rows={data.setters} />,
-  theirs: ({ data }) => <TheirAttack rows={data.theirs} />,
+  setting: ({ data, onPlayer }) => <SettingEfficiency rows={data.setters} onPlayer={onPlayer} />,
+  theirs: ({ data, onPlayer }) => <TheirAttack rows={data.theirs} onPlayer={onPlayer} />,
   positions: ({ data }) => <ByPosition rows={data.positions} />,
   points: ({ data }) => <PointsDistribution compact result={data.points} />,
-  players: ({ data, gameState }) => (
+  players: ({ data, gameState, onPlayer }) => (
     <PlayerTable
       gameState={gameState}
       attacks={data.attacks}
@@ -45,22 +47,29 @@ const CONTENT: Record<QuickBlockId, (content: Content) => ReactNode> = {
       serves={data.serves}
       setters={data.setters}
       balance={data.balance}
+      onPlayer={onPlayer && ((id) => onPlayer(id, 'own'))}
       notes={false}
     />
   ),
   team: ({ data }) => <TeamPerformance data={data} />,
 };
 
-/** One statistic in its box, the same in Quick and in the pause sheets. */
+/** One statistic in its box, the same in Quick and in the pause sheets. The box and every name lead to Detail. */
 export function AnalysisBlock({
   id,
   content,
+  onDetail,
   ...block
-}: { id: QuickBlockId; content: Content } & Omit<ComponentProps<typeof Block>, 'title' | 'team' | 'children'>) {
+}: { id: QuickBlockId; content: Omit<Content, 'onPlayer'>; onDetail: OpenDetail } & Omit<
+  ComponentProps<typeof Block>,
+  'title' | 'team' | 'onDetail' | 'children'
+>) {
   const { title, group } = blockInfo(id);
+  const target = detailTarget(id, content.data.serving.their);
+  const onPlayer = (player: string, team: TeamSide) => onDetail({ ...target, team, player });
   return (
-    <Block id={id} title={title} team={TEAM[group]} {...block}>
-      {CONTENT[id](content)}
+    <Block id={id} title={title} team={TEAM[group]} onDetail={() => onDetail(target)} {...block}>
+      {CONTENT[id]({ ...content, onPlayer })}
     </Block>
   );
 }

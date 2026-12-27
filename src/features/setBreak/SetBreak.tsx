@@ -8,6 +8,7 @@ import { SetTactics, type TacticsFilter } from '../../SetTactics';
 import type { PreparationSaves } from '../../setupContracts';
 import type { GameState, OpponentRosterPlayer, PreparedDraft, TeamSide } from '../../types';
 import { PauseBlocks } from '../analysis/PauseSheet';
+import type { DetailTarget, OpenDetail } from '../detail/detailTarget';
 import { SetterStart } from './CourtSix';
 import { LineupEditor } from './LineupEditor';
 import type { Candidate } from './six';
@@ -49,6 +50,15 @@ export function SetBreak({ state, initial, onSaveOpponentRoster, onRoster, onSta
   const finished = state.setHistory.length;
   const last = state.setHistory[finished - 1];
   const [filter, setFilter] = useState<number | null>(finished);
+  const [target, setTarget] = useState<DetailTarget>();
+  const openDetail: OpenDetail = (next) => {
+    setTarget(next);
+    setTab('detail');
+  };
+  const openFinished: OpenDetail = (next) => {
+    setFilter(finished); // the numbers she just tapped
+    openDetail(next);
+  };
   const [tactics, setTactics] = useState<TacticsFilter>({ set: finished, rotation: null });
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -95,7 +105,10 @@ export function SetBreak({ state, initial, onSaveOpponentRoster, onRoster, onSta
               type="button"
               data-break-tab={id}
               aria-current={tab === id ? 'page' : undefined}
-              onClick={() => setTab(id)}
+              onClick={() => {
+                setTarget(undefined);
+                setTab(id);
+              }}
               className={`${button} grow px-2 max-lg:text-xs max-lg:tracking-normal sm:grow-0 ${tab === id ? 'border-primary' : 'border-line'}`}
             >
               {t(label)}
@@ -162,20 +175,25 @@ export function SetBreak({ state, initial, onSaveOpponentRoster, onRoster, onSta
         </>
       ) : (
         <div key={tab} className="min-h-0 flex-1 overflow-y-auto">
-          {tab === 'break' && (
-            <PauseBlocks kind="setBreak" gameState={state} set={finished} onDetail={() => setTab('detail')} />
-          )}
+          {tab === 'break' && <PauseBlocks kind="setBreak" gameState={state} set={finished} onDetail={openFinished} />}
           {tab === 'quick' && (
             <QuickAnalysisView
               gameState={state}
               setFilter={filter}
               onSetFilter={setFilter}
               live={false}
-              onDetail={() => setTab('detail')}
+              onDetail={openDetail}
             />
           )}
           {tab === 'detail' && (
-            <ReportView gameState={state} setFilter={filter} onSetFilter={setFilter} past={false} {...report} />
+            <ReportView
+              gameState={state}
+              setFilter={filter}
+              onSetFilter={setFilter}
+              past={false}
+              target={target}
+              {...report}
+            />
           )}
         </div>
       )}

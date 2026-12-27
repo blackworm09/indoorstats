@@ -109,7 +109,7 @@ export function LayoutSlot<Id extends string>({
   const over = layout.overId === id && layout.dragId !== null && layout.dragId !== id;
   const btn =
     'w-10 h-10 rounded-lg border border-line-strong flex items-center justify-center text-ink disabled:opacity-40';
-  const detailClasses = `self-start ${wide ? 'xl:col-span-2' : ''} ${layout.editing ? `rounded-xl p-3 cursor-grab outline-offset-0 ${over ? 'outline outline-2 outline-ink' : 'outline-dashed outline-1 outline-[#4A515C]'}` : ''}`;
+  const detailClasses = `self-start ${wide ? 'lg:col-span-2' : ''} ${layout.editing ? `rounded-xl p-3 cursor-grab outline-offset-0 ${over ? 'outline outline-2 outline-ink' : 'outline-dashed outline-1 outline-[#4A515C]'}` : ''}`;
   return (
     <div
       data-card={id}
