@@ -55,14 +55,11 @@ export function LiveMatchEditor({
   const [draft, setDraft] = useState(() => initialDraft ?? createRosterDraft(state, teamPlayers));
   // An older paused draft can still contain unsaved match details. Keep its
   // controls available until that editing session is safely finished.
-  const [recoverMatchFields] = useState(() => {
-    if (!rosterOnly || !initialDraft) return false;
+  const [showMatchFields] = useState(() => {
+    if (!rosterOnly) return true;
+    if (!initialDraft) return false;
     const saved = createRosterDraft(state, teamPlayers);
-    return (
-      initialDraft.opponent !== saved.opponent ||
-      initialDraft.date !== saved.date ||
-      initialDraft.subLimit !== saved.subLimit
-    );
+    return (['opponent', 'date', 'subLimit'] as const).some((key) => initialDraft[key] !== saved[key]);
   });
   const draftRef = useRef(draft);
   const baseRef = useRef(state);
@@ -344,34 +341,12 @@ export function LiveMatchEditor({
           }}
         >
           <fieldset disabled={readOnly} className="min-w-0 border-0 p-4 space-y-4">
-            {(!rosterOnly || recoverMatchFields) && (
-              <>
-                <div className="flex items-center gap-2">
-                  <span>{t('Subs per set')}</span>
-                  <button
-                    onClick={() => change({ subLimit: Math.max(0, draftRef.current.subLimit - 1) }, true)}
-                    className={buttonClass}
-                    aria-label="−"
-                  >
-                    −
-                  </button>
-                  <output>{draft.subLimit}</output>
-                  <button
-                    onClick={() => change({ subLimit: draftRef.current.subLimit + 1 }, true)}
-                    className={buttonClass}
-                    aria-label="+"
-                  >
-                    +
-                  </button>
-                </div>
-                <MatchFields
-                  opponent={draft.opponent}
-                  date={draft.date}
-                  setOpponent={(opponent) => change({ opponent }, false)}
-                  setDate={(date, complete) => change({ date }, complete)}
-                />
-              </>
-            )}
+            <RosterMatchFields
+              visible={showMatchFields}
+              draft={draft}
+              onChange={change}
+              onAdjustSubLimit={(delta) => change({ subLimit: Math.max(0, draftRef.current.subLimit + delta) }, true)}
+            />
             <RosterEditor
               players={draft.players}
               selected={draft.selected}
@@ -461,6 +436,40 @@ export function LiveMatchEditor({
         </div>
       )}
     </div>
+  );
+}
+
+function RosterMatchFields({
+  visible,
+  draft,
+  onChange,
+  onAdjustSubLimit,
+}: {
+  visible: boolean;
+  draft: RosterDraft;
+  onChange: (values: Partial<RosterDraft>, complete: boolean) => void;
+  onAdjustSubLimit: (delta: number) => void;
+}) {
+  if (!visible) return null;
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <span>{t('Subs per set')}</span>
+        <button onClick={() => onAdjustSubLimit(-1)} className={buttonClass} aria-label="−">
+          −
+        </button>
+        <output>{draft.subLimit}</output>
+        <button onClick={() => onAdjustSubLimit(1)} className={buttonClass} aria-label="+">
+          +
+        </button>
+      </div>
+      <MatchFields
+        opponent={draft.opponent}
+        date={draft.date}
+        setOpponent={(opponent) => onChange({ opponent }, false)}
+        setDate={(date, complete) => onChange({ date }, complete)}
+      />
+    </>
   );
 }
 
