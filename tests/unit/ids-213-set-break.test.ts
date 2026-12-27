@@ -244,7 +244,7 @@ describe('IDS-213 set break', () => {
     const html = render(state);
     expect(html).toContain('data-set-break="break"');
     expect(html).toContain('data-pause="setBreak"');
-    expect(html.replace(/<[^>]+>/g, '')).toContain(`Set 1, ${state.setHistory[0].own}:${state.setHistory[0].opponent}`);
+    expect(html).toContain(`Set 1, ${state.setHistory[0].own}:${state.setHistory[0].opponent}`);
     expect(start(html)).toContain('disabled=""');
   });
 
