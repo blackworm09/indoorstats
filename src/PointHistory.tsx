@@ -33,7 +33,7 @@ export default function PointHistory({
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-stretch gap-x-2">
         <div
           aria-hidden="true"
-          className={`grid grid-rows-[1.375rem_1.375rem] items-center gap-y-1 font-display font-bold ${analysis ? 'text-detail tracking-display' : 'text-caption'}`}
+          className={`grid grid-rows-[1.375rem_1.375rem] items-center gap-y-1 font-display font-bold uppercase ${analysis ? 'text-detail tracking-display' : 'text-caption'}`}
         >
           <span className="text-primary">{t('US')}</span>
           <span className="text-secondary">{t('THEM')}</span>
@@ -51,7 +51,7 @@ export default function PointHistory({
                   <span className="sr-only">{t(own ? 'Timeout us' : 'Timeout them')}</span>
                   <span
                     aria-hidden="true"
-                    className={`${own ? 'flex-col text-primary' : 'flex-col-reverse text-secondary'} flex items-center gap-0.5 font-display text-[10px] leading-none font-bold`}
+                    className={`${own ? 'flex-col text-primary' : 'flex-col-reverse text-secondary'} flex items-center gap-0.5 font-display text-[10px] leading-none font-bold uppercase`}
                   >
                     <span>{t('TO')}</span>
                     <span className="w-px flex-1 bg-current" />
@@ -80,7 +80,7 @@ export default function PointHistory({
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`${own ? 'row-start-1' : 'row-start-2'} ${textSize} flex items-center justify-center whitespace-nowrap rounded font-display leading-none font-bold text-background`}
+                  className={`${own ? 'row-start-1' : 'row-start-2'} ${textSize} flex items-center justify-center whitespace-nowrap rounded font-display leading-none font-bold uppercase text-background`}
                   style={{ background }}
                 >
                   {label}
