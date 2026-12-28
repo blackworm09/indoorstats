@@ -21,3 +21,50 @@ export function pickPhaseLibero(
   if (complement === id) return null;
   return phase === 'rec' ? { rec: id, def: complement } : { rec: complement, def: id };
 }
+
+type LiberoAction = { kind: 'pair'; pair: Pair; clearPhase?: boolean } | { kind: 'pending'; id: string | null } | null;
+
+function phaseAction(pair: Pair, id: string, phase: LiberoPhase | null, eligible: string[]): LiberoAction {
+  const { rec, def } = pair;
+  if (phase) {
+    const next = pickPhaseLibero(eligible, rec, def, phase, id);
+    return next ? { kind: 'pair', pair: next, clearPhase: true } : null;
+  }
+  if (rec === id) return { kind: 'pair', pair: { rec: null, def } };
+  if (def === id) return { kind: 'pair', pair: { rec, def: null } };
+  return null;
+}
+export function ownLiberoTap(
+  pair: Pair,
+  id: string,
+  single: boolean,
+  pending: string | null,
+  phase: LiberoPhase | null,
+  eligible: string[],
+): LiberoAction {
+  const { rec, def } = pair;
+  if (single) return { kind: 'pair', pair: { rec: rec === id ? null : id, def: null } };
+  if (pending) return { kind: 'pending', id: null };
+  const change = phaseAction(pair, id, phase, eligible);
+  if (phase || change) return change;
+  return rec && def ? { kind: 'pending', id } : null;
+}
+
+export function opponentLiberoTap(
+  pair: Pair,
+  id: string,
+  pending: string | null,
+  phaseFirst: boolean,
+  phase: LiberoPhase | null,
+  eligible: string[],
+): LiberoAction {
+  const { rec, def } = pair;
+  const selectingPhase = phaseFirst && !pending;
+  const change = phaseAction(pair, id, selectingPhase ? phase : null, eligible);
+  if (selectingPhase || change) return change;
+  if (pending === id) return { kind: 'pending', id: null };
+  if (rec && def) return null;
+  if (rec) return { kind: 'pair', pair: { rec, def: id } };
+  if (def) return { kind: 'pair', pair: { rec: id, def } };
+  return { kind: 'pending', id };
+}

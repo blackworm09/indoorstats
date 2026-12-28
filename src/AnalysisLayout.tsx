@@ -1,3 +1,4 @@
+import { standardButton, tightButton, iconButton } from './shared/ui/buttonStyles';
 import { useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, GripVertical } from 'lucide-react';
 import { t } from './i18n';
@@ -76,17 +77,14 @@ export function LayoutControls({ layout }: { layout: Pick<Layout<string>, 'editi
   return (
     <>
       {layout.editing && (
-        <button
-          onClick={layout.reset}
-          className="h-9 px-3.5 rounded-md border border-line font-display text-sm font-bold tracking-widest uppercase text-mute"
-        >
+        <button onClick={layout.reset} className={`${standardButton} text-mute`}>
           {t('Reset')}
         </button>
       )}
       <button
         onClick={layout.toggle}
         data-layout-edit
-        className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-widest uppercase mr-2 ${layout.editing ? 'bg-ink text-background border border-line' : 'border border-line text-ink'}`}
+        className={`${standardButton} mr-2 ${layout.editing ? 'bg-ink text-background' : 'text-ink'}`}
       >
         {layout.editing ? t('Done') : t('Edit layout')}
       </button>
@@ -98,22 +96,16 @@ export function LayoutSlot<Id extends string>({
   id,
   index,
   layout,
-  quickPlacement,
   children,
 }: {
   id: Id;
   index: number;
   layout: Layout<Id>;
-  quickPlacement?: string;
   children: ReactNode;
 }) {
   const wide = !!layout.wide[id];
-  const quick = quickPlacement !== undefined;
   const over = layout.overId === id && layout.dragId !== null && layout.dragId !== id;
-  const btn =
-    'w-10 h-10 rounded-lg border border-line-strong flex items-center justify-center text-ink disabled:opacity-40';
-  const detailClasses = `self-start ${wide ? 'xl:col-span-2' : ''} ${layout.editing ? `rounded-xl p-3 cursor-grab outline-offset-0 ${over ? 'outline outline-2 outline-ink' : 'outline-dashed outline-1 outline-[#4A515C]'}` : ''}`;
-  const quickClasses = `@container flex flex-col gap-3 rounded-xl border-2 p-4 ${over ? 'border-ink' : 'border-ink/25'} ${layout.editing ? 'cursor-grab' : ''} ${quickPlacement}`;
+  const detailClasses = `self-start ${wide ? 'lg:col-span-2' : ''} ${layout.editing ? `flex flex-col gap-3 rounded-xl p-3 cursor-grab outline-offset-0 ${over ? 'outline outline-2 outline-ink' : 'outline-dashed outline-1 outline-[#4A515C]'}` : ''}`;
   return (
     <div
       data-card={id}
@@ -133,49 +125,25 @@ export function LayoutSlot<Id extends string>({
         e.preventDefault();
         if (layout.overId !== id) layout.setOverId(id);
       }}
-      onDragLeave={
-        quick
-          ? (e) => {
-              if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)))
-                layout.setOverId(null);
-            }
-          : undefined
-      }
       onDrop={(e) => {
         e.preventDefault();
         if (layout.dragId && layout.dragId !== id) layout.move(layout.dragId, index);
         layout.finishDrag();
       }}
       onDragEnd={layout.finishDrag}
-      className={`relative min-w-0 ${quick ? quickClasses : detailClasses} ${layout.dragId === id ? 'opacity-35' : ''}`}
+      className={`relative min-w-0 ${detailClasses} ${layout.dragId === id ? 'opacity-35' : ''}`}
     >
       {children}
       {layout.editing && (
-        <div
-          className={`flex items-center gap-1.5 p-1.5 rounded-xl bg-background/95 border border-line-strong ${quick ? 'order-first self-start max-w-full' : 'absolute top-2 right-2 z-10'}`}
-        >
-          <GripVertical className="w-4 h-4 text-mute mx-1" aria-hidden="true" />
-          <button
-            onClick={() => layout.move(id, index - 1)}
-            disabled={quick && index === 0}
-            aria-label={t('Move earlier')}
-            className={btn}
-          >
-            <ArrowLeft className="w-4 h-4" />
+        <div className="order-first self-end max-w-full flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-background/95 border border-line-strong">
+          <GripVertical className="size-5 text-mute mx-1" aria-hidden="true" />
+          <button onClick={() => layout.move(id, index - 1)} aria-label={t('Move earlier')} className={iconButton}>
+            <ArrowLeft className="size-5" />
           </button>
-          <button
-            onClick={() => layout.move(id, index + 1)}
-            disabled={quick && index === layout.order.length - 1}
-            aria-label={t('Move later')}
-            className={btn}
-          >
-            <ArrowRight className="w-4 h-4" />
+          <button onClick={() => layout.move(id, index + 1)} aria-label={t('Move later')} className={iconButton}>
+            <ArrowRight className="size-5" />
           </button>
-          <button
-            onClick={() => layout.resize(id)}
-            data-resize={id}
-            className="h-10 px-3 rounded-lg border border-line-strong font-display font-bold text-xs tracking-label-wide uppercase"
-          >
+          <button onClick={() => layout.resize(id)} data-resize={id} className={`${tightButton} px-3`}>
             {wide ? t('Narrow') : t('Wide')}
           </button>
         </div>

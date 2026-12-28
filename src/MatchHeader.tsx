@@ -1,13 +1,49 @@
-import { Home as HomeIcon, Redo2, Undo2 } from 'lucide-react';
+import { headerFrame } from './shared/ui/layoutStyles';
+import { buttonBase, iconButton, standardChoice, standardButton } from './shared/ui/buttonStyles';
+import { Redo2, Undo2 } from 'lucide-react';
 import { FullscreenButton } from './FullscreenButton';
 import { canUndo } from './domain/match/matchEngine';
 import { t } from './i18n';
+import { MatchNav } from './MatchNav';
+import { canEditSetPreparation } from './matchPreparation';
 import { TIMEOUTS_PER_SET, type GameState, type TeamSide } from './types';
+import type { Pause } from './usePauseSheet';
 import type { MatchView, useMatchResume } from './useMatchResume';
 
 type Resume = ReturnType<typeof useMatchResume>;
 
-export function MatchHeader({
+type HeaderProps = Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | 'resumeTracking' | 'showAnalysis'> & {
+  view: MatchView;
+  gameState: GameState;
+  headerScore: { own: number; opponent: number };
+  matchExists: boolean;
+  matchOver: boolean;
+  needsOpponentLineup: boolean;
+  handleUndo: () => void;
+  redoLast: () => void;
+  canRedo: boolean;
+  timeoutsUsed: (team: TeamSide) => number;
+  callTimeout: (team: TeamSide) => void;
+  manualEndSet: () => void;
+  adjustScore?: (team: TeamSide, delta: 1 | -1) => void;
+  backTarget?: string;
+  back?: () => void; // one screen back
+  openTeam?: (team: TeamSide) => void; // IDS-87: only during live scouting
+};
+
+type Props = Omit<HeaderProps, 'back'> &
+  Partial<Pick<Pause, 'backTarget' | 'timeoutSheet' | 'backInAnalysis'>> & { openLineup?: () => void };
+
+/** The timeout sheet brings its own header. */
+export function MatchHeader({ timeoutSheet, backInAnalysis, openLineup, ...header }: Props) {
+  if (timeoutSheet) return null;
+  // Live scouting starts with the lineup. Once a rally is recorded, Undo is the way back.
+  const back = header.view === 'report' ? backInAnalysis : openLineup;
+  const started = header.view === 'track' && !canEditSetPreparation(header.gameState);
+  return <Header {...header} back={started ? undefined : back} />;
+}
+
+function Header({
   view,
   gameState,
   headerScore,
@@ -16,7 +52,6 @@ export function MatchHeader({
   matchExists,
   matchOver,
   needsOpponentLineup,
-  nextSetAvailable,
   pauseHome,
   resumeTracking,
   showAnalysis,
@@ -26,25 +61,11 @@ export function MatchHeader({
   timeoutsUsed,
   callTimeout,
   manualEndSet,
+  backTarget,
+  back,
   openTeam,
   adjustScore,
-}: Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | 'resumeTracking' | 'showAnalysis'> & {
-  view: MatchView;
-  gameState: GameState;
-  headerScore: { own: number; opponent: number };
-  matchExists: boolean;
-  matchOver: boolean;
-  needsOpponentLineup: boolean;
-  nextSetAvailable: boolean;
-  handleUndo: () => void;
-  redoLast: () => void;
-  canRedo: boolean;
-  timeoutsUsed: (team: TeamSide) => number;
-  callTimeout: (team: TeamSide) => void;
-  manualEndSet: () => void;
-  adjustScore?: (team: TeamSide, delta: 1 | -1) => void;
-  openTeam?: (team: TeamSide) => void; // IDS-87: only during live scouting
-}) {
+}: HeaderProps) {
   const scoreButton = (team: TeamSide, delta: 1 | -1) => (
     <button
       type="button"
@@ -54,52 +75,26 @@ export function MatchHeader({
       aria-label={t(delta === 1 ? 'Add point to {team}' : 'Remove point from {team}', {
         team: t(team === 'own' ? 'Us' : 'Them'),
       })}
-      className={`min-h-11 w-8 sm:w-11 shrink-0 rounded-lg border font-display text-xl font-bold disabled:opacity-30 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}
+      className={`${buttonBase} size-control shrink-0 border text-xl ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}
     >
       {delta === 1 ? '+' : '−'}
     </button>
   );
   return (
-    <header className="sticky top-0 z-50 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-2 py-1 lg:px-4">
-      <nav className="grid min-w-0 w-full grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)] items-stretch gap-1 sm:flex sm:w-auto sm:gap-2">
-        <button
-          onClick={pauseHome}
-          data-nav="home"
-          aria-label={t('Home')}
-          className="w-11 min-h-11 rounded-lg border border-line flex items-center justify-center text-mute"
-        >
-          <HomeIcon className="w-5 h-5" />
-        </button>
-        {(
-          [
-            { id: 'track', label: 'Live', active: view === 'track', select: resumeTracking },
-            {
-              id: 'quick',
-              label: 'Quick Analysis',
-              active: view === 'report' && analysisMode === 'quick',
-              select: () => showAnalysis('quick'),
-            },
-            {
-              id: 'detail',
-              label: 'Detail Analysis',
-              active: view === 'report' && analysisMode === 'detail',
-              select: () => showAnalysis('detail'),
-            },
-          ] as const
-        ).map(({ id, label, active, select }) => (
-          <button
-            key={id}
-            onClick={select}
-            data-nav={id}
-            aria-current={active ? 'page' : undefined}
-            disabled={id === 'track' && (!matchExists || matchOver)}
-            className={`min-h-11 min-w-0 rounded-lg border px-1.5 sm:px-3 font-display font-bold uppercase leading-tight tracking-wide text-sm disabled:opacity-40 [overflow-wrap:anywhere] ${active ? 'border-ink text-ink' : 'border-line text-mute'}`}
-          >
-            {t(label)}
-          </button>
-        ))}
-      </nav>
-      <div className="flex flex-1 items-center justify-center gap-1 sm:gap-2">
+    <header className={`${headerFrame} sticky top-0 z-50`}>
+      <MatchNav
+        {...{
+          view,
+          analysisMode,
+          backTarget: view === 'track' ? 'Lineup' : backTarget,
+          back,
+          pauseHome,
+          resumeTracking,
+          showAnalysis,
+        }}
+        liveAvailable={matchExists && !matchOver}
+      />
+      <div className={openTeam ? 'match-score' : 'flex flex-1 flex-wrap items-center justify-center gap-2'}>
         {openTeam ? (
           /* IDS-87: team buttons beside the score open each team's lineup and subs */
           <>
@@ -108,24 +103,26 @@ export function MatchHeader({
               type="button"
               onClick={() => openTeam('own')}
               data-open-team="own"
-              className="min-h-11 w-17 sm:w-20 shrink-0 rounded-lg border border-primary/50 px-1 font-display font-bold tracking-label-wide uppercase text-xs text-primary whitespace-nowrap"
+              className={`${buttonBase} min-h-control min-w-control sm:w-20 shrink-0 border border-primary/50 px-1 text-sm text-primary`}
             >
               {t('Us')}
             </button>
             {scoreButton('own', 1)}
-            <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">
-              {headerScore.own}
-            </span>
-            <span className="font-display text-2xl text-mute leading-none">:</span>
-            <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">
-              {headerScore.opponent}
-            </span>
+            <div className="flex items-center justify-center gap-1 sm:gap-2">
+              <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">
+                {headerScore.own}
+              </span>
+              <span className="font-display text-2xl text-mute leading-none">:</span>
+              <span className="font-display text-2xl sm:text-4xl font-bold tabular-nums leading-none">
+                {headerScore.opponent}
+              </span>
+            </div>
             {scoreButton('opponent', 1)}
             <button
               type="button"
               onClick={() => openTeam('opponent')}
               data-open-team="opponent"
-              className="min-h-11 w-17 sm:w-20 shrink-0 rounded-lg border border-secondary/50 px-1 font-display font-bold tracking-label-wide uppercase text-xs text-secondary whitespace-nowrap"
+              className={`${buttonBase} min-h-control min-w-control sm:w-20 shrink-0 border border-secondary/50 px-1 text-sm text-secondary`}
             >
               {t('Them')}
             </button>
@@ -162,9 +159,9 @@ export function MatchHeader({
                 data-undo-rally
                 aria-label={t('Undo last rally')}
                 title={t('Undo last rally')}
-                className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"
+                className={iconButton}
               >
-                <Undo2 className="w-4 h-4" />
+                <Undo2 className="size-5" />
               </button>
               <button
                 onClick={redoLast}
@@ -172,9 +169,9 @@ export function MatchHeader({
                 data-redo-rally
                 aria-label={t('Redo')}
                 title={t('Redo')}
-                className="h-9 w-9 rounded-md border border-line flex items-center justify-center disabled:opacity-30"
+                className={iconButton}
               >
-                <Redo2 className="w-4 h-4" />
+                <Redo2 className="size-5" />
               </button>
             </>
           )}
@@ -186,7 +183,7 @@ export function MatchHeader({
                 onClick={() => callTimeout(team)}
                 disabled={matchOver || n >= TIMEOUTS_PER_SET}
                 aria-label={`${t('TO')} ${n}/${TIMEOUTS_PER_SET} ${t(team === 'own' ? 'Our timeout' : 'Their timeout')}`}
-                className={`h-9 px-2.5 rounded-md border font-display font-bold tracking-widest uppercase text-xs whitespace-nowrap disabled:opacity-35 ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}
+                className={`${standardChoice} whitespace-nowrap ${team === 'own' ? 'border-primary/50 text-primary' : 'border-secondary/50 text-secondary'}`}
               >
                 {t('TO')} {n}/{TIMEOUTS_PER_SET}
               </button>
@@ -196,21 +193,11 @@ export function MatchHeader({
             data-manual-end-set
             onClick={manualEndSet}
             disabled={matchOver}
-            className="h-9 px-2.5 rounded-md border border-line font-display font-bold tracking-widest uppercase text-xs whitespace-nowrap disabled:opacity-30"
+            className={`${standardButton} whitespace-nowrap`}
           >
             {t('End set')}
           </button>
         </div>
-      )}
-      {nextSetAvailable && (
-        <button
-          type="button"
-          onClick={resumeTracking}
-          data-next-set
-          className="ml-auto min-h-11 rounded-md bg-ink px-3 font-display font-bold uppercase tracking-wide text-background"
-        >
-          {t('Next set')}
-        </button>
       )}
       <div className="hidden lg:block">
         <FullscreenButton />

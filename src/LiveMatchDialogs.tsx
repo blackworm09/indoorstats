@@ -1,10 +1,13 @@
+import { useRosterDialogFocus } from './rosterDialogFocus';
+import { confirmBackdropClass, compactDialog } from './shared/ui/overlayStyles';
+import { largePrimary, buttonClass } from './shared/ui/buttonStyles';
 import { Trophy } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { LineupSheet } from './Lineup';
 import { LiveMatchEditor } from './LiveMatchEditor';
 import { OppLineupSheet } from './OppViews';
 import { OpponentSetupFlow } from './OpponentRosterEditor';
-import { MatchHomeButton } from './SetupActionBar';
+import { ActionRow, MatchHomeButton } from './SetupActionBar';
 import { defaultLineup } from './court';
 import { t } from './i18n';
 import { isCurrentOpponentLineup, opponentLineupForCapture } from './opp';
@@ -17,39 +20,10 @@ import type { MatchView, useMatchResume } from './useMatchResume';
 
 type Resume = ReturnType<typeof useMatchResume>;
 
-export function LiveMatchDialogs({
-  view,
-  gameState,
-  roster,
-  matchTeam,
-  score,
-  setNum,
-  setEndWinner,
-  matchOver,
-  showLineup,
-  setShowLineup,
-  showOppLineup,
-  setShowOppLineup,
-  requiredOpponentEditor,
-  showConfig,
-  needsOpponentLineup,
-  matchRosterAvailable,
-  restoredLive,
-  opponentDraft,
-  setOpponentDraft,
-  protectedRosterVisit,
-  pauseHome,
-  pauseLive,
-  closeRoster,
-  handleUndo,
-  closeSet,
-  saveLineup,
-  saveOppLineup,
-  saveRoster,
-  getSavedState,
-  isStorageCurrent,
-  rosterCompact,
-}: Pick<
+function winnerLabel(winner: TeamSide, opponentName?: string) {
+  return winner === 'own' ? t('We win the set') : t('{name} wins the set', { name: opponentName || t('Opponent') });
+}
+type LiveMatchDialogProps = Pick<
   Resume,
   | 'showLineup'
   | 'setShowLineup'
@@ -82,50 +56,89 @@ export function LiveMatchDialogs({
     saveOppLineup: (lineup: OppLineup, opponentRoster?: OpponentRosterPlayer[]) => void;
     isStorageCurrent: () => boolean;
     rosterCompact: boolean;
-  }) {
+  };
+export function LiveMatchDialogs({
+  view,
+  gameState,
+  roster,
+  matchTeam,
+  score,
+  setNum,
+  setEndWinner,
+  matchOver,
+  showLineup,
+  setShowLineup,
+  showOppLineup,
+  setShowOppLineup,
+  requiredOpponentEditor,
+  showConfig,
+  needsOpponentLineup,
+  matchRosterAvailable,
+  restoredLive,
+  opponentDraft,
+  setOpponentDraft,
+  protectedRosterVisit,
+  pauseHome,
+  pauseLive,
+  closeRoster,
+  handleUndo,
+  closeSet,
+  saveLineup,
+  saveOppLineup,
+  saveRoster,
+  getSavedState,
+  isStorageCurrent,
+  rosterCompact,
+}: LiveMatchDialogProps) {
+  const ending = view === 'track' && setEndWinner;
+  const showOpponent = view === 'track' && (showOppLineup || requiredOpponentEditor) && !matchOver;
+  const endDialog = useRosterDialogFocus(!!ending);
+  const opponentDialog = useRosterDialogFocus(showOpponent && gameState.oppRoster?.length !== 0);
+  const winnerColor = setEndWinner === 'own' ? 'text-primary' : 'text-secondary';
   return (
     <>
       {/* SET END MODAL */}
       <AnimatePresence>
-        {view === 'track' && setEndWinner && (
-          <div className="fixed inset-0 z-200 flex items-center justify-center p-6 bg-black/80">
+        {ending && (
+          <div className={confirmBackdropClass}>
             <motion.div
+              ref={endDialog}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="set-result"
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-surface border border-line p-7 rounded-2xl w-full max-w-sm text-center space-y-5"
+              className={`${compactDialog} max-[360px]:px-2 text-center space-y-5`}
             >
-              <div className="flex justify-end">
+              <div className="flex justify-start">
                 <MatchHomeButton onHome={pauseHome} />
               </div>
-              <Trophy className={`w-10 h-10 mx-auto ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`} />
+              <Trophy className={`w-10 h-10 mx-auto ${winnerColor}`} />
               <div>
-                <h3 className="font-display text-3xl font-bold uppercase tracking-label-compact">
+                <h3 id="set-result" className="font-display text-3xl font-bold uppercase tracking-label-compact">
                   {t('Set {n}', { n: setNum })} · {score.own}:{score.opponent}
                 </h3>
-                <p
-                  className={`font-display text-lg font-bold uppercase tracking-label-wide mt-1 ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`}
-                >
-                  {setEndWinner === 'own'
-                    ? t('We win the set')
-                    : t('{name} wins the set', { name: gameState.opponentName || t('Opponent') })}
+                <p className={`font-display text-lg font-bold uppercase tracking-label-wide mt-1 ${winnerColor}`}>
+                  {winnerLabel(setEndWinner, gameState.opponentName)}
                 </p>
               </div>
-              <div className="space-y-2">
+              <ActionRow
+                secondary={
+                  <button onClick={handleUndo} className={`${buttonClass} w-full`}>
+                    {t('Undo last point')}
+                  </button>
+                }
+              >
                 <button
                   data-set-end-confirm
                   onClick={() => closeSet(setEndWinner)}
-                  className="w-full h-14 bg-ink text-background font-display font-bold uppercase tracking-display text-lg rounded-lg"
+                  className={`${largePrimary} w-full`}
                 >
                   {willFinishMatch(gameState.sets, setEndWinner) ? t('Finish match') : t('End set')}
                 </button>
-                <button
-                  onClick={handleUndo}
-                  className="w-full h-12 border border-line font-display font-bold uppercase tracking-widest text-sm rounded-lg"
-                >
-                  {t('Undo last point')}
-                </button>
-              </div>
+              </ActionRow>
             </motion.div>
           </div>
         )}
@@ -154,9 +167,7 @@ export function LiveMatchDialogs({
         )}
       </AnimatePresence>
 
-      {view === 'track' &&
-        (showOppLineup || requiredOpponentEditor) &&
-        !matchOver &&
+      {showOpponent &&
         (gameState.oppRoster?.length === 0 ? (
           <OpponentSetupFlow
             key={setNum}
@@ -171,21 +182,29 @@ export function LiveMatchDialogs({
             onClose={() => setShowOppLineup(false)}
           />
         ) : (
-          <OppLineupSheet
-            key={setNum}
-            setNum={setNum}
-            roster={gameState.oppRoster}
-            current={isCurrentOpponentLineup(gameState, setNum)}
-            initial={
-              gameState.oppRoster
-                ? usableOpponentLineup(opponentLineupForCapture(gameState, setNum), gameState.oppRoster)
-                : opponentLineupForCapture(gameState, setNum)
-            }
-            editor={restoredLive?.editor?.kind === 'opponent' ? restoredLive.editor.draft : undefined}
-            onPause={(draft) => pauseLive({ kind: 'opponent', draft })}
-            onSave={saveOppLineup}
-            onClose={() => setShowOppLineup(false)}
-          />
+          <div
+            ref={opponentDialog}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('Opponent starting lineup')}
+          >
+            <OppLineupSheet
+              key={setNum}
+              setNum={setNum}
+              roster={gameState.oppRoster}
+              current={isCurrentOpponentLineup(gameState, setNum)}
+              initial={
+                gameState.oppRoster
+                  ? usableOpponentLineup(opponentLineupForCapture(gameState, setNum), gameState.oppRoster)
+                  : opponentLineupForCapture(gameState, setNum)
+              }
+              editor={restoredLive?.editor?.kind === 'opponent' ? restoredLive.editor.draft : undefined}
+              onPause={(draft) => pauseLive({ kind: 'opponent', draft })}
+              onSave={saveOppLineup}
+              onClose={() => setShowOppLineup(false)}
+            />
+          </div>
         ))}
 
       {matchRosterAvailable && showConfig && (

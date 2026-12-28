@@ -1,8 +1,6 @@
+import { inputClass, opponentInputClass } from './shared/ui/inputStyles';
 import { t } from './i18n';
-import { inputClass } from './RosterEditor';
 import { MatchDateField } from './MatchDateField';
-
-export const opponentInputClass = inputClass.replace('focus-visible:border-primary', 'focus-visible:border-secondary');
 
 export function MatchFields({
   opponent,

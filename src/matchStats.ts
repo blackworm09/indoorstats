@@ -53,7 +53,8 @@ export function receptionAttacks(events: MatchEvent[]) {
     if (event.kind === 'point' || (event.kind === 'stat' && event.point)) rally.invalid = true;
     rallies.set(key, rally);
   });
-  return result;
+  // The mark is absent in older matches: they keep the reading above.
+  return result.filter(({ attack }) => attack.afterReception !== false);
 }
 
 // Only the saved, nominal setter on the first attack after a #/+ pass receives credit.

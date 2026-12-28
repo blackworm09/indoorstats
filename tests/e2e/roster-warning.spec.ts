@@ -77,7 +77,7 @@ for (const lang of ['en', 'de'] as const) {
     const footer = page.locator('[data-setup-actions]');
     const warning = footer.locator('[data-roster-limit-warning]');
     await expect(warning).toHaveText(lang === 'de' ? '15 eigene Spielerinnen · über 14' : '15 own players · over 14');
-    const next = footer.getByRole('button', { name: /Own starting lineup|Eigene Startaufstellung/ });
+    const next = footer.getByRole('button', { name: lang === 'de' ? 'Eigene Startsechs' : 'Own Starting 6' });
     await expectSameActionRow(warning, next);
     await page.setViewportSize({ width: 320, height: 844 });
     await expectSameActionRow(warning, next);

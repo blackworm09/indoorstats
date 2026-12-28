@@ -11,6 +11,7 @@ import {
 } from './matchPreparation';
 import { validPreparedMatch } from './preparedMatch';
 import { hasStoredMatch, storedMatchStatus, type openLocalData } from './storage';
+import type { PreparationSaves } from './setupContracts';
 import type { GameState, OppLineup, Player, SetLineup, Team } from './types';
 import type { useMatchController } from './useMatchController';
 
@@ -289,7 +290,14 @@ export function useMatchLifecycle(
     refreshMatches();
   };
 
+  const preparationSaves: PreparationSaves = {
+    onSaveOwn: confirmSetOwn,
+    onSaveOpponent: confirmSetOpponent,
+    onSaveOpponentStart: confirmOpponentStartRotation,
+  };
+
   return {
+    preparationSaves,
     matches,
     refreshMatches,
     matchExists,
@@ -308,8 +316,5 @@ export function useMatchLifecycle(
     requestDeleteCreation,
     confirmPreparedOwn,
     confirmPreparedOpponent,
-    confirmSetOwn,
-    confirmSetOpponent,
-    confirmOpponentStartRotation,
   };
 }

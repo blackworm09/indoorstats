@@ -1,3 +1,7 @@
+import { useBackdropCancel } from './useBackdropCancel';
+import { useRosterDialogFocus } from './rosterDialogFocus';
+import { responsiveBackdrop, errorPanel } from './shared/ui/overlayStyles';
+import { iconButton } from './shared/ui/buttonStyles';
 import { useLayoutEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { X } from 'lucide-react';
@@ -27,22 +31,23 @@ export function UnforcedErrorSheet({
     openedAt.current = Date.now();
   }, []);
   const own = team === 'own';
+  const dialog = useRosterDialogFocus();
+  const backdrop = useBackdropCancel(() => {
+    if (Date.now() - openedAt.current > 500) onClose();
+  });
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-150 flex items-end justify-center bg-black/70 sm:items-center"
-      data-error-sheet={team}
-      onClick={() => {
-        if (Date.now() - openedAt.current > 500) onClose();
-      }}
-    >
+    <div {...backdrop} className={responsiveBackdrop} data-error-sheet={team}>
       <motion.div
+        ref={dialog}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 40, opacity: 0 }}
         transition={{ duration: 0.15 }}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md space-y-4 rounded-t-2xl border border-line bg-surface p-5 shadow-2xl sm:rounded-2xl"
+        className={`${errorPanel} space-y-4`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -53,12 +58,7 @@ export function UnforcedErrorSheet({
             </div>
             <div className="mt-1 font-display text-xs font-semibold tracking-display text-mute">{subtitle}</div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('Close')}
-            className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-line"
-          >
+          <button type="button" onClick={onClose} aria-label={t('Close')} className={iconButton}>
             <X className="size-5" />
           </button>
         </div>

@@ -47,7 +47,7 @@ export function Bench({
               onClick={() => onPick(i.key)}
               data-bench-player={i.key}
               data-preselected={i.eligible && i.key === preselected ? '1' : undefined}
-              className={`flex min-h-11 min-w-0 items-center justify-between gap-1.5 rounded-lg px-2.5 text-left sm:px-3 ${i.eligible && i.key === preselected ? (team === 'own' ? 'border-emphasis border-primary bg-primary/10' : 'border-emphasis border-secondary bg-secondary/10') : 'border border-line'} ${active && !i.eligible ? 'opacity-30' : ''}`}
+              className={`flex min-h-control min-w-0 items-center justify-between gap-1.5 rounded-control px-2.5 text-left sm:px-3 ${i.eligible && i.key === preselected ? (team === 'own' ? 'border-emphasis border-primary bg-primary/10' : 'border-emphasis border-secondary bg-secondary/10') : 'border border-line'} ${active && !i.eligible ? 'opacity-30' : ''}`}
             >
               <span className="truncate">{i.text}</span> <span className="text-sm text-mute">{i.role}</span>
             </button>

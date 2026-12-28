@@ -1,8 +1,12 @@
+import { responsiveBackdrop, rosterPanel } from './shared/ui/overlayStyles';
+import { SetupActionBar } from './SetupActionBar';
+import { headerFrame, headerTitle, scrollContent, contentPadding } from './shared/ui/layoutStyles';
+import { buttonClass, primaryClass } from './shared/ui/buttonStyles';
 import { useState } from 'react';
 import { t } from './i18n';
 import type { OppCourt } from './opp';
 import { correctOpponentRoster, opponentNeeded } from './opponentRoster';
-import { buttonClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
+import { MatchRosterLimitNotice, RosterEditor } from './RosterEditor';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import type { GameState, OpponentRosterPlayer } from './types';
 
@@ -40,7 +44,7 @@ export function OpponentRosterSheet({
     else edit(players.filter((p) => p.id !== id));
   };
   return (
-    <div className="fixed inset-0 z-100 bg-black/80 flex items-end sm:items-center justify-center">
+    <div className={responsiveBackdrop}>
       <div
         ref={dialog}
         role="dialog"
@@ -48,14 +52,14 @@ export function OpponentRosterSheet({
         aria-labelledby="opponent-roster-title"
         tabIndex={-1}
         data-opponent-roster
-        className="bg-surface text-ink border border-line rounded-t-2xl sm:rounded-2xl max-h-[96dvh] w-full max-w-5xl flex flex-col overflow-hidden"
+        className={rosterPanel}
       >
-        <header className="shrink-0 p-4 border-b border-line">
-          <h2 id="opponent-roster-title" className="min-w-0 break-words font-display text-3xl font-bold uppercase">
+        <header className={headerFrame}>
+          <h2 id="opponent-roster-title" className={`${headerTitle} uppercase`}>
             {t('Match roster')} · <span className="text-secondary">{state.opponentName || t('Opponent')}</span>
           </h2>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className={`${scrollContent} ${contentPadding}`}>
           <RosterEditor
             players={players}
             opponent
@@ -67,33 +71,36 @@ export function OpponentRosterSheet({
             onRemove={remove}
           />
         </div>
-        <footer className="shrink-0 p-3 border-t border-line space-y-2">
-          <div className="flex items-center justify-end gap-2">
+        <SetupActionBar
+          notice={
             <div className="min-w-0 flex-1 space-y-1">
               <MatchRosterLimitNotice count={entered.length} />
               <p role="alert" className="min-w-0 flex-1 text-sm text-bad">
                 {problem && t(problem)}
               </p>
             </div>
-            {changed && (
+          }
+          secondary={
+            changed && (
               <button type="button" className={buttonClass + ' shrink-0'} onClick={onClose}>
                 {t('Cancel')}
               </button>
-            )}
-            <button
-              type="button"
-              data-opponent-roster-done
-              className={(changed ? primaryClass : buttonClass) + ' shrink-0'}
-              disabled={changed && !correctOpponentRoster(state, entered, court)}
-              onClick={() => {
-                if (!changed || onSave(entered)) onClose();
-                else setProblem('Roster not saved');
-              }}
-            >
-              {t(changed ? 'Save' : 'Done')}
-            </button>
-          </div>
-        </footer>
+            )
+          }
+        >
+          <button
+            type="button"
+            data-opponent-roster-done
+            className={(changed ? primaryClass : buttonClass) + ' shrink-0'}
+            disabled={changed && !correctOpponentRoster(state, entered, court)}
+            onClick={() => {
+              if (!changed || onSave(entered)) onClose();
+              else setProblem('Roster not saved');
+            }}
+          >
+            {t(changed ? 'Save' : 'Done')}
+          </button>
+        </SetupActionBar>
       </div>
     </div>
   );

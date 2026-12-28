@@ -1,3 +1,6 @@
+import { courtRow } from './shared/ui/courtStyles';
+import { liveLayout, contentPadding } from './shared/ui/layoutStyles';
+import { standardChoice, buttonBase, tightButton } from './shared/ui/buttonStyles';
 import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { t } from './i18n';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
@@ -227,6 +230,51 @@ const STEP_TITLE: Record<RallyStep, string> = {
   opp_attack: 'Their attack',
 };
 
+export function opponentErrorLabel(
+  target: number | 'libero',
+  oc: Pick<OppCourt, 'liberoNum' | 'nums' | 'liberoPos' | 'posSlot' | 'roles'>,
+  opponentRoster?: readonly { number: string; name: string }[],
+) {
+  const num = target === 'libero' ? oc.liberoNum : oc.nums[target];
+  const pos = target === 'libero' ? oc.liberoPos : oc.posSlot.indexOf(target) + 1;
+  const name = opponentRoster?.find((p) => p.number === num)?.name.trim();
+  return {
+    num,
+    title: `#${num || '?'}${name ? ` ${name}` : ''}`,
+    subtitle: `${target === 'libero' ? 'L' : t(oc.roles[target])}${pos ? ` · P${pos}` : ''}`,
+  };
+}
+export function previewPosition(
+  team: TeamSide,
+  pos: number,
+  players: readonly Player[],
+  display: readonly (string | null | undefined)[],
+  oc: Pick<OppCourt, 'posSlot' | 'liberoPos' | 'liberoNum' | 'nums' | 'roles'>,
+) {
+  if (team === 'own') {
+    const p = players.find((player) => player.id === display[pos - 1]);
+    return {
+      label: p?.number || p?.name || '\u2013',
+      role: p && t(ROLE_SHORT[p.role]),
+      libero: p?.role === 'libero',
+      isNumber: !!p?.number,
+    };
+  }
+  if (oc.liberoPos === pos) return { label: oc.liberoNum || 'L', role: 'L', libero: true, isNumber: true };
+  const slot = oc.posSlot[pos - 1];
+  return { label: oc.nums[slot] || '\u2013', role: oc.roles[slot] && t(oc.roles[slot]), libero: false, isNumber: true };
+}
+
+function courtRowKey(row: readonly number[]) {
+  return row.includes(3) ? 'front' : 'back';
+}
+function suggestLibero(events: readonly MatchEvent[], set: number, kind: 'libero' | 'oppLibero') {
+  return !events.some((e) => e.set === set && e.kind === kind);
+}
+function teamRosterAction(team: TeamSide, hasOpponentRoster: boolean, open?: (team: TeamSide) => void) {
+  return open && (team === 'own' || hasOpponentRoster) ? () => open(team) : undefined;
+}
+
 export default function RallyView({
   gameState,
   setPending,
@@ -372,15 +420,8 @@ export default function RallyView({
     });
   };
   const holdOpponent = (target: number | 'libero') => {
-    const num = target === 'libero' ? oc.liberoNum : oc.nums[target];
-    const pos = target === 'libero' ? oc.liberoPos : oc.posSlot.indexOf(target) + 1;
-    const name = opponentRoster?.find((p) => p.number === num)?.name.trim();
-    setErrorFor({
-      team: 'opponent',
-      title: `#${num || '?'}${name ? ` ${name}` : ''}`,
-      subtitle: `${target === 'libero' ? 'L' : t(oc.roles[target])}${pos ? ` · P${pos}` : ''}`,
-      action: { kind: 'theirUnforcedError', num },
-    });
+    const { num, title, subtitle } = opponentErrorLabel(target, oc, opponentRoster);
+    setErrorFor({ team: 'opponent', title, subtitle, action: { kind: 'theirUnforcedError', num } });
   };
 
   // Opponent changes, shared by the sheets on the court and the team sheet
@@ -449,10 +490,14 @@ export default function RallyView({
   const needsPick =
     !!rally && (rally.step === 'our_serve' || rally.step === 'opp_serve' || rally.step === 'our_attack');
 
+  const subOpen = typeof oppSubFor === 'number' && !opponentRoster;
+  const overlayOpen = [errorFor && rally, oppLibOpen, subOpen].some(Boolean);
+  const courtInert = !!teamView || overlayOpen;
   return (
-    <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,47fr)_minmax(0,53fr)]">
+    <div className={liveLayout}>
       {/* LEFT: point history, alerts and stats */}
       <LiveScoutingSidebar
+        inert={courtInert}
         gameState={gameState}
         setNum={setNum}
         rotation={court.rotation}
@@ -464,12 +509,13 @@ export default function RallyView({
       <section
         role="presentation"
         data-live-court
+        inert={courtInert}
         onClick={(event) => {
           if (!(event.target as Element).closest('[data-rotation-controls]')) setRotationPreview(null);
         }}
-        className={`order-1 lg:order-2 shrink-0 lg:shrink flex flex-col lg:min-h-0 gap-3 p-4 lg:px-5 lg:py-4 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary'}`}
+        className={`${contentPadding} order-1 lg:order-2 shrink-0 lg:shrink flex min-w-0 flex-col lg:min-h-0 lg:overflow-y-auto gap-3 border-t-[3px] ${own ? 'border-t-primary' : 'border-t-secondary'}`}
       >
-        <div data-rotation-controls className="grid grid-cols-2 gap-2 sm:gap-4">
+        <div data-rotation-controls className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 sm:gap-4">
           <CourtBar
             team="own"
             rotation={court.rotation ? `R${court.rotation}` : t('Lineup')}
@@ -514,29 +560,15 @@ export default function RallyView({
             ) : (
               <div className="space-y-2.5">
                 {COURT_LAYOUT.map((row, r) => (
-                  <div
-                    key={row.includes(3) ? 'front' : 'back'}
-                    className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}
-                  >
+                  <div key={courtRowKey(row)} className={courtRow(r)}>
                     {row.map((pos) => {
-                      const player =
-                        rotationPreview === 'own'
-                          ? gameState.players.find((p) => p.id === court.display[pos - 1])
-                          : undefined;
-                      const opponentSlot = oc.posSlot[pos - 1];
-                      const libero = rotationPreview === 'own' ? player?.role === 'libero' : oc.liberoPos === pos;
-                      const label =
-                        rotationPreview === 'own'
-                          ? player?.number || player?.name || '–'
-                          : libero
-                            ? oc.liberoNum || 'L'
-                            : oc.nums[opponentSlot] || '–';
-                      const role =
-                        rotationPreview === 'own'
-                          ? player && t(ROLE_SHORT[player.role])
-                          : libero
-                            ? 'L'
-                            : oc.roles[opponentSlot] && t(oc.roles[opponentSlot]);
+                      const { label, role, libero, isNumber } = previewPosition(
+                        rotationPreview,
+                        pos,
+                        gameState.players,
+                        court.display,
+                        oc,
+                      );
                       return (
                         <div
                           key={pos}
@@ -553,7 +585,7 @@ export default function RallyView({
                             team={rotationPreview}
                             pos={pos}
                             main={label}
-                            isNumber={Boolean(rotationPreview === 'opponent' || player?.number)}
+                            isNumber={isNumber}
                             playerRole={role || null}
                             selected={false}
                           />
@@ -613,10 +645,7 @@ export default function RallyView({
               <>
                 <div className="space-y-2.5">
                   {ownLayout.map((row, r) => (
-                    <div
-                      key={row.includes(3) ? 'front' : 'back'}
-                      className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}
-                    >
+                    <div key={courtRowKey(row)} className={courtRow(r)}>
                       {row.map((pos) => {
                         const id = court.display[pos - 1];
                         const i = gameState.players.findIndex((p) => p.id === id);
@@ -689,7 +718,7 @@ export default function RallyView({
                     onClick={onBack}
                     disabled={!canBack}
                     data-back
-                    className="h-8 px-3 mr-1 rounded-md border-emphasis border-ink text-ink font-display font-bold text-xs tracking-widest uppercase disabled:opacity-25 disabled:border-line disabled:text-mute"
+                    className={`${standardChoice} mr-1 border-ink text-ink disabled:border-line disabled:text-mute`}
                   >
                     ← {t('Back')}
                   </button>
@@ -730,13 +759,13 @@ export default function RallyView({
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     onClick={theirFault}
-                    className="h-11 rounded-lg border border-line font-display font-bold tracking-label uppercase text-sm px-1 leading-tight"
+                    className={`${tightButton} tracking-label px-1 leading-tight wrap-anywhere`}
                   >
                     {t('Their fault')}
                   </button>
                   <button
                     onClick={ourFault}
-                    className="h-11 rounded-lg border border-line font-display font-bold tracking-label uppercase text-sm px-1 leading-tight"
+                    className={`${tightButton} tracking-label px-1 leading-tight wrap-anywhere`}
                   >
                     {t('Our fault')}
                   </button>
@@ -745,7 +774,7 @@ export default function RallyView({
                       <button
                         onClick={freeball}
                         data-freeball
-                        className={`w-full h-11 rounded-lg border-emphasis font-display font-bold tracking-widest uppercase text-sm ${rally.step === 'our_attack' ? 'border-primary text-primary' : 'border-secondary text-secondary'}`}
+                        className={`${buttonBase} w-full min-h-control border-emphasis tracking-widest text-sm wrap-anywhere ${rally.step === 'our_attack' ? 'border-primary text-primary' : 'border-secondary text-secondary'}`}
                       >
                         {t('Freeball')}
                       </button>
@@ -768,7 +797,7 @@ export default function RallyView({
                       disabled={!selected}
                       data-code="="
                       data-serve-error
-                      className="h-11 rounded-lg border-emphasis border-[#C81E4E] text-[#FDA4AF] font-display font-bold tracking-label uppercase text-sm px-1 leading-tight disabled:opacity-30"
+                      className={`${buttonBase} min-h-control border-emphasis border-[#C81E4E] text-[#FDA4AF] tracking-label text-sm px-1 leading-tight wrap-anywhere`}
                     >
                       {t('Service error')}
                     </button>
@@ -776,7 +805,7 @@ export default function RallyView({
                     <button
                       onClick={theirServiceError}
                       data-their-serve-error
-                      className="h-11 rounded-lg border-emphasis border-secondary text-secondary font-display font-bold tracking-label uppercase text-sm px-1 leading-tight"
+                      className={`${buttonBase} min-h-control border-emphasis border-secondary text-secondary tracking-label text-sm px-1 leading-tight wrap-anywhere`}
                     >
                       {t('Service error')}
                     </button>
@@ -789,41 +818,42 @@ export default function RallyView({
           </>
         )}
       </section>
-
       {teamView && onTeamView && (
-        <LiveTeamSheet
-          key={teamView}
-          team={teamView}
-          onClose={() => onTeamView(null)}
-          onRoster={onTeamRoster && (teamView === 'own' || opponentRoster) ? () => onTeamRoster(teamView) : undefined}
-          court={court}
-          players={gameState.players}
-          roster={roster}
-          used={used}
-          limit={gameState.subLimit}
-          rallyRunning={rallyRunning}
-          legalFor={legalFor}
-          onSub={onSub}
-          onLibero={onLibero}
-          returnFor={returning}
-          legalOpp={legalOpp}
-          usedLiberos={usedLiberos(gameState, setNum)}
-          onFix={onFixLineup}
-          suggestLibero={!gameState.events.some((e) => e.set === setNum && e.kind === 'libero')}
-          suggestOppLibero={!gameState.events.some((e) => e.set === setNum && e.kind === 'oppLibero')}
-          oppOn={oppOn}
-          oc={oc}
-          oppRoster={opponentRoster}
-          onOppPick={changeOpponent}
-          onOppNumber={changeOpponentNumber}
-          onOppLibero={changeOpponentLibero}
-          onOppLiberoNumber={() => setOppLibOpen(true)}
-          oppUsedLiberos={usedOpponentLiberos(gameState, setNum)}
-          onOppFix={onFixOpponentLineup}
-          light={{ rotation: light.rotation, onRotation: onOpponentRotation, doubleSwitch }}
-        />
+        <div className="contents" inert={overlayOpen}>
+          <LiveTeamSheet
+            key={teamView}
+            team={teamView}
+            onClose={() => onTeamView(null)}
+            onRoster={teamRosterAction(teamView, !!opponentRoster, onTeamRoster)}
+            court={court}
+            players={gameState.players}
+            roster={roster}
+            used={used}
+            limit={gameState.subLimit}
+            rallyRunning={rallyRunning}
+            legalFor={legalFor}
+            onSub={onSub}
+            onLibero={onLibero}
+            returnFor={returning}
+            legalOpp={legalOpp}
+            usedLiberos={usedLiberos(gameState, setNum)}
+            onFix={onFixLineup}
+            suggestLibero={suggestLibero(gameState.events, setNum, 'libero')}
+            suggestOppLibero={suggestLibero(gameState.events, setNum, 'oppLibero')}
+            oppOn={oppOn}
+            oc={oc}
+            oppRoster={opponentRoster}
+            onOppPick={changeOpponent}
+            onOppNumber={changeOpponentNumber}
+            onOppLibero={changeOpponentLibero}
+            onOppLiberoNumber={() => setOppLibOpen(true)}
+            oppUsedLiberos={usedOpponentLiberos(gameState, setNum)}
+            onOppFix={onFixOpponentLineup}
+            light={{ rotation: light.rotation, onRotation: onOpponentRotation, doubleSwitch }}
+          />
+        </div>
       )}
-      {typeof oppSubFor === 'number' && !opponentRoster && (
+      {subOpen && (
         <OppSubSheet
           c={oc}
           slot={oppSubFor}
@@ -889,23 +919,30 @@ function Scale<C extends RatingCode>({
   disabled: boolean;
   onPick: (c: C) => void;
 }) {
+  // Keep the five positions stable for both teams. Block and recycle need the widest labels.
+  // Size the grid cells so the touch minimum cannot move the Info target onto the rating center.
   return (
-    <div className={`grid gap-2 ${cols === 3 ? 'grid-cols-3' : 'grid-cols-5'}`}>
+    <div
+      className={`grid gap-2 max-[440px]:gap-x-1 ${cols === 3 ? 'grid-cols-3' : 'grid-cols-5 max-[440px]:-mx-2 max-[440px]:grid-cols-rating'}`}
+    >
       {items.map((it) => {
         const light = it.tone === 'poor' || it.tone === 'neu' || it.tone === 'top';
         return (
-          <div key={it.code} className="relative">
+          <div
+            key={it.code}
+            className={`relative min-w-0 ${cols === 3 ? 'min-h-20 lg:min-h-court-tile-lg xl:min-h-28' : 'min-h-24 lg:min-h-28 xl:min-h-32'}`}
+          >
             <button
               onClick={() => onPick(it.code)}
               disabled={disabled}
               data-code={it.dataCode ?? it.code}
-              className={`w-full ${cols === 3 ? 'h-20 lg:h-[88px] xl:h-28' : 'h-24 lg:h-28 xl:h-32'} rounded-xl flex flex-col items-center justify-center gap-1.5 transition-transform active:scale-95 disabled:opacity-30 ${TONE_CLASS[it.tone]} ${TONE_BORDER[it.tone]}`}
+              className={`w-full h-full rounded-xl flex flex-col items-center justify-center gap-1.5 transition-transform active:scale-95 disabled:opacity-30 ${TONE_CLASS[it.tone]} ${TONE_BORDER[it.tone]}`}
             >
               <span className={`font-display font-bold leading-[0.9] ${cols === 3 ? 'text-5xl' : 'text-[44px]'}`}>
                 {it.sym}
               </span>
               <span
-                className={`font-display font-bold uppercase text-center leading-tight px-1 ${cols === 3 ? 'text-[15px] tracking-display' : 'text-[12px] lg:text-detail tracking-[0.02em]'}`}
+                className={`font-display font-bold uppercase text-center leading-tight max-w-full wrap-anywhere max-[440px]:tracking-normal min-[440px]:px-1 ${cols === 3 ? 'text-sm min-[440px]:text-[15px] min-[440px]:tracking-display' : 'text-xs max-[360px]:text-caption max-[360px]:tracking-tight! lg:text-detail min-[440px]:tracking-[0.02em]'}`}
               >
                 {t(it.label)}
               </span>

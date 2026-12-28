@@ -62,7 +62,11 @@ export function pointCause(event: PointEvent | StatEvent): PointCause | undefine
 
 // Why: Derive the strip from saved events so Back, Undo and Redo follow the set.
 // Refs: IDS-98
-export function recentSetHistory(events: readonly MatchEvent[], set: number): (HistoryPoint | HistoryTimeout)[] {
+export function recentSetHistory(
+  events: readonly MatchEvent[],
+  set: number,
+  limit = 10,
+): (HistoryPoint | HistoryTimeout)[] {
   const entries: (HistoryPoint | HistoryTimeout)[] = [];
   let pointCount = 0;
   for (let i = events.length - 1; i >= 0; i--) {
@@ -76,7 +80,7 @@ export function recentSetHistory(events: readonly MatchEvent[], set: number): (H
     if (event.kind === 'point' && event.manual) continue;
     const team = event.kind === 'point' ? event.team : event.point;
     if (!team) continue;
-    if (pointCount === 10) break;
+    if (pointCount === limit) break;
     entries.push({ kind: 'point', id: event.id, team, cause: pointCause(event) });
     pointCount++;
   }

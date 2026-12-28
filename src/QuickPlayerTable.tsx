@@ -1,3 +1,4 @@
+import { compactMetric, tableRow } from './shared/ui/statisticsStyles';
 import type { ReactNode } from 'react';
 import { formatPercent as pct } from './shared/ui/formatPercent';
 import { N_MIN, type EffLine } from './alerts';
@@ -6,14 +7,14 @@ import { t } from './i18n';
 import type { GameState, Player } from './types';
 
 // IDS-162: shared by Quick Analysis and the set preparation, so both show the same figures.
-export const share = (count: number, total: number) => (total ? count / total : null);
+const share = (count: number, total: number) => (total ? count / total : null);
 const tone = (value: number | null) => (value === null || value === 0 ? '' : value < 0 ? 'text-bad' : 'text-good');
-export const attackTone = (line?: EffLine) => {
+const attackTone = (line?: EffLine) => {
   if (!line || line.eff === null) return 'text-mute';
   const value = line.eff;
   return `${value >= 0.25 ? 'text-good' : value < 0 ? 'text-bad' : ''} ${line.att < N_MIN ? 'opacity-55' : ''}`;
 };
-export const caption = 'font-display text-sm font-bold tracking-label-wide uppercase';
+const caption = 'font-display text-sm font-bold tracking-label-wide uppercase';
 export const groupHeading = 'font-display text-base font-bold tracking-label-wide uppercase';
 const playerGrid = '@2xl:grid-cols-[minmax(7rem,2fr)_repeat(10,minmax(0,1fr))] @2xl:gap-x-3';
 const playerDivider =
@@ -40,7 +41,7 @@ function PlayerCells({ group, cells }: { group: (typeof groups)[number]; cells: 
           <div
             role="cell"
             key={column}
-            className={`min-w-0 px-1 text-center font-display text-lg tabular-nums ${i === 0 ? playerDivider : ''} ${color ?? ''}`}
+            className={`min-w-0 px-1 @2xl:@max-3xl:px-0 text-center ${compactMetric} ${i === 0 ? playerDivider : ''} ${color ?? ''}`}
           >
             <div className={`${caption} ${columnTone(column)} @2xl:hidden`}>{t(column)}</div>
             {value}
@@ -52,15 +53,20 @@ function PlayerCells({ group, cells }: { group: (typeof groups)[number]; cells: 
   );
 }
 
-function PlayerIdentity({ number, name }: { number: string; name: string }) {
+type OnPlayer = (id: string) => void;
+type IdentityProps = { id?: string; number: string; name: string; onPlayer?: OnPlayer };
+function PlayerIdentity({ id, number, name, onPlayer }: IdentityProps) {
+  const onClick = id && onPlayer ? () => onPlayer(id) : undefined;
+  const Tag = onClick ? 'button' : 'span';
   return (
-    <span
-      className="inline-grid max-w-full grid-cols-[minmax(3ch,auto)_minmax(0,1fr)] items-baseline gap-2"
+    <Tag
+      {...(onClick && { type: 'button', onClick })}
+      className={`inline-grid max-w-full grid-cols-[minmax(3ch,auto)_minmax(0,1fr)] items-baseline gap-2 ${onClick ? 'text-left uppercase' : ''}`}
       title={[number && `#${number}`, name].filter(Boolean).join(' ')}
     >
       <span className="font-display font-bold tabular-nums text-primary">{number && `#${number}`}</span>
       <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
-    </span>
+    </Tag>
   );
 }
 
@@ -81,6 +87,8 @@ type PlayerTableProps = {
   serves: ReturnType<typeof serveRows>;
   setters: ReturnType<typeof setterRows>;
   balance: ReturnType<typeof winLoss>;
+  onPlayer?: OnPlayer;
+  notes?: boolean; // IDS-213: Quick shows the full list and keeps the explanation for screen readers only
 };
 
 export function SetterEfficiency({ gameState, setters }: Pick<PlayerTableProps, 'gameState' | 'setters'>) {
@@ -110,7 +118,16 @@ export function SetterEfficiency({ gameState, setters }: Pick<PlayerTableProps, 
   );
 }
 
-export function PlayerTable({ gameState, attacks, passes, serves, setters, balance }: PlayerTableProps) {
+export function PlayerTable({
+  gameState,
+  attacks,
+  passes,
+  serves,
+  setters,
+  balance,
+  onPlayer,
+  notes = true,
+}: PlayerTableProps) {
   const players = gameState.players.flatMap((player, index) => {
     const a = attacks.find((row) => row.id === player.id);
     const p = passes.find((row) => row.id === player.id);
@@ -123,7 +140,12 @@ export function PlayerTable({ gameState, attacks, passes, serves, setters, balan
   return (
     <>
       {players.length ? (
-        <div role="region" className="max-h-144 overflow-y-auto" tabIndex={0} aria-label={t('Players')}>
+        <div
+          role="region"
+          className={notes ? 'max-h-144 overflow-y-auto' : ''}
+          tabIndex={notes ? 0 : undefined}
+          aria-label={t('Players')}
+        >
           <div role="table" aria-label={t('Players')}>
             <div role="rowgroup" className="sticky top-0 z-10 hidden bg-background @2xl:block">
               <div role="row" className={`grid ${playerGrid} text-center`}>
@@ -163,21 +185,21 @@ export function PlayerTable({ gameState, attacks, passes, serves, setters, balan
                 )}
               </div>
             </div>
-            <div role="rowgroup" className="divide-y divide-ink/25">
+            <div role="rowgroup">
               {players.map(({ id, name, number, a, p, s }) => (
                 <div
                   role="row"
                   key={id}
-                  className={`grid grid-cols-2 items-start gap-y-2 py-2 @2xl:items-stretch @2xl:gap-y-0 @2xl:py-1 ${playerGrid}`}
+                  className={`grid grid-cols-2 items-start gap-y-2 py-2 ${tableRow} @2xl:items-stretch @2xl:gap-y-0 @2xl:py-1 ${playerGrid}`}
                 >
                   <span role="rowheader" className="min-w-0 font-display text-lg font-bold uppercase">
-                    <PlayerIdentity number={number} name={name} />
+                    <PlayerIdentity number={number} name={name} id={id} onPlayer={onPlayer} />
                   </span>
                   <div role="cell" className="text-right @2xl:text-center" aria-describedby="quick-action-balance">
                     <span className={`${caption} mr-2 text-mute @2xl:hidden`}>W–L</span>
                     <span
                       data-wl={balance[id] ?? 0}
-                      className={`font-display text-lg font-bold tabular-nums ${tone(balance[id] ?? null) || 'text-mute'}`}
+                      className={`${compactMetric} ${tone(balance[id] ?? null) || 'text-mute'}`}
                     >
                       {balance[id] > 0 ? `+${balance[id]}` : balance[id] < 0 ? `−${-balance[id]}` : '±0'}
                     </span>
@@ -228,7 +250,7 @@ export function PlayerTable({ gameState, attacks, passes, serves, setters, balan
       ) : (
         <p className="text-sm text-mute">–</p>
       )}
-      <div className="space-y-1 text-sm text-mute">
+      <div className={notes ? 'space-y-1 text-sm text-mute' : 'sr-only'}>
         <p id="quick-action-balance">
           W–L · {t('Action balance: kills and aces minus direct errors and blocked attacks.')}
         </p>

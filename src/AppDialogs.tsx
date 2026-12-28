@@ -1,8 +1,11 @@
+import { ActionRow } from './SetupActionBar';
+import { useRosterDialogFocus } from './rosterDialogFocus';
+import { confirmBackdropClass, compactDialog, dialogBackdrop } from './shared/ui/overlayStyles';
+import { buttonClass, primaryClass } from './shared/ui/buttonStyles';
 import type { Ref } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { t, type Lang } from './i18n';
-import { buttonClass, primaryClass } from './RosterEditor';
-import type { useBackdropCancel } from './useBackdropCancel';
+import { useBackdropCancel } from './useBackdropCancel';
 import type { MatchConfirmation } from './useMatchLifecycle';
 
 export function ConfirmDialog({
@@ -21,7 +24,7 @@ export function ConfirmDialog({
   return (
     <AnimatePresence>
       {confirmState && (
-        <div {...confirmBackdrop} className="fixed inset-0 z-300 flex items-center justify-center p-6 bg-black/80">
+        <div {...confirmBackdrop} className={confirmBackdropClass}>
           <motion.div
             ref={confirmDialog}
             role="dialog"
@@ -34,27 +37,24 @@ export function ConfirmDialog({
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            className="bg-surface border border-line p-6 rounded-2xl w-full max-w-sm space-y-5"
+            className={`${compactDialog} space-y-5`}
           >
             <p id="app-confirm-message" className="text-base wrap-anywhere">
               {confirmState.message}
             </p>
-            <div className="flex gap-2">
-              {confirmState.confirmLabel !== 'OK' && (
-                <button
-                  onClick={cancelConfirm}
-                  className="flex-1 h-12 border border-line font-display font-bold uppercase text-sm tracking-widest rounded-lg"
-                >
-                  {t('Cancel')}
-                </button>
-              )}
-              <button
-                onClick={() => onConfirm(confirmState)}
-                className="flex-1 h-12 bg-ink text-background font-display font-bold uppercase text-sm tracking-widest rounded-lg"
-              >
+            <ActionRow
+              secondary={
+                confirmState.confirmLabel !== 'OK' && (
+                  <button onClick={cancelConfirm} className={`${buttonClass} flex-1`}>
+                    {t('Cancel')}
+                  </button>
+                )
+              }
+            >
+              <button onClick={() => onConfirm(confirmState)} className={`${primaryClass} flex-1`}>
                 {confirmState.confirmLabel}
               </button>
-            </div>
+            </ActionRow>
           </motion.div>
         </div>
       )}
@@ -71,13 +71,17 @@ export function SettingsDialog({
   changeLang: (lang: Lang) => void;
   onClose: () => void;
 }) {
+  const dialog = useRosterDialogFocus();
+  const backdrop = useBackdropCancel(onClose);
   return (
-    <div className="fixed inset-0 z-100 bg-black/80 grid place-items-center p-5">
+    <div {...backdrop} className={dialogBackdrop}>
       <div
+        ref={dialog}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={t('Settings')}
-        className="bg-surface text-ink border border-line rounded-xl p-5 space-y-3 w-full max-w-sm"
+        className={`${compactDialog} space-y-3`}
       >
         <h2 className="font-display text-2xl font-bold uppercase">{t('Settings')}</h2>
         <div className="flex gap-2" role="group" aria-label={t('Language')}>
@@ -92,9 +96,11 @@ export function SettingsDialog({
             </button>
           ))}
         </div>
-        <button onClick={onClose} className={buttonClass}>
-          {t('Done')}
-        </button>
+        <ActionRow>
+          <button onClick={onClose} className={buttonClass}>
+            {t('Done')}
+          </button>
+        </ActionRow>
       </div>
     </div>
   );

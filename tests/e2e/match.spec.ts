@@ -9,22 +9,28 @@ test('creates a match and confirms six starters through the setup UI', async ({ 
   ]);
   await page.locator('[data-new-match]').click();
   await page.locator('[data-setup-opp]').fill('Synthetic opponent');
-  await page.locator('[data-setup-go]').click();
+  await page.locator('footer [data-action-slot="primary"] [data-setup-go]').click();
   await page
     .locator('[data-setup-actions]')
     .getByRole('button', { name: /Own starting lineup/ })
     .click();
-  if (await page.locator('[data-set-preparation]').isVisible()) {
-    await page.locator('[data-preparation-next="own"]').click();
-  }
-  await expect(page.locator('[data-own-lineup]')).toBeVisible();
-  for (let position = 1; position <= 6; position++) {
-    await page.locator('[data-own-lineup] button[data-pos="' + position + '"]').click();
-    await page.getByRole('button', { name: new RegExp('^#' + position + ' ') }).click();
-  }
-  await page.locator('[data-lineup-go]').click();
-  if (await page.locator('[data-set-preparation]').isVisible())
-    await page.locator('[data-preparation-next="start"]').click();
+  // Straight to our lineup with P1 open, no overview in between. Back leads to the roster and nothing is lost.
+  const card = (name: string) => page.locator('[data-lineup-player-card]').filter({ hasText: name });
+  await expect(page.locator('[data-first-lineup="own"]')).toBeVisible();
+  await card('A').first().click();
+  await page.locator('[data-screen-back]').click();
+  await expect(page.locator('[data-setup]')).toBeVisible();
+  await page
+    .locator('[data-setup-actions]')
+    .getByRole('button', { name: /Own starting lineup/ })
+    .click();
+  await expect(page.locator('[data-lineup-pos="1"]')).toContainText('A');
+  await expect(page.locator('[data-start-set]')).toHaveCount(0);
+  for (const name of ['B', 'C', 'D', 'E', 'F'])
+    await page.getByRole('button', { name: new RegExp(`^#\\d ${name}`) }).click();
+  await page.locator('[data-lineup-confirm]').click();
+  await expect(page.locator('[data-opponent-rotation]')).toBeVisible();
+  await page.locator('[data-start-set]').click();
   await page.getByRole('button', { name: 'We serve', exact: true }).click();
   await expectScore(page, 0, 0);
   await expect.poll(async () => (await savedMatch(page)).lineups[1].positions).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
@@ -92,10 +98,16 @@ test('finishes a set and opens the next-set preparation', async ({ isolatedPage:
   await expectScore(page, 24, 20);
   await page.locator('[data-their-serve-error]').click();
   await expectScore(page, 25, 20);
-  await page.locator('[data-set-end-confirm]').click();
+  const actions = page.locator('[data-action-row]:has([data-set-end-confirm]) button');
+  await expect(actions).toHaveCount(2);
+  await expect
+    .poll(() => actions.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height)))
+    .toEqual([56, 56]);
+  await page.locator('[data-action-slot="primary"] [data-set-end-confirm]').click();
   await expect.poll(async () => (await savedMatch(page)).setHistory).toEqual([{ own: 25, opponent: 20 }]);
-  await page.locator('[data-next-set]').click();
-  await expect(page.locator('[data-own-lineup], [data-set-preparation]')).toBeVisible();
+  await expect(page.locator('[data-set-break="break"]')).toBeVisible();
+  await page.locator('[data-break-tab="lineup"]').click();
+  await expect(page.locator('[data-lineup-team="own"]')).toBeVisible();
 });
 
 test('opens analysis and downloads a synthetic CSV report', async ({ isolatedPage: page }) => {

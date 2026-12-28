@@ -1,7 +1,10 @@
+import { scrollContent } from './shared/ui/layoutStyles';
+import { neutralInput } from './shared/ui/inputStyles';
 import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { matchIdentity } from './matchIdentity';
 import QuickAnalysisView from './QuickAnalysisView';
 import ReportView from './ReportView';
+import type { DetailTarget, OpenDetail } from './features/detail/detailTarget';
 import { t } from './i18n';
 import { storedMatchStatus } from './storage';
 import type { GameState } from './types';
@@ -26,6 +29,8 @@ export function MatchAnalysis({
   handleExport,
   deleteMatch,
   newMatch,
+  showDetail,
+  detailTarget,
 }: Pick<
   Resume,
   | 'preparationStep'
@@ -42,6 +47,8 @@ export function MatchAnalysis({
     viewedState: GameState;
     handleExport: (state: GameState) => void;
     deleteMatch: (id: string) => void;
+    showDetail: OpenDetail;
+    detailTarget?: DetailTarget;
   }) {
   const reportSelector =
     matches.length > 0 ? (
@@ -49,7 +56,7 @@ export function MatchAnalysis({
         value={reportMatchId ?? ''}
         onChange={(e) => selectReportMatch(e.target.value || null)}
         aria-label={t('Match')}
-        className="h-10 max-w-full bg-card border border-line rounded-lg px-3 font-display font-bold uppercase tracking-label text-sm outline-none focus:border-ink"
+        className={`${neutralInput} max-w-full font-display font-bold uppercase tracking-label text-sm`}
       >
         <option value="" disabled={!!preparationStep}>
           {t('This match')}
@@ -71,14 +78,15 @@ export function MatchAnalysis({
     ) : null;
   return (
     <div className="min-h-0 flex-1 flex flex-col bg-background">
-      <div key={analysisMode} className="min-h-0 flex-1 overflow-y-auto">
+      <div key={analysisMode} className={scrollContent}>
         {analysisMode === 'quick' ? (
           <QuickAnalysisView
             gameState={viewedState}
             setFilter={analysisSet}
             onSetFilter={setAnalysisSet}
             selector={reportSelector}
-            completedSet={betweenSets && !reportMatchId ? gameState.setHistory.length : null}
+            live={!reportMatchId && !betweenSets}
+            onDetail={showDetail}
           />
         ) : (
           <ReportView
@@ -90,6 +98,7 @@ export function MatchAnalysis({
             resetDisabled={lifecycleBlocked}
             past={!!reportMatchId}
             selector={reportSelector}
+            target={detailTarget}
           />
         )}
       </div>

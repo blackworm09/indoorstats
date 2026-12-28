@@ -88,6 +88,7 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
         onPrepare: () => true,
         onSaveOwn: () => true,
         onSaveOpponent: () => true,
+        onSaveOpponentRoster: () => true,
         onClose: () => {},
       }),
     );
@@ -95,7 +96,7 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
     expect(html).toContain('data-team-select="own" data-selected="true"');
     expect(html).toContain('<option value="default-own" selected="">Same name (1)</option>');
     expect(html).toContain('<option value="saved-opponent">Same name (2)</option>');
-    expect(html).toContain('Next · Own match roster · Same name');
+    expect(html).toContain('Own match roster · Same name');
     expect(html.match(/data-setup-opp/g)).toHaveLength(1);
     expect(html.match(/<select/g)).toHaveLength(1);
     expect(html).toContain('data-match-date-trigger="true"');
@@ -103,10 +104,14 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
     expect(html).toContain('type="checkbox"');
     expect(html).not.toContain('checked=""');
     expect(html.match(/aria-label="Cancel"/g)).toHaveLength(1);
-    expect(html.match(/<footer[^]*?<\/footer>/)?.[0]).not.toMatch(/Cancel|Back/);
+    const footer = html.match(/<footer[^]*?<\/footer>/)?.[0];
+    expect(footer).toMatch(
+      /data-action-slot="secondary"[^]*?aria-label="Cancel"[^]*?data-action-slot="primary"[^]*?data-setup-go/,
+    );
+    expect(footer).not.toContain('Back');
   });
 
-  it('restores a defence-only libero draft and puts Clear all beside the close button in setup', () => {
+  it('restores a defence-only libero draft and keeps Clear all with the court and Cancel in the footer in setup', () => {
     const players = pool.map((p, index) => (index === 1 ? { ...p, role: 'libero' as const } : p));
     const initial = {
       ...emptyStartingLineup(),
@@ -135,7 +140,10 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
       }),
     );
     expect(html).toMatch(/data-libero-pick="source-1"[^]*?Defence<\/span>/);
-    expect(html).toMatch(/data-lineup-clear-all[^]*?Clear all<\/button><button[^>]*aria-label="Cancel"/);
+    expect(html).toMatch(/<section[^]*?data-lineup-clear-all[^]*?<\/section>[^]*?<footer/);
+    expect(html.match(/<footer[^]*?<\/footer>/)?.[0]).toMatch(
+      /data-action-slot="secondary"[^]*?<button[^>]*aria-label="Cancel"[^]*?data-action-slot="primary"[^]*?data-lineup-go/,
+    );
     expect(html).toMatch(/<button[^>]* disabled=""[^>]*data-lineup-go/);
   });
 
@@ -177,6 +185,7 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
         onPrepare: () => true,
         onSaveOwn: () => true,
         onSaveOpponent: () => true,
+        onSaveOpponentRoster: () => true,
         onClose: () => {},
       }),
     );
@@ -198,11 +207,12 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
         onPrepare: () => true,
         onSaveOwn: () => true,
         onSaveOpponent: () => true,
+        onSaveOpponentRoster: () => true,
         onClose: () => {},
       }),
     );
     const footer = html.match(/<footer[^]*?<\/footer>/)?.[0] ?? '';
-    expect(footer).toMatch(/<button(?=[^>]*disabled="")[^>]*>[^]*?Next · Own starting lineup · /);
+    expect(footer).toMatch(/<button(?=[^>]*disabled="")[^>]*>[^]*?Own starting lineup · /);
   });
 
   it('keeps the selected team name field pinned while its roster scrolls', () => {
@@ -247,11 +257,11 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
       render({ ...emptyOpponentDraft(), roster: pool.slice(0, count) }),
     ]) {
       expect(html).toMatch(/<button(?![^>]* disabled="")[^>]*data-roster-add[^>]*>/);
-      expect(html).toMatch(/<button(?![^>]* disabled="")[^>]*>Next/);
+      expect(html).toMatch(/<button(?![^>]* disabled="")[^>]*><svg[^>]*lucide-chevron-right/);
       expect(html).not.toContain('Select at most 14 players.');
       if (count > 14) {
         expect(html).toContain(`${count} opponent players · over 14`);
-        expect(html.indexOf('over 14')).toBeLessThan(html.indexOf('Next'));
+        expect(html.indexOf('over 14')).toBeLessThan(html.indexOf('lucide-chevron-right'));
       } else {
         expect(html).not.toContain('over 14');
       }
@@ -365,12 +375,10 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
     const after = render(next);
     const rows = (html: string) => Array.from(html.matchAll(/data-roster-row="([^"]+)"/g), (match) => match[1]);
     expect(after).toContain('3/5');
-    expect(after).toMatch(
-      /<span[^>]*>Next · Own starting lineup · Synthetic own team<\/span><svg[^>]*lucide-chevron-right/,
-    );
-    expect(after).toMatch(/lucide-chevron-left[^]*?<span[^>]*>Back · Own match roster · Synthetic own team<\/span>/);
+    expect(after).toMatch(/lucide-chevron-right[^]*?<span[^>]*>Own starting lineup · Synthetic own team<\/span>/);
+    expect(after).toMatch(/lucide-chevron-left[^]*?<span[^>]*>Own match roster · Synthetic own team<\/span>/);
     expect(after).toContain('Synthetic opponent');
-    expect(after).toContain('Next · Own starting lineup · Synthetic own team');
+    expect(after).toContain('Own starting lineup · Synthetic own team');
     expect(rows(initial)).toEqual(draft.roster.map((p) => p.id).reverse());
     expect(rows(after)).toEqual(rows(initial));
     expect(initial.match(/checked=""/g)).toHaveLength(18);
@@ -378,9 +386,11 @@ describe('IDS-133 / IDS-134 match setup and opponent draft', () => {
     expect(after.match(/checked=""/g)).toHaveLength(6);
     expect(initial.lastIndexOf('data-roster-row=')).toBeLessThan(initial.indexOf('data-roster-add'));
     expect(initial.indexOf('data-setup-actions')).toBeLessThan(
-      initial.indexOf('>Next · Own starting lineup · Synthetic own team</span>'),
+      initial.indexOf('>Own starting lineup · Synthetic own team</span>'),
     );
     expect(initial.match(/aria-label="Cancel"/g)).toHaveLength(1);
-    expect(initial.match(/<footer[^]*?<\/footer>/)?.[0]).not.toContain('Cancel');
+    expect(initial.match(/<footer[^]*?<\/footer>/)?.[0]).toMatch(
+      /data-action-slot="secondary"[^]*?aria-label="Cancel"[^]*?data-action-slot="primary"[^]*?lucide-chevron-right/,
+    );
   });
 });

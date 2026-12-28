@@ -1,15 +1,17 @@
+import { headerFrame } from './shared/ui/layoutStyles';
 import { FullscreenButton } from './FullscreenButton';
 
-export function TopBar({ right }: { right?: React.ReactNode }) {
+export function TopBar({ left, right }: { left?: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="h-16 shrink-0 flex items-center justify-between px-5 lg:px-7 border-b border-line bg-surface">
-      <span className="font-display text-xl font-bold tracking-label-wide">
+    <header className={headerFrame}>
+      {left}
+      <span className="min-w-0 flex-1 font-display text-xl font-bold tracking-label-wide">
         INDOOR<span className="text-primary">STATS</span>
       </span>
       <div className="flex shrink-0 items-center gap-2">
         <FullscreenButton />
         {right}
       </div>
-    </div>
+    </header>
   );
 }

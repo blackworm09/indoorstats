@@ -1,3 +1,4 @@
+import { buttonClass, buttonBase, selectedTeam } from './shared/ui/buttonStyles';
 import { Delete } from 'lucide-react';
 import { t } from './i18n';
 import { ROLE_SHORT, type OpponentRosterPlayer, type OppRole } from './types';
@@ -63,11 +64,7 @@ export function Keypad({
         </button>
       </div>
       {unknown && (
-        <button
-          onClick={unknown}
-          data-key="unknown"
-          className="w-full h-12 rounded-lg border border-line font-display text-sm font-bold tracking-widest uppercase"
-        >
+        <button onClick={unknown} data-key="unknown" className={`${buttonClass} w-full text-sm tracking-widest`}>
           ? {t('Unknown')}
         </button>
       )}
@@ -82,7 +79,7 @@ export const RoleChips = ({ value, onPick }: { value: OppRole; onPick: (r: OppRo
         key={r}
         onClick={() => onPick(r)}
         data-role={r}
-        className={`h-12 rounded-lg font-display text-base font-bold tracking-label-wide ${value === r ? 'border-emphasis border-secondary text-secondary' : 'border border-line'}`}
+        className={`${buttonBase} min-h-control border text-base tracking-label-wide ${selectedTeam('opponent', value === r)}`}
       >
         {t(r)}
       </button>
@@ -109,7 +106,7 @@ export function OppPlayerCards({
           onClick={() => onPick(p)}
           aria-pressed={p.number === current}
           data-lineup-suggested={suggested ? '1' : undefined}
-          className={`min-h-11 px-4 rounded-lg min-w-0 text-left font-display font-bold uppercase ${
+          className={`${buttonBase} min-h-control px-4 min-w-0 text-left ${
             p.number === current
               ? 'border-2 border-secondary bg-secondary/10 text-secondary'
               : suggested

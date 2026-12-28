@@ -36,7 +36,7 @@ export function LineupPlayerCard({
       aria-pressed={selected}
       data-lineup-player-card={side}
       data-lineup-suggested={suggested ? '1' : undefined}
-      className={`min-h-14 min-w-0 rounded-lg px-3 py-2 text-left font-display text-lg font-bold leading-tight
+      className={`min-h-control-large min-w-0 rounded-control px-3 py-2 text-left font-display text-lg font-bold leading-tight
         focus-visible:outline-2 focus-visible:outline-offset-2 ${side === 'own' ? 'focus-visible:outline-primary' : 'focus-visible:outline-secondary'}
         ${stateClasses} ${occupiedPosition ? 'opacity-35' : ''}`}
     >

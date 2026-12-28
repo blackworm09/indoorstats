@@ -1,3 +1,4 @@
+import { iconButton } from './shared/ui/buttonStyles';
 import { useEffect, useState } from 'react';
 import { Maximize, Minimize } from 'lucide-react';
 import { t } from './i18n';
@@ -42,7 +43,7 @@ export function FullscreenButton() {
         title={label}
         disabled={!available}
         onClick={toggle}
-        className="inline-flex size-11 items-center justify-center rounded-lg border border-line text-ink focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40"
+        className={`${iconButton} text-ink focus-visible:outline-2 focus-visible:outline-primary`}
       >
         {fullscreen ? (
           <Minimize aria-hidden="true" className="size-5" />

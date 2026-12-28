@@ -1,97 +1,110 @@
+import { headerFrame, headerTitle } from './shared/ui/layoutStyles';
+import { tightButton, iconButton } from './shared/ui/buttonStyles';
 import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Home as HomeIcon, X } from 'lucide-react';
 import { FullscreenButton } from './FullscreenButton';
 import { t } from './i18n';
 
-// IDS-134 R5: actions and roster warnings sit outside the scrolling content.
-export function SetupActionBar({
-  children,
-  notice,
-  navigation,
-}: {
-  children: ReactNode;
+type ActionProps = {
+  secondary?: ReactNode;
   notice?: ReactNode;
-  navigation?: { back?: ReactNode };
-}) {
+  children: ReactNode;
+};
+
+// DOM and visual order agree. Primary actions always align right.
+export function ActionRow({ secondary, notice, children }: ActionProps) {
+  const group =
+    'flex min-w-0 flex-wrap items-stretch gap-2 empty:hidden [&>button]:max-w-full [&>button]:wrap-anywhere';
   return (
-    <footer
-      data-setup-actions
-      className={`shrink-0 border-t border-line bg-surface pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${
-        navigation
-          ? 'pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]'
-          : 'px-4 sm:px-6'
-      }`}
+    <div
+      data-action-row
+      className="flex items-center justify-between gap-2 has-[>[data-roster-limit-warning]]:[&>[data-action-slot=secondary]]:flex-1"
     >
-      <div className={navigation ? 'space-y-2' : 'mx-auto max-w-5xl space-y-2'}>
-        {navigation ? (
-          <div className="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] items-stretch gap-2 has-[>[data-roster-limit-warning]]:flex">
-            <div className="col-start-1 flex min-w-0 flex-1 justify-start empty:hidden [&>button]:max-w-full [&>button]:wrap-anywhere">
-              {navigation.back}
-            </div>
-            {notice}
-            <div className="col-start-2 flex min-w-0 flex-1 justify-end [&>button]:max-w-full [&>button]:wrap-anywhere">
-              {children}
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            {notice}
-            <div className="flex min-w-0 flex-1 flex-wrap items-stretch gap-2">{children}</div>
-          </div>
-        )}
+      <div data-action-slot="secondary" className={`${group} max-w-secondary-actions justify-start`}>
+        {secondary}
       </div>
+      {notice}
+      <div data-action-slot="primary" className={`${group} flex-1 justify-end`}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// IDS-134 R5: actions and roster warnings sit outside the scrolling content.
+export function SetupActionBar(props: ActionProps) {
+  return (
+    <footer data-setup-actions className="action-insets shrink-0 border-t border-line bg-surface">
+      <ActionRow {...props} />
     </footer>
   );
 }
+
+export function ClearLineupButton({ onClear, disabled }: { onClear: () => void; disabled: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClear}
+      disabled={disabled}
+      data-lineup-clear-all
+      className={`${tightButton} min-w-0 self-end px-2 sm:px-3`}
+    >
+      {t('Clear all')}
+    </button>
+  );
+}
+
+// Short destinations keep the workflow readable when two steps share a phone footer.
+const shortSteps: Record<string, string> = {
+  'Match details': 'Match info',
+  'Own match roster': 'Own roster',
+  'Opponent match roster': 'Their roster',
+  'Own starting lineup': 'Own Starting 6',
+  'Opponent starting lineup': 'Opponent Starting 6',
+  'Opponent rotation': 'Their rotation',
+};
 
 export function SetupLink({
   target,
   direction,
   teamName,
-  arrowFirst = false,
   disabled,
   ...button
 }: {
   target: string;
   direction: 'back' | 'forward';
-  arrowFirst?: boolean;
   teamName?: string;
   onClick: () => void;
   disabled?: boolean;
   className: string;
 }) {
-  const label = teamName
-    ? arrowFirst
-      ? `${t(target)} \u00b7 ${teamName}`
-      : t(direction === 'forward' ? 'Next \u00b7 {target} \u00b7 {team}' : 'Back \u00b7 {target} \u00b7 {team}', {
-          target: t(target),
-          team: teamName,
-        })
-    : t(target);
+  const label = teamName ? t(target) + ' \u00b7 ' + teamName : t(target);
+  const short = shortSteps[target] ?? target;
   const icon = 'size-5 shrink-0';
   return (
     <button
       disabled={disabled}
       {...button}
       type="button"
-      className={`inline-flex items-center gap-2 text-start ${button.className}`}
+      className={`inline-flex items-center gap-2 text-start max-sm:gap-1 max-sm:px-1 ${button.className}`}
     >
       {direction === 'back' && <ChevronLeft aria-hidden="true" className={icon} />}
-      {direction === 'forward' && arrowFirst && <ChevronRight aria-hidden="true" className={icon} />}
-      <span className="min-w-0 wrap-anywhere">{label}</span>
-      {direction === 'forward' && !arrowFirst && <ChevronRight aria-hidden="true" className={icon} />}
+      {direction === 'forward' && <ChevronRight aria-hidden="true" className={icon} />}
+      {teamName || short !== target ? (
+        <>
+          <span className="hidden min-w-0 wrap-anywhere sm:inline">{label}</span>
+          <span className="min-w-0 wrap-anywhere sm:hidden">{t(short)}</span>
+        </>
+      ) : (
+        <span className="min-w-0 wrap-anywhere">{label}</span>
+      )}
     </button>
   );
 }
 
 export function SetupCancelButton({ onClose }: { onClose: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClose}
-      aria-label={t('Cancel')}
-      className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-line"
-    >
+    <button type="button" onClick={onClose} aria-label={t('Cancel')} className={iconButton}>
       <X aria-hidden="true" className="size-5" />
     </button>
   );
@@ -99,13 +112,7 @@ export function SetupCancelButton({ onClose }: { onClose: () => void }) {
 
 export function MatchHomeButton({ onHome }: { onHome: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onHome}
-      aria-label={t('Home')}
-      data-pause-home
-      className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-line"
-    >
+    <button type="button" onClick={onHome} aria-label={t('Home')} data-pause-home className={iconButton}>
       <HomeIcon aria-hidden="true" className="size-5" />
     </button>
   );
@@ -113,37 +120,18 @@ export function MatchHomeButton({ onHome }: { onHome: () => void }) {
 
 export function LineupHeader({
   children,
-  onClose,
   onHome,
-  clear,
+  fullscreen,
 }: {
   children: ReactNode;
-  onClose: (() => void) | null;
   onHome?: () => void;
-  clear?: { run: () => void; disabled: boolean };
+  fullscreen: boolean;
 }) {
   return (
-    <header className="shrink-0 flex items-start justify-between gap-2 border-b border-line bg-surface px-4 py-2 sm:items-center sm:px-6">
-      <h1 className="min-w-0 line-clamp-2 break-words font-display text-xl font-bold uppercase sm:text-2xl">
-        {children}
-      </h1>
-      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-        {clear && (
-          <>
-            <FullscreenButton />
-            <button
-              type="button"
-              onClick={clear.run}
-              disabled={clear.disabled}
-              data-lineup-clear-all
-              className="min-h-11 rounded-lg border border-line px-2 font-display font-bold uppercase disabled:opacity-40 sm:px-3"
-            >
-              {t('Clear all')}
-            </button>
-          </>
-        )}
-        {onHome ? <MatchHomeButton onHome={onHome} /> : onClose && <SetupCancelButton onClose={onClose} />}
-      </div>
+    <header className={headerFrame}>
+      {onHome && <MatchHomeButton onHome={onHome} />}
+      <h1 className={`${headerTitle} flex-1 line-clamp-2 uppercase`}>{children}</h1>
+      {fullscreen && <FullscreenButton />}
     </header>
   );
 }

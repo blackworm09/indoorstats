@@ -270,7 +270,6 @@ describe('IDS-180 header', () => {
         matchExists: true,
         matchOver: false,
         needsOpponentLineup: false,
-        nextSetAvailable: false,
         pauseHome: noop,
         resumeTracking: noop,
         showAnalysis: noop,
