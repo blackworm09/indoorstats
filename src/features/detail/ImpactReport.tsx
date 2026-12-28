@@ -1,3 +1,4 @@
+import { metric, tableRow } from '../../shared/ui/statisticsStyles';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import type { impactReport, Rating } from '../../analysis';
 import { t } from '../../i18n';
@@ -111,9 +112,9 @@ export function ImpactReport({
       </div>
       <div className="flex flex-col">
         {impact.figures.map(([k, v]) => (
-          <div key={k} className="flex justify-between py-2 border-t border-line text-base lg:text-lg">
+          <div key={k} className={`flex justify-between gap-2 py-2 ${tableRow} text-base lg:text-lg`}>
             <span>{k}</span>
-            <span className="font-display text-xl font-bold tabular-nums">{v}</span>
+            <span className={metric}>{v}</span>
           </div>
         ))}
       </div>

@@ -1,10 +1,14 @@
+import { responsiveBackdrop, rosterPanel, confirmBackdropClass, compactDialog } from './shared/ui/overlayStyles';
+import { ActionRow, SetupActionBar } from './SetupActionBar';
+import { headerFrame, headerTitle, scrollContent, contentPadding } from './shared/ui/layoutStyles';
+import { buttonClass, primaryClass, iconButton } from './shared/ui/buttonStyles';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { MatchFields } from './MatchFields';
 import { t } from './i18n';
 import { liberoChangeProblem, removalProblem } from './matchRoster';
 import { activePlayers, hasPlayerReference } from './roster';
-import { buttonClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
+import { MatchRosterLimitNotice, RosterEditor } from './RosterEditor';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { useBackdropCancel } from './useBackdropCancel';
 import {
@@ -78,7 +82,7 @@ export function LiveMatchEditor({
   const cancelDecision = () => ask(null);
   const decisionBackdrop = useBackdropCancel(cancelDecision);
   const confirmationOpener = useRef<HTMLElement | null>(null);
-  const backdrop = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const backdrop = useBackdropCancel(keepOpenUntilSaved ? undefined : requestClose);
   const statisticIds = new Set(getSavedState().events.flatMap((e) => (e.kind === 'stat' ? [e.playerId] : [])));
   const plan = planRosterSave(baseRef.current, draft, approvedRemovals.current);
   const saved =
@@ -276,26 +280,7 @@ export function LiveMatchEditor({
   }
 
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-100 bg-black/80 flex items-end sm:items-center justify-center"
-      onPointerDown={(e) => {
-        backdrop.current =
-          e.target === e.currentTarget ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null;
-      }}
-      onPointerMove={(e) => {
-        const p = backdrop.current;
-        if (p && p.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) p.moved = true;
-      }}
-      onPointerCancel={() => {
-        backdrop.current = null;
-      }}
-      onClick={(e) => {
-        const p = backdrop.current;
-        backdrop.current = null;
-        if (!keepOpenUntilSaved && e.target === e.currentTarget && p && !p.moved) requestClose();
-      }}
-    >
+    <div role="presentation" className={responsiveBackdrop} {...backdrop}>
       <div
         ref={dialog}
         role="dialog"
@@ -303,21 +288,16 @@ export function LiveMatchEditor({
         aria-labelledby="live-roster-title"
         tabIndex={-1}
         inert={!!decision}
-        className="bg-surface text-ink border border-line rounded-t-2xl sm:rounded-2xl max-h-[96dvh] w-full max-w-5xl flex flex-col overflow-hidden"
+        className={rosterPanel}
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 p-4 border-b border-line">
-          <h2 id="live-roster-title" className="min-w-0 break-words font-display text-3xl font-bold uppercase">
+        <header className={headerFrame}>
+          <h2 id="live-roster-title" className={`${headerTitle} uppercase`}>
             {t(compact ? 'Match roster' : 'Own match roster')} ·{' '}
             <span className="text-primary">{state.teamName || teamName || t('Team')}</span>
           </h2>
           {!keepOpenUntilSaved && (
-            <button
-              type="button"
-              className={`${buttonClass} shrink-0 !px-3`}
-              aria-label={t('Close roster')}
-              onClick={requestClose}
-            >
-              <X aria-hidden="true" className="size-6" />
+            <button type="button" className={iconButton} aria-label={t('Close roster')} onClick={requestClose}>
+              <X aria-hidden="true" className="size-5" />
             </button>
           )}
         </header>
@@ -329,7 +309,7 @@ export function LiveMatchEditor({
         {/* Safari does not scroll a fieldset: the wrapper does, so the footer never covers players */}
         <div
           role="presentation"
-          className="min-h-0 flex-1 overflow-y-auto"
+          className={scrollContent}
           onBlur={(e) => {
             if (isRosterTextInput(e.target) && !e.target.closest('dialog')) tryCommit();
           }}
@@ -340,7 +320,7 @@ export function LiveMatchEditor({
             }
           }}
         >
-          <fieldset disabled={readOnly} className="min-w-0 border-0 p-4 space-y-4">
+          <fieldset disabled={readOnly} className={`${contentPadding} min-w-0 border-0 space-y-4`}>
             <RosterMatchFields
               visible={showMatchFields}
               draft={draft}
@@ -363,8 +343,8 @@ export function LiveMatchEditor({
             />
           </fieldset>
         </div>
-        <footer className="shrink-0 p-3 border-t border-line space-y-1">
-          <div className="flex items-center justify-between gap-2">
+        <SetupActionBar
+          notice={
             <div className="min-w-0 flex-1 space-y-1">
               <MatchRosterLimitNotice count={draft.selected.length} own />
               {/* Beside Done, so a message never moves the button away from the finger */}
@@ -377,27 +357,28 @@ export function LiveMatchEditor({
                   {t(saved ? 'Roster saved' : 'Roster not saved')}
                 </p>
               )}
+              {!compact && visibleProblem && (
+                <p role="alert" className="text-bad text-sm">
+                  {t(visibleProblem)}
+                </p>
+              )}
             </div>
-            {lastFailure.current === draft && (
-              <button className={buttonClass + ' shrink-0'} onClick={() => tryCommit(true)}>
-                {t('Retry')}
-              </button>
-            )}
-            {keepOpenUntilSaved && (
-              <button className={buttonClass + ' shrink-0'} onClick={requestClose}>
-                {t('Done')}
-              </button>
-            )}
-          </div>
-          {!compact && visibleProblem && (
-            <p role="alert" className="text-bad text-sm">
-              {t(visibleProblem)}
-            </p>
+          }
+        >
+          {lastFailure.current === draft && (
+            <button className={buttonClass + ' shrink-0'} onClick={() => tryCommit(true)}>
+              {t('Retry')}
+            </button>
           )}
-        </footer>
+          {keepOpenUntilSaved && (
+            <button className={buttonClass + ' shrink-0'} onClick={requestClose}>
+              {t('Done')}
+            </button>
+          )}
+        </SetupActionBar>
       </div>
       {decision && (
-        <div {...decisionBackdrop} className="fixed inset-0 z-110 bg-black/80 grid place-items-center p-5">
+        <div {...decisionBackdrop} className={confirmBackdropClass}>
           <div
             ref={confirmation}
             role="dialog"
@@ -405,7 +386,7 @@ export function LiveMatchEditor({
             aria-labelledby="roster-confirmation-title"
             tabIndex={-1}
             data-roster-decision={decision.kind}
-            className="bg-surface border border-line rounded-xl p-5 space-y-4 w-full max-w-sm"
+            className={`${compactDialog} space-y-4`}
           >
             <p id="roster-confirmation-title">
               {decision.kind === 'discard'
@@ -418,10 +399,13 @@ export function LiveMatchEditor({
                         players: decision.label,
                       })}
             </p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className={buttonClass} onClick={cancelDecision}>
-                {t(decision.kind === 'discard' || decision.kind === 'revert-inputs' ? 'Keep editing' : 'Cancel')}
-              </button>
+            <ActionRow
+              secondary={
+                <button type="button" className={buttonClass} onClick={cancelDecision}>
+                  {t(decision.kind === 'discard' || decision.kind === 'revert-inputs' ? 'Keep editing' : 'Cancel')}
+                </button>
+              }
+            >
               <button type="button" className={primaryClass} onClick={acceptDecision}>
                 {t(
                   decision.kind === 'discard'
@@ -433,7 +417,7 @@ export function LiveMatchEditor({
                         : 'Apply',
                 )}
               </button>
-            </div>
+            </ActionRow>
           </div>
         </div>
       )}
@@ -457,11 +441,11 @@ function RosterMatchFields({
     <>
       <div className="flex items-center gap-2">
         <span>{t('Subs per set')}</span>
-        <button onClick={() => onAdjustSubLimit(-1)} className={buttonClass} aria-label="−">
+        <button onClick={() => onAdjustSubLimit(-1)} className={iconButton} aria-label="−">
           −
         </button>
         <output>{draft.subLimit}</output>
-        <button onClick={() => onAdjustSubLimit(1)} className={buttonClass} aria-label="+">
+        <button onClick={() => onAdjustSubLimit(1)} className={iconButton} aria-label="+">
           +
         </button>
       </div>

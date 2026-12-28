@@ -1,3 +1,4 @@
+import { buttonClass } from './shared/ui/buttonStyles';
 import { t } from './i18n';
 import { COURT_LAYOUT, type Player, type SetLineup } from './types';
 
@@ -29,12 +30,7 @@ export function RefereeSheet({
         <h2 className="min-w-0 font-display text-2xl font-bold text-primary wrap-anywhere">
           {teamName} <span className="sr-only">{t(confirmed ? 'Confirmed' : 'Not confirmed')}</span>
         </h2>
-        <button
-          type="button"
-          onClick={onEdit}
-          data-preparation-team="own"
-          className="min-h-11 rounded-lg border border-line px-4 font-display font-bold"
-        >
+        <button type="button" onClick={onEdit} data-preparation-team="own" className={buttonClass}>
           {t('Change lineup')}
         </button>
       </div>

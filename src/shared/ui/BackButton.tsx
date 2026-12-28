@@ -1,15 +1,16 @@
+import { labeledButton } from './buttonStyles';
 import { ChevronLeft } from 'lucide-react';
 import { t } from '../../i18n';
 
-/** Always at the top left, always one screen back. */
-export const BackButton = ({ onBack }: { onBack: () => void }) => (
+/** Go back one screen. Workflows place this in the secondary slot, standalone views in the header. */
+export const BackButton = ({ onBack, target }: { target: string; onBack: () => void }) => (
   <button
     type="button"
     data-screen-back
     onClick={onBack}
-    aria-label={t('Back')}
-    className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-line text-ink"
+    className={`${labeledButton} flex items-center gap-1 text-ink max-sm:px-1`}
   >
-    <ChevronLeft className="size-5" aria-hidden="true" />
+    <ChevronLeft className="size-5 shrink-0" aria-hidden="true" />
+    {t(target)}
   </button>
 );

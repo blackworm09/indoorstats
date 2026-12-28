@@ -57,7 +57,6 @@ function Fixture() {
         matchExists
         matchOver={false}
         needsOpponentLineup={false}
-        nextSetAvailable={false}
         pauseHome={noop}
         resumeTracking={noop}
         showAnalysis={noop}

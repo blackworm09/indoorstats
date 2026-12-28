@@ -1,3 +1,5 @@
+import { labeledButton } from './shared/ui/buttonStyles';
+import { analysisPage } from './shared/ui/statisticsStyles';
 import { useMemo, useState, type ReactNode } from 'react';
 import AnalysisHeader from './AnalysisHeader';
 import { AnalysisBlock } from './features/analysis/AnalysisBlock';
@@ -27,8 +29,7 @@ const SPAN: Partial<Record<QuickBlockId, string>> = {
   history: '@2xl/quick:col-span-2',
   players: '@2xl/quick:col-span-2 @4xl/quick:col-span-3',
 };
-const control =
-  'min-h-11 rounded-lg border px-3 font-display text-sm font-bold tracking-label uppercase text-ink whitespace-nowrap';
+const control = `${labeledButton} text-ink`;
 
 /** IDS-213: Quick answers "what do I change now?". Every block leads to one decision. */
 export default function QuickAnalysisView({ gameState, setFilter, onSetFilter, selector, live, onDetail }: Props) {
@@ -38,7 +39,7 @@ export default function QuickAnalysisView({ gameState, setFilter, onSetFilter, s
   const [choosing, setChoosing] = useState(false);
   const sets = setFilter === null ? analysisSets(gameState) : [setFilter];
   return (
-    <div className="@container/quick flex flex-col gap-3 p-3 pb-16 lg:p-4">
+    <div className={`${analysisPage} @container/quick`}>
       <AnalysisHeader gameState={gameState} setFilter={setFilter} onSetFilter={onSetFilter}>
         <button
           type="button"

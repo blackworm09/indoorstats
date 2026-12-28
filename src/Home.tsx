@@ -1,3 +1,5 @@
+import { screen, scrollContent, contentPadding } from './shared/ui/layoutStyles';
+import { buttonClass, primaryClass, tightButton, iconButton, largeButton } from './shared/ui/buttonStyles';
 import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { t } from './i18n';
 import { ChevronRight, Play, Settings, Trash2 } from 'lucide-react';
@@ -5,7 +7,6 @@ import type { GameState, SavedMatch, SetupDraft } from './types';
 import { hasStoredMatch, storedMatchStatus } from './storage';
 import { currentSetNumber, scoreForSet } from './scoring';
 import { matchIdentity } from './matchIdentity';
-import { buttonClass, primaryClass } from './RosterEditor';
 import { TopBar } from './SetupTopBar';
 
 const statusLabel = { prepared: 'Prepared match', 'in-progress': 'Match in progress', completed: 'Completed match' };
@@ -75,7 +76,7 @@ export function Home({
     ),
   ];
   return (
-    <div className="h-full flex flex-col bg-background text-ink font-sans" data-home>
+    <div className={screen} data-home>
       <TopBar
         right={
           <button onClick={onSettings} aria-label={t('Settings')} className={buttonClass}>
@@ -83,8 +84,8 @@ export function Home({
           </button>
         }
       />
-      <div className="flex-1 overflow-y-auto">
-        <div className="max-w-3xl mx-auto px-5 py-8 lg:py-10 flex flex-col gap-7">
+      <div className={scrollContent}>
+        <div className={`${contentPadding} max-w-3xl mx-auto flex flex-col gap-4`}>
           {canResumeCurrent ? (
             <>
               <div
@@ -95,7 +96,7 @@ export function Home({
                   <div className="font-display text-xs font-bold tracking-display-wide uppercase text-mute">
                     {t(statusLabel[currentStatus])}
                   </div>
-                  <div className="font-display text-2xl lg:text-3xl font-bold tracking-label-compact uppercase mt-1 truncate">
+                  <div className="font-display text-2xl lg:text-3xl font-bold tracking-label-compact uppercase mt-1 wrap-anywhere">
                     {state.teamName || t('Team')} <span className="text-mute">vs</span>{' '}
                     {state.opponentName || t('Opponent')}
                   </div>
@@ -126,7 +127,7 @@ export function Home({
                 onClick={onNew}
                 disabled={lifecycleBlocked || !!creation}
                 data-new-match
-                className="self-start h-14 px-6 rounded-xl border border-line font-display text-lg font-bold tracking-display uppercase"
+                className={`${largeButton} self-start text-lg tracking-display`}
               >
                 {t('New match')}
               </button>
@@ -181,7 +182,7 @@ export function Home({
                     <button
                       onClick={() => onOpen(id)}
                       data-recent-open
-                      className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1 text-start focus-visible:outline-2 focus-visible:outline-primary"
+                      className="flex min-h-control min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-1 text-start focus-visible:outline-2 focus-visible:outline-primary"
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs text-mute">
@@ -212,7 +213,7 @@ export function Home({
                         disabled={lifecycleBlocked}
                         data-recent-resume
                         aria-label={t('Resume match {match}', { match: identity.title })}
-                        className={`${buttonClass} inline-flex items-center gap-2 px-2 sm:px-3`}
+                        className={`${tightButton} inline-flex items-center gap-2 px-2 sm:px-3`}
                       >
                         <Play aria-hidden="true" className="size-4" />
                         {t('Resume')}
@@ -224,7 +225,7 @@ export function Home({
                       disabled={lifecycleBlocked}
                       data-recent-delete
                       aria-label={t('Delete match {match}', { match: identity.title })}
-                      className={`${buttonClass} grid size-11 shrink-0 place-items-center !px-0 text-bad`}
+                      className={`${iconButton} text-bad`}
                     >
                       <Trash2 aria-hidden="true" className="size-5" />
                     </button>

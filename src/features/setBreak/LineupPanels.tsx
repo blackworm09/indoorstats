@@ -6,7 +6,8 @@ import { Keypad } from '../../OpponentEditorControls';
 import { opponentCourtRole } from '../../opponentRoster';
 import { compareJerseys } from '../../roster';
 import type { Player, TeamSide } from '../../types';
-import { ACCENT, control } from './lineupStyles';
+import { labeledButton as control } from '../../shared/ui/buttonStyles';
+import { ACCENT } from './lineupStyles';
 import { toRole } from './opponents';
 import { chooseMode, pickLibero, type Candidate, type Six } from './six';
 
@@ -28,7 +29,7 @@ const Caption = ({ children }: { children: ReactNode }) => (
 
 function PanelTitle({ title, accent, typed, setTyped, canAdd }: { title: string } & Omit<SideProps, 'team' | 'six'>) {
   return (
-    <div className={`flex items-center justify-between gap-2 ${canAdd ? 'min-h-11' : ''}`}>
+    <div className={`flex items-center justify-between gap-2 ${canAdd ? 'min-h-control' : ''}`}>
       <Caption>{title}</Caption>
       {canAdd && (
         <button

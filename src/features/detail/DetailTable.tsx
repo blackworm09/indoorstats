@@ -1,3 +1,4 @@
+import { tableScroll } from '../../shared/ui/statisticsStyles';
 import type { ReactNode } from 'react';
 import { t } from '../../i18n';
 import type { TeamSide } from '../../types';
@@ -55,7 +56,7 @@ export function DetailTable({
 }) {
   if (!rows.length) return <p className="text-mute">–</p>;
   return (
-    <div className="max-w-full overflow-x-auto">
+    <div className={tableScroll}>
       <table className="border-separate border-spacing-0 font-display text-lg font-semibold tabular-nums">
         <thead className="text-detail font-bold uppercase text-mute">
           <tr className="bg-surface">

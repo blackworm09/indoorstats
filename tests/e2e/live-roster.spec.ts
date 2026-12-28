@@ -79,7 +79,14 @@ test('restored legacy roster draft can complete an earlier unsaved match detail'
   await expect(opponent).toHaveValue('');
   await opponent.fill(state.opponentName);
   await roster.getByRole('button', { name: 'Done', exact: true }).click();
-  await page.getByRole('button', { name: 'Finish without unapplied input' }).click();
+  const decision = page.locator('[data-roster-decision="revert-inputs"]');
+  const finish = decision.getByRole('button', { name: 'Finish without unapplied input' });
+  await expect(decision.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.keyboard.press('Shift+Tab');
+  await expect(finish).toBeFocused();
+  await expect(opponent).toHaveValue(state.opponentName);
+  await finish.click();
   await expect(roster).toBeHidden();
   await page.locator('[data-open-team="own"]').click();
   await page.locator('[data-live-team="own"] [data-team-roster]').click();

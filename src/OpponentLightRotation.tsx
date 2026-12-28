@@ -1,3 +1,4 @@
+import { courtRow } from './shared/ui/courtStyles';
 import { RotateCcw, RotateCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from './i18n';
@@ -17,7 +18,7 @@ export function RotationPicker({
   label: string;
 }) {
   const chip = (on: boolean) =>
-    `h-11 min-w-11 rounded-lg px-3 font-display text-lg font-bold ${
+    `h-control min-w-control rounded-control px-3 font-display text-lg font-bold ${
       on ? 'bg-secondary text-background' : 'border border-line'
     }`;
   return (
@@ -124,10 +125,7 @@ export function OpponentLightCourt({
       )}
       <div className="space-y-2.5">
         {layout.map((row, r) => (
-          <div
-            key={row.includes(3) ? 'front' : 'back'}
-            className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}
-          >
+          <div key={row.includes(3) ? 'front' : 'back'} className={courtRow(r)}>
             {row.map((position) => {
               const role = roles[position - 1];
               return (

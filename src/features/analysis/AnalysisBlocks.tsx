@@ -1,3 +1,5 @@
+import { sectionTitle, tableScroll } from '../../shared/ui/statisticsStyles';
+import { iconButton } from '../../shared/ui/buttonStyles';
 import { GripVertical } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import type { SetHint } from '../../domain/analysis/setDistribution';
@@ -44,7 +46,7 @@ export function Block({
       className={`@container min-w-0 flex flex-col gap-1.5 rounded-xl border border-line bg-surface px-4 pt-2.5 pb-3 @2xl/quick:min-h-74 ${span} ${drag ? DRAG[drag] : ''}`}
     >
       <div className="flex flex-wrap items-center gap-x-2.5">
-        <h2 id={heading} className={`font-display font-bold uppercase tracking-label-wide ${TITLE[team]}`}>
+        <h2 id={heading} className={`${sectionTitle} ${TITLE[team]}`}>
           {t(title)}
         </h2>
         {scope && <span className="font-display text-detail font-bold uppercase text-mute">{scope}</span>}
@@ -54,7 +56,7 @@ export function Block({
             {...handle}
             data-move={id}
             aria-label={t('{title}: move', { title: t(title) })}
-            className="ml-auto flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg border border-line-strong text-ink"
+            className={`${iconButton} ml-auto cursor-grab touch-none text-ink`}
           >
             <GripVertical className="size-5" aria-hidden="true" />
           </button>
@@ -63,7 +65,7 @@ export function Block({
             type="button"
             onClick={onDetail}
             aria-label={t('{title}: open detail', { title: t(title) })}
-            className="ml-auto min-h-11 shrink-0 px-1 font-display text-sm font-bold text-mute"
+            className="ml-auto min-h-control shrink-0 px-1 font-display text-sm font-bold text-mute"
           >
             {t('Detail')} ›
           </button>
@@ -255,7 +257,7 @@ type NumberRow = { id: string; label: ReactNode; cells: CellValue[] };
 export function NumberTable({ head, rows, total }: { head: string[]; rows: NumberRow[]; total?: NumberRow }) {
   if (!rows.length) return <Empty />;
   return (
-    <div className="overflow-x-auto">
+    <div className={tableScroll}>
       <table className="border-separate border-spacing-0 font-display text-lg font-semibold tabular-nums">
         <thead className="text-detail font-bold uppercase text-mute">
           <tr>

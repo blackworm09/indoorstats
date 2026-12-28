@@ -1,3 +1,4 @@
+import { standardChoice, neutralChoice } from './shared/ui/buttonStyles';
 import type { ReactNode } from 'react';
 import { t } from './i18n';
 import { analysisSets } from './quickAnalysis';
@@ -18,7 +19,7 @@ export default function AnalysisHeader({ gameState, setFilter, onSetFilter, chil
   const setScores = [...gameState.setHistory, ...(hasCurrentPoints ? [scoreForSet(gameState.events, setNum)] : [])];
   return (
     <div className="flex flex-wrap items-end justify-between gap-4" data-analysis-header>
-      <div className="min-w-0 max-w-full">
+      <div className="min-w-0 max-w-full wrap-anywhere">
         <div className="font-display text-sm font-semibold tracking-display uppercase text-mute">
           {formatMatchDate(gameState.matchDate)}
           {gameState.opponentName ? ` · vs ${gameState.opponentName}` : ''}
@@ -39,7 +40,7 @@ export default function AnalysisHeader({ gameState, setFilter, onSetFilter, chil
             key={set ?? 'match'}
             onClick={() => onSetFilter(set)}
             aria-pressed={setFilter === set}
-            className={`h-9 px-3.5 rounded-md font-display text-sm font-bold tracking-widest uppercase ${setFilter === set ? 'border border-ink text-ink' : 'border border-line text-mute'}`}
+            className={`${standardChoice} ${neutralChoice(setFilter === set)}`}
           >
             {set === null ? t('Match') : t('Set {n}', { n: set })}
           </button>

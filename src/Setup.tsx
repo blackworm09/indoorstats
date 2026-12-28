@@ -1,8 +1,12 @@
+import { confirmBackdropClass, compactDialog } from './shared/ui/overlayStyles';
+import { scrollContent, contentPadding, headerTitle, screen as screenLayout } from './shared/ui/layoutStyles';
+import { inputClass, opponentInputClass, inputBase } from './shared/ui/inputStyles';
+import { buttonClass, primaryClass } from './shared/ui/buttonStyles';
 import { t } from './i18n';
 import { useLayoutEffect, useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { Team } from './types';
-import { buttonClass, inputClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
+import { MatchRosterLimitNotice, RosterEditor } from './RosterEditor';
 import { LineupSheet } from './Lineup';
 import { FirstLineup } from './features/setBreak/FirstLineup';
 import { emptyStartingLineup } from './court';
@@ -11,8 +15,8 @@ import { OppLineupSheet } from './OppViews';
 import { emptyOppLibero, emptyOppLineup } from './opp';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { useBackdropCancel } from './useBackdropCancel';
-import { MatchHomeButton, SetupActionBar, SetupCancelButton, SetupLink } from './SetupActionBar';
-import { MatchFields, opponentInputClass } from './MatchFields';
+import { ActionRow, MatchHomeButton, SetupActionBar, SetupCancelButton, SetupLink } from './SetupActionBar';
+import { MatchFields } from './MatchFields';
 import { TopBar } from './SetupTopBar';
 import { NEW_OPPONENT, useSetupController, type SetupProps } from './useSetupController';
 
@@ -43,7 +47,7 @@ function TeamSelect({
           onChange={(event) => onChange(event.currentTarget.value)}
           data-team-select={side}
           data-selected={!!value}
-          className="setup-team-select min-h-11 w-full min-w-0 cursor-pointer appearance-none rounded-lg border bg-card py-2 pl-3 pr-10 font-display text-base font-semibold"
+          className={`${inputBase} setup-team-select w-full cursor-pointer appearance-none py-2 pl-3 pr-10 font-display text-base font-semibold`}
         >
           <option value="" disabled={side === 'own'}>
             {t('Select a team')}
@@ -136,25 +140,18 @@ export function Setup(props: SetupProps) {
     if (step === 3 && creatingOpponent) teamRosterHeading.current?.focus();
   }, [step, creatingOpponent]);
   const teamName = team?.name || t('Team');
-  const headerAction = onPause ? (
-    <MatchHomeButton onHome={requestClose} />
-  ) : (
-    <SetupCancelButton onClose={requestClose} />
-  );
+  const home = onPause && <MatchHomeButton onHome={requestClose} />;
+  const cancel = !onPause && <SetupCancelButton onClose={requestClose} />;
 
   let screen;
   // IDS-134 R2: confirm both match rosters before editing either starting lineup.
   if (step === 3 && creatingOpponent) {
     screen = (
-      <div className="h-full flex flex-col bg-background text-ink" data-opponent-team-roster>
-        <TopBar right={headerAction} />
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:px-8">
+      <div className={screenLayout} data-opponent-team-roster>
+        <TopBar left={home} />
+        <div className={`${scrollContent} ${contentPadding}`}>
           <div className="max-w-3xl mx-auto space-y-4">
-            <h1
-              ref={teamRosterHeading}
-              tabIndex={-1}
-              className="font-display text-3xl font-bold uppercase text-secondary break-words"
-            >
+            <h1 ref={teamRosterHeading} tabIndex={-1} className={`${headerTitle} uppercase text-secondary`}>
               3/5 · {t('Team roster')} · {opponentName}
             </h1>
             <p className="text-mute">{t('Save the full team roster before selecting players for this match.')}</p>
@@ -178,11 +175,12 @@ export function Setup(props: SetupProps) {
               </p>
             )
           }
-          navigation={{
-            back: (
+          secondary={
+            <>
+              {cancel}
               <SetupLink target="Own match roster" direction="back" onClick={backToOwnRoster} className={buttonClass} />
-            ),
-          }}
+            </>
+          }
         >
           <button onClick={saveOpponentTeam} disabled={!canSaveTeam} className={primaryClass}>
             {t('Save team')}
@@ -271,11 +269,11 @@ export function Setup(props: SetupProps) {
     );
   } else
     screen = (
-      <div className="h-full flex flex-col bg-background text-ink font-sans" data-setup>
-        <TopBar right={headerAction} />
+      <div className={screenLayout} data-setup>
+        <TopBar left={home} />
         <header className="shrink-0 border-b border-line bg-background">
-          <div className="max-w-4xl mx-auto px-5 py-3 space-y-2">
-            <h1 className="font-display text-3xl font-bold uppercase">
+          <div className="max-w-4xl mx-auto px-4 lg:px-5 py-2 space-y-2">
+            <h1 className={`${headerTitle} uppercase`}>
               {step}/{total} · {t(step === 1 ? 'Match details' : 'Own match roster')}
             </h1>
             {step === 2 && team && (
@@ -305,8 +303,8 @@ export function Setup(props: SetupProps) {
             )}
           </div>
         </header>
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          <div className="max-w-4xl mx-auto px-5 py-5 flex flex-col gap-5">
+        <div className={scrollContent}>
+          <div className={`${contentPadding} max-w-4xl mx-auto flex flex-col gap-4`}>
             {step === 1 ? (
               <>
                 <TeamSelect side="own" value={pick} onChange={chooseTeam}>
@@ -316,7 +314,7 @@ export function Setup(props: SetupProps) {
                     </option>
                   ))}
                 </TeamSelect>
-                <label className="flex min-h-11 items-center gap-2 text-secondary">
+                <label className="flex min-h-control items-center gap-2 text-secondary">
                   <input
                     type="checkbox"
                     className="size-5 accent-secondary"
@@ -377,7 +375,7 @@ export function Setup(props: SetupProps) {
           </div>
         </div>
         {step === 1 ? (
-          <SetupActionBar navigation={{}}>
+          <SetupActionBar secondary={cancel}>
             <SetupLink
               target="Own match roster"
               direction="forward"
@@ -391,11 +389,12 @@ export function Setup(props: SetupProps) {
         ) : (
           <SetupActionBar
             notice={<MatchRosterLimitNotice count={roster.length} own />}
-            navigation={{
-              back: (
+            secondary={
+              <>
+                {cancel}
                 <SetupLink target="Match details" direction="back" onClick={backToDetails} className={buttonClass} />
-              ),
-            }}
+              </>
+            }
           >
             <SetupLink
               target={creatingOpponent ? 'Team roster' : scouting ? 'Opponent match roster' : 'Own starting lineup'}
@@ -415,24 +414,27 @@ export function Setup(props: SetupProps) {
         {screen}
       </div>
       {confirmation && (
-        <div {...confirmBackdrop} className="fixed inset-0 z-145 bg-black/80 text-ink grid place-items-center p-5">
+        <div {...confirmBackdrop} className={confirmBackdropClass}>
           <div
             ref={confirmDialog}
             role="dialog"
             aria-modal="true"
             tabIndex={-1}
             aria-labelledby="setup-confirmation-title"
-            className="bg-card rounded-xl border border-line p-5 space-y-3"
+            className={`${compactDialog} space-y-3`}
           >
             <p id="setup-confirmation-title">{t(confirmation.message)}</p>
-            <div className="flex flex-wrap gap-2">
-              <button className={buttonClass} onClick={cancelConfirmation}>
-                {t('Cancel')}
-              </button>
+            <ActionRow
+              secondary={
+                <button className={buttonClass} onClick={cancelConfirmation}>
+                  {t('Cancel')}
+                </button>
+              }
+            >
               <button className={primaryClass} onClick={applyConfirmation}>
                 {t(confirmation.label)}
               </button>
-            </div>
+            </ActionRow>
           </div>
         </div>
       )}

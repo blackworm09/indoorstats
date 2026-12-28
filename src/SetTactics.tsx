@@ -46,7 +46,7 @@ export function SetChips({
   onSet: (set: number | null) => void;
 }) {
   const chip = (on: boolean) =>
-    `h-11 rounded-lg px-3 font-display font-bold ${on ? 'bg-ink text-background' : 'border border-line text-ink'}`;
+    `h-control rounded-control px-3 font-display font-bold ${on ? 'bg-ink text-background' : 'border border-line text-ink'}`;
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label={t('Statistics')}>
       {state.setHistory

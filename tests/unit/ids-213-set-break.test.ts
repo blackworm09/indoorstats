@@ -245,7 +245,7 @@ describe('IDS-213 set break', () => {
     expect(html).toContain('data-set-break="break"');
     expect(html).toContain('data-pause="setBreak"');
     expect(html).toContain(`Set 1, ${state.setHistory[0].own}:${state.setHistory[0].opponent}`);
-    expect(start(html)).toContain('disabled=""');
+    expect(html).not.toContain('data-start-set');
   });
 
   it('prefills both lineups of the last set and waits for a confirmation', () => {
@@ -265,7 +265,7 @@ describe('IDS-213 set break', () => {
     expect(html.match(/data-sheet-position=/g)).toHaveLength(6);
     expect(html).toContain('Not confirmed');
     expect(html).not.toContain('data-lineup-team');
-    expect(start(html)).toContain('disabled=""');
+    expect(html).not.toContain('data-start-set');
     const ready = render({ ...state, lineups: { ...state.lineups, 2: { ...state.lineups[1], firstServe: 'own' } } });
     expect(start(ready)).not.toContain('disabled=""');
   });

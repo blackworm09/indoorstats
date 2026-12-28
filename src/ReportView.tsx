@@ -1,3 +1,5 @@
+import { analysisPage, reportCard, sectionTitle } from './shared/ui/statisticsStyles';
+import { buttonClass, buttonBase } from './shared/ui/buttonStyles';
 import { t } from './i18n';
 import { useMemo } from 'react';
 import { Download, RotateCcw, Trash2 } from 'lucide-react';
@@ -33,9 +35,9 @@ function Card({
   className?: string;
 }) {
   return (
-    <section className={`flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-3 lg:p-4 ${className}`}>
+    <section className={`${reportCard} ${className}`}>
       <div className="flex items-center justify-between">
-        <span className="font-display text-lg font-bold tracking-label-wide text-primary uppercase">{title}</span>
+        <span className={`${sectionTitle} text-primary`}>{title}</span>
         <InfoDot light text={info} />
       </div>
       {children}
@@ -91,7 +93,7 @@ export default function ReportView({
   });
 
   return (
-    <div className="flex flex-col gap-7 px-3 pt-3 pb-16 lg:px-4 lg:pt-4">
+    <div className={analysisPage}>
       <DetailPage
         gameState={gameState}
         setFilter={setFilter}
@@ -102,16 +104,13 @@ export default function ReportView({
       />
 
       <div className="flex flex-wrap gap-2 border-t border-line pt-5">
-        <button
-          onClick={onExport}
-          className="h-11 px-4 rounded-lg border border-line font-display font-bold tracking-widest uppercase text-sm flex items-center gap-2"
-        >
+        <button onClick={onExport} className={`${buttonClass} tracking-widest text-sm flex items-center gap-2`}>
           <Download className="w-4 h-4" /> {t('Export (CSV)')}
         </button>
         <button
           onClick={onReset}
           disabled={resetDisabled}
-          className="h-11 px-4 rounded-lg border border-bad/40 disabled:opacity-40 text-bad font-display font-bold tracking-widest uppercase text-sm flex items-center gap-2"
+          className={`${buttonBase} min-h-control px-4 border border-bad/40 text-bad tracking-widest text-sm flex items-center gap-2`}
         >
           {past ? <Trash2 className="w-4 h-4" /> : <RotateCcw className="w-4 h-4" />}{' '}
           {past ? t('Delete match') : t('New match')}

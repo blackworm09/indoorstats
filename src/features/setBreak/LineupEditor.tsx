@@ -1,3 +1,4 @@
+import { ClearLineupButton } from '../../SetupActionBar';
 import { RotateCcw, RotateCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
@@ -5,23 +6,40 @@ import type { TeamSide } from '../../types';
 import { CourtSix } from './CourtSix';
 import { byNumber, choose, firstPanel, tapCourt, type Panel } from './panel';
 import { LiberoPanel, SlotPanel } from './LineupPanels';
-import { ACCENT, control } from './lineupStyles';
+import { PreparationActions, type PreparationNavigation } from './PreparationActions';
+import { labeledButton as control } from '../../shared/ui/buttonStyles';
+import { preparationCourt, scrollContent, contentPadding } from '../../shared/ui/layoutStyles';
+import { ACCENT } from './lineupStyles';
 import { clearSix, isComplete, rotate, setterRotation, type Candidate, type Six } from './six';
 
 type Props = {
+  navigation: PreparationNavigation;
   team: TeamSide;
   six: Six;
   onChange: (six: Six) => void;
   court: readonly Candidate[];
   liberos: readonly Candidate[];
   onAdd?: (player: Candidate) => boolean; // someone who is not in their roster yet
+  confirmTarget?: string;
   confirmed: boolean;
   onConfirm: () => void;
   stats?: ReactNode; // stays in view the whole time
 };
 
 /** IDS-213: the one lineup screen, for our team and for a scouted opponent. */
-export function LineupEditor({ team, six, onChange, court, liberos, onAdd, confirmed, onConfirm, stats }: Props) {
+export function LineupEditor({
+  navigation,
+  team,
+  six,
+  onChange,
+  court,
+  liberos,
+  onAdd,
+  confirmTarget,
+  confirmed,
+  onConfirm,
+  stats,
+}: Props) {
   const [panel, setPanel] = useState<Panel>(() => firstPanel(six));
   const [typed, setTyped] = useState<string | null>(null); // null = no number pad
   const accent = ACCENT[team];
@@ -51,13 +69,20 @@ export function LineupEditor({ team, six, onChange, court, liberos, onAdd, confi
   const side = { accent, team, six, typed, setTyped, canAdd: !!onAdd };
 
   return (
-    <div className="flex h-full flex-col" data-lineup-team={team}>
-      <div className="@container/lineup min-h-0 flex-1 overflow-y-auto">
+    <div className="flex min-h-0 flex-1 flex-col" data-lineup-team={team}>
+      <div data-preparation-content className={`@container/lineup ${scrollContent}`}>
         <div className={stats ? 'flex min-h-full flex-col @4xl/lineup:flex-row-reverse' : 'mx-auto max-w-2xl'}>
           <section
             aria-label={t('Lineup')}
-            className={`flex shrink-0 flex-col gap-4 p-3 @4xl/lineup:p-5 ${stats ? 'border-b border-line @4xl/lineup:w-3/8 @4xl/lineup:border-b-0 @4xl/lineup:border-l' : ''}`}
+            className={`flex min-w-0 shrink-0 flex-col gap-4 ${contentPadding} ${stats ? preparationCourt : ''}`}
           >
+            <ClearLineupButton
+              disabled={!six.ids.some(Boolean)}
+              onClear={() => {
+                onChange(clearSix(six));
+                open({ kind: 'slot', slot: 0 });
+              }}
+            />
             <CourtSix
               team={team}
               six={six}
@@ -116,34 +141,21 @@ export function LineupEditor({ team, six, onChange, court, liberos, onAdd, confi
               </div>
             )}
           </section>
-          {stats && <div className="@container min-w-0 flex-1 p-3 @4xl/lineup:p-4">{stats}</div>}
+          {stats && <div className={`@container min-w-0 flex-1 ${contentPadding}`}>{stats}</div>}
         </div>
       </div>
-      {!confirmed && (
-        <footer className="flex shrink-0 justify-between gap-2 border-t border-line bg-surface px-3 pt-2 pb-safe">
-          <button
-            type="button"
-            data-lineup-clear-all
-            disabled={!six.ids.some(Boolean)}
-            onClick={() => {
-              onChange(clearSix(six));
-              open({ kind: 'slot', slot: 0 });
-            }}
-            className={`${control} min-h-13 border-line disabled:opacity-35`}
-          >
-            {t('Clear all')}
-          </button>
-          <button
-            type="button"
-            data-lineup-confirm
-            disabled={!isComplete(six)}
-            onClick={onConfirm}
-            className={`${control} min-h-13 border-ink bg-ink text-background disabled:opacity-35`}
-          >
-            {t('Confirm lineup')}
-          </button>
-        </footer>
-      )}
+      <PreparationActions
+        navigation={navigation}
+        editor={
+          confirmed
+            ? undefined
+            : {
+                confirmTarget,
+                onConfirm,
+                canConfirm: isComplete(six),
+              }
+        }
+      />
     </div>
   );
 }

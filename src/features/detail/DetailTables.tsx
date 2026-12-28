@@ -88,7 +88,7 @@ function Attack(props: Props) {
             <select
               value={sort}
               onChange={(event) => setSort(event.target.value as AttackSort)}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3"
+              className="min-h-control rounded-control border border-line bg-surface px-3"
             >
               {SORTS.map(([id, label]) => (
                 <option key={id} value={id}>

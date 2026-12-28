@@ -1,3 +1,5 @@
+import { courtRow } from './shared/ui/courtStyles';
+import { segmentButton } from './shared/ui/buttonStyles';
 import { formatPercent as pct } from './shared/ui/formatPercent';
 import { useMemo, useRef, useState } from 'react';
 import { t } from './i18n';
@@ -48,10 +50,7 @@ export function OppCourtTiles({
   return (
     <div className="space-y-2.5" data-opp-court>
       {layout.map((row, r) => (
-        <div
-          key={row.includes(3) ? 'front' : 'back'}
-          className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}
-        >
+        <div key={row.includes(3) ? 'front' : 'back'} className={courtRow(r)}>
           {row.map((pos) => {
             const idx = pos - 1;
             const slot = c.posSlot[idx];
@@ -105,7 +104,7 @@ export function OppCourtTiles({
                 />
                 {expected && <span className="sr-only">{t('Expected receiver')}</span>}
                 {showStats && (
-                  <span className="font-display text-caption leading-none font-bold tracking-[0.02em] whitespace-nowrap flex gap-1.5">
+                  <span className="font-display text-caption leading-none font-bold tracking-[0.02em] whitespace-nowrap flex max-w-full flex-wrap justify-center gap-x-1.5 gap-y-0.5">
                     <span>{pct(share)}</span>
                     {l && l.n > 0 && (
                       <span className={effTone(oppEfficiency(l))}>
@@ -214,7 +213,7 @@ export function OppPanel({ state, setNum, c }: { state: GameState; setNum: numbe
           key={k}
           onClick={() => set(k)}
           data-opp-filter={k}
-          className={`h-8 px-2.5 font-display font-bold text-caption tracking-label-wide uppercase whitespace-nowrap ${v === k ? 'bg-ink text-background' : 'text-mute'}`}
+          className={`${segmentButton} text-caption tracking-label-wide ${v === k ? 'bg-ink text-background' : 'text-mute'}`}
         >
           {t(label)}
         </button>

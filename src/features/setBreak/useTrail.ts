@@ -4,6 +4,7 @@ import { useState } from 'react';
 export function useTrail<Place>(start: Place, same: (a: Place, b: Place) => boolean) {
   const [trail, setTrail] = useState<readonly Place[]>([start]);
   return {
+    previous: trail.at(-2),
     at: trail[trail.length - 1],
     go: (next: Place) => setTrail((places) => (same(places[places.length - 1], next) ? places : [...places, next])),
     /** False on the first screen: there the caller knows what comes before. */

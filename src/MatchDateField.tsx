@@ -1,7 +1,9 @@
+import { calendarPanel } from './shared/ui/overlayStyles';
+import { inputClass } from './shared/ui/inputStyles';
+import { buttonClass, iconButton } from './shared/ui/buttonStyles';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { getLang, t } from './i18n';
-import { buttonClass, inputClass } from './RosterEditor';
 import { localDate, parseMatchDate, validMatchDate } from './matchDate';
 
 function calendarDate(year: number, month: number, day: number): Date {
@@ -69,7 +71,7 @@ export function MatchDateField({
             required
             aria-invalid={invalid}
             aria-describedby={`${id}-format`}
-            className={`${inputClass} flex-1 ${invalid ? 'border-bad' : ''}`}
+            className={`${inputClass} flex-1`}
           />
         )}
         <button
@@ -78,8 +80,8 @@ export function MatchDateField({
           data-match-date-trigger={calendarOnly || undefined}
           className={
             calendarOnly
-              ? `${inputClass} flex min-h-11 w-full items-center justify-between gap-2 bg-card text-left focus-visible:ring-2 focus-visible:ring-primary`
-              : `${buttonClass} shrink-0 px-3`
+              ? `${inputClass} flex w-full items-center justify-between gap-2 text-left focus-visible:ring-2 focus-visible:ring-primary`
+              : iconButton
           }
           aria-haspopup="dialog"
           aria-label={calendarOnly ? [dateLabel, displayedDate, openLabel].filter(Boolean).join(' · ') : openLabel}
@@ -190,21 +192,21 @@ function Calendar({ value, onPick, onClose }: { value: string; onPick: (value: s
         event.preventDefault();
         close();
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-xl border border-line bg-surface p-4 text-ink backdrop:bg-black/70"
+      className={calendarPanel}
     >
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 id={id} className="font-display text-xl font-bold">
             {t('Match date')}
           </h2>
-          <button type="button" className={`${buttonClass} px-3`} aria-label={t('Close calendar')} onClick={close}>
+          <button type="button" className={iconButton} aria-label={t('Close calendar')} onClick={close}>
             <X className="size-5" />
           </button>
         </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
-            className={`${buttonClass} px-2`}
+            className={iconButton}
             aria-label={t('Previous month')}
             disabled={year === 1 && month === 0}
             onClick={() => setCursor(moveToMonth(cursor, year, month - 1))}
@@ -212,7 +214,7 @@ function Calendar({ value, onPick, onClose }: { value: string; onPick: (value: s
             <ChevronLeft className="size-5" />
           </button>
           <select
-            className={`${inputClass} flex-1 px-2`}
+            className={`${inputClass} flex-1`}
             aria-label={t('Month')}
             value={month}
             onChange={(event) => setCursor(moveToMonth(cursor, year, Number(event.currentTarget.value)))}
@@ -231,7 +233,7 @@ function Calendar({ value, onPick, onClose }: { value: string; onPick: (value: s
             max={9999}
             defaultValue={year}
             aria-label={t('Year')}
-            className={`${inputClass} w-20 px-2`}
+            className={`${inputClass} w-20`}
             onBlur={(event) => {
               const input = event.currentTarget;
               const nextYear = input.valueAsNumber;
@@ -249,7 +251,7 @@ function Calendar({ value, onPick, onClose }: { value: string; onPick: (value: s
           />
           <button
             type="button"
-            className={`${buttonClass} px-2`}
+            className={iconButton}
             aria-label={t('Next month')}
             disabled={year === 9999 && month === 11}
             onClick={() => setCursor(moveToMonth(cursor, year, month + 1))}
@@ -278,7 +280,7 @@ function Calendar({ value, onPick, onClose }: { value: string; onPick: (value: s
                 key={iso}
                 ref={focused ? focusedDay : undefined}
                 type="button"
-                className={`min-h-11 rounded-md border text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-primary ${
+                className={`min-h-control rounded-md border text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-primary ${
                   iso === value
                     ? 'border-primary bg-primary text-background font-bold'
                     : iso === today

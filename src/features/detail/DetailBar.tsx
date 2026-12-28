@@ -1,19 +1,11 @@
+import { TeamSwitch } from '../../shared/ui/TeamSwitch';
+import { labeledButton } from '../../shared/ui/buttonStyles';
 import { X } from 'lucide-react';
 import { t } from '../../i18n';
 import type { TeamSide } from '../../types';
 import { POSITIONS, SECTIONS, type SectionId } from './detailTarget';
 
-const button =
-  'min-h-11 shrink-0 rounded-lg border px-3 font-display text-sm font-bold uppercase tracking-label whitespace-nowrap';
-const TEAMS = [
-  { side: 'own', label: 'US', on: 'border-primary bg-primary text-background', off: 'border-line text-primary' },
-  {
-    side: 'opponent',
-    label: 'THEM',
-    on: 'border-secondary bg-secondary text-background',
-    off: 'border-line text-secondary',
-  },
-] as const;
+const button = `${labeledButton} shrink-0 whitespace-nowrap`;
 const MARKED = { own: 'border-primary', opponent: 'border-secondary' } as const;
 
 type Props = {
@@ -31,20 +23,11 @@ export function DetailBar({ team, onTeam, empty, onJump, marked, markedName, onM
   return (
     <div
       data-detail-bar={team}
-      className="sticky top-0 z-30 -mx-3 flex flex-wrap items-center gap-2 border-b border-line bg-background px-3 py-2 lg:-mx-4 lg:flex-nowrap lg:px-4"
+      className="sticky top-0 z-30 -mx-page flex flex-wrap items-center gap-2 border-b border-line bg-background px-page py-2 lg:flex-nowrap"
     >
-      {TEAMS.map(({ side, label, on, off }) => (
-        <button
-          key={side}
-          type="button"
-          data-detail-team={side}
-          aria-pressed={team === side}
-          onClick={() => onTeam(side)}
-          className={`${button} ${team === side ? on : off}`}
-        >
-          {t(label)}
-        </button>
-      ))}
+      <TeamSwitch team={team} onTeam={onTeam} dataAttribute="data-detail-team">
+        {(side) => t(side === 'own' ? 'US' : 'THEM')}
+      </TeamSwitch>
       {!empty && (
         <>
           <nav
@@ -85,7 +68,7 @@ export function DetailBar({ team, onTeam, empty, onJump, marked, markedName, onM
                   data-mark={position}
                   aria-pressed={marked === position}
                   onClick={() => onMark(position)}
-                  className={`${button} px-2.5 ${marked === position ? MARKED[team] : 'border-line'}`}
+                  className={`${button} ${marked === position ? MARKED[team] : 'border-line'}`}
                 >
                   {t(position)}
                 </button>

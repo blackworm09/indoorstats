@@ -39,7 +39,10 @@ for (const scouted of [true, false]) {
       scouted ? ['hitting', 'setter', 'serving', 'reception'] : ['hitting', 'reception', 'serving', 'rotations'],
     );
     await fitsEverySize(page, '[data-timeout-sheet] header, [data-pause] [data-block]');
-    await page.getByRole('button', { name: 'Zurück zu Live' }).click();
+    const live = page.locator('[data-timeout-sheet] [data-nav="track"]');
+    await expect(live).toHaveAccessibleName('Live');
+    await expect(live.locator('svg.lucide-chevron-left')).toHaveCount(1);
+    await live.click();
     await expect(page.locator('[data-nav="track"]')).toHaveAttribute('aria-current', 'page');
   });
 }

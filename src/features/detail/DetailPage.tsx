@@ -1,3 +1,4 @@
+import { reportCard, sectionTitle } from '../../shared/ui/statisticsStyles';
 import { useMemo, type ReactNode } from 'react';
 import AnalysisHeader from '../../AnalysisHeader';
 import { LayoutControls, LayoutSlot, useAnalysisLayout } from '../../AnalysisLayout';
@@ -47,9 +48,9 @@ function Section({
       data-section={id}
       data-outlined={outline ? '' : undefined}
       aria-labelledby={`detail-${id}`}
-      className={`flex min-w-0 scroll-mt-32 flex-col gap-3 rounded-xl border border-line bg-surface p-3 lg:scroll-mt-18 lg:p-4 ${outline}`}
+      className={`${reportCard} scroll-mt-32 lg:scroll-mt-18 ${outline}`}
     >
-      <h2 id={`detail-${id}`} className={`font-display text-lg font-bold uppercase tracking-label-wide ${color}`}>
+      <h2 id={`detail-${id}`} className={`${sectionTitle} ${color}`}>
         {t(title)}
         {scope && <span className="ml-2.5 text-detail text-mute">{scope}</span>}
       </h2>
@@ -75,7 +76,7 @@ function OtherReception({ team, onOpen }: { team: TeamSide; onOpen: (other: Team
       type="button"
       data-other-reception
       onClick={() => onOpen(other)}
-      className={`min-h-11 self-start font-display font-bold underline ${TITLE[other]}`}
+      className={`min-h-control self-start font-display font-bold underline ${TITLE[other]}`}
     >
       {t(OTHER_RECEPTION[team])} ›
     </button>

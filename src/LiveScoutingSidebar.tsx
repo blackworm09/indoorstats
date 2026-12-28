@@ -1,3 +1,5 @@
+import { compactTitle, compactMetric, tableRow, tableScroll } from './shared/ui/statisticsStyles';
+import { compactButton, compactChoice, neutralChoice, segmentButton } from './shared/ui/buttonStyles';
 import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { formatPercent as pct } from './shared/ui/formatPercent';
 import { useMemo, useState } from 'react';
@@ -13,12 +15,14 @@ import { PASS_SCALE, SERVE_SCALE, type Tone } from './shared/ui/ratingScales';
 import type { GameState, Player, Skill, StatEvent } from './types';
 
 export function LiveScoutingSidebar({
+  inert,
   gameState,
   setNum,
   rotation,
   display,
   opp,
 }: {
+  inert: boolean;
   gameState: GameState;
   setNum: number;
   rotation: number | null;
@@ -26,7 +30,10 @@ export function LiveScoutingSidebar({
   opp: OppCourt | null;
 }) {
   return (
-    <aside className="order-2 lg:order-1 shrink-0 lg:shrink flex flex-col lg:min-h-0 border-t lg:border-t-0 lg:border-r border-line">
+    <aside
+      inert={inert}
+      className="order-2 lg:order-1 min-w-0 lg:overflow-y-auto shrink-0 lg:shrink flex flex-col lg:min-h-0 border-t lg:border-t-0 lg:border-r border-line"
+    >
       <PointHistory events={gameState.events} set={setNum} />
       <AlertsPanel gameState={gameState} rotation={rotation} display={display} />
       <StatsTable gameState={gameState} display={display} setNum={setNum} opp={opp} />
@@ -64,9 +71,9 @@ function AlertsPanel({
     : [];
   const tagTone = () => 'text-mute';
   return (
-    <div className={`flex flex-col p-4 lg:px-5 lg:py-4 min-h-0 ${showAll ? 'flex-1' : ''}`}>
-      <div className="flex items-center gap-2 mb-2">
-        <span className="font-display text-sm font-bold tracking-display-wide uppercase">{t('Alerts')}</span>
+    <div className={`flex flex-col p-4 lg:p-5 min-h-0 ${showAll ? 'flex-1' : ''}`}>
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <span className={compactTitle}>{t('Alerts')}</span>
         <span className="font-display text-xs font-bold tracking-widest uppercase text-mute">· {now.length}</span>
         <InfoDot
           light
@@ -80,7 +87,7 @@ function AlertsPanel({
           <button
             onClick={() => setMenu((m) => !m)}
             data-alert-filter
-            className="h-8 px-2.5 rounded-md border border-line font-display font-bold tracking-label-wide uppercase text-xs whitespace-nowrap"
+            className={`${compactButton} tracking-label-wide text-xs whitespace-nowrap`}
           >
             {t('Filter')}: {t(FILTER_LABEL[filter])} ▾
           </button>
@@ -104,7 +111,7 @@ function AlertsPanel({
         <button
           onClick={() => setShowAll((v) => !v)}
           data-alert-all
-          className={`h-8 px-2.5 rounded-md border font-display font-bold tracking-label-wide uppercase text-xs whitespace-nowrap ${showAll ? 'border-ink text-ink' : 'border-line'}`}
+          className={`${compactChoice} tracking-label-wide text-xs whitespace-nowrap ${neutralChoice(showAll)}`}
         >
           {showAll ? t('Top 3') : t('Show all')}
         </button>
@@ -234,7 +241,7 @@ function StatsTable({
   const th = 'font-display text-caption font-bold tracking-label-wide text-mute text-right px-1.5 pb-1.5';
   const grp =
     'font-display text-detail font-bold tracking-display uppercase text-ink text-center px-1.5 pb-0.5 border-l border-line';
-  const td = 'text-right px-1.5 py-[5px] font-display text-[15px] font-bold tabular-nums';
+  const td = `text-right px-1.5 py-1 ${compactMetric}`;
   const label = (p: Player) => p.number.trim() || p.name.trim().slice(0, 3).toUpperCase();
   const row = (p: Player, dim: boolean) => {
     const a = atk.find((r) => r.id === p.id);
@@ -248,11 +255,7 @@ function StatsTable({
     const pTone = !ps || ps.n < N_MIN ? '' : pPos / ps.n >= 0.5 ? 'text-good' : pPos / ps.n < 0.35 ? 'text-bad' : '';
     const err = c ? c.err + c.blk : 0;
     return (
-      <tr
-        key={p.id}
-        data-stat={p.name.trim() || p.number}
-        className={`border-t border-line ${dim ? 'opacity-45' : ''}`}
-      >
+      <tr key={p.id} data-stat={p.name.trim() || p.number} className={`${tableRow} ${dim ? 'opacity-45' : ''}`}>
         <td className="px-1.5 py-[5px] font-display text-base font-bold whitespace-nowrap w-14">
           {label(p)}
           <WL v={wl[p.id] ?? 0} />
@@ -281,7 +284,7 @@ function StatsTable({
           key={m}
           onClick={() => pickMode(m)}
           data-statsmode={m}
-          className={`h-8 px-3 font-display font-bold text-xs tracking-widest uppercase ${mode === m ? (m === 'opp' ? 'bg-secondary text-background' : 'bg-ink text-background') : 'text-mute'}`}
+          className={`${segmentButton} text-xs tracking-widest ${mode === m ? (m === 'opp' ? 'bg-secondary text-background' : 'bg-ink text-background') : 'text-mute'}`}
         >
           {m === 'set' ? t('Set') : m === 'form' ? t('Form') : t('Opponent')}
         </button>
@@ -295,9 +298,9 @@ function StatsTable({
     </span>
   );
   return (
-    <div className="flex-1 min-h-0 flex flex-col border-t border-line p-4 lg:px-5 lg:py-4">
-      <div className="flex items-center gap-2 mb-1.5">
-        <span className="font-display text-sm font-bold tracking-display-wide uppercase">{t('Stats')}</span>
+    <div className="flex-1 min-h-0 flex flex-col border-t border-line p-4 lg:p-5">
+      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+        <span className={compactTitle}>{t('Stats')}</span>
         <span className="font-display text-xs font-bold tracking-widest uppercase text-mute truncate">
           {mode === 'set'
             ? `· ${t('Set')} ${setNum}`
@@ -319,7 +322,7 @@ function StatsTable({
       {mode === 'opp' && opp ? (
         <OppPanel state={gameState} setNum={setNum} c={opp} />
       ) : (
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className={`${tableScroll} flex-1 min-h-0 overflow-y-auto`}>
           {mode === 'set' ? (
             <table className="w-full border-collapse" data-stats>
               <thead>

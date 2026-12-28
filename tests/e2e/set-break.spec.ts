@@ -22,7 +22,7 @@ async function endSet(page: Page, scouted: boolean, lang: 'en' | 'de' = 'en', op
 test('our lineup first, then the team talk, then theirs when they step on court', async ({ isolatedPage: page }) => {
   await endSet(page, true);
   const start = page.locator('[data-start-set]');
-  await expect(start).toBeDisabled();
+  await expect(start).toHaveCount(0);
   await tab(page, 'lineup').click();
 
   // Someone new comes in, two starters trade places, everyone moves one position.
@@ -59,7 +59,7 @@ test('our lineup first, then the team talk, then theirs when they step on court'
   // Team talk. Coming back leads straight to them.
   for (const id of ['break', 'quick', 'detail', 'break', 'lineup']) await tab(page, id).click();
   await expect(side(page, 'opponent')).toHaveAttribute('aria-pressed', 'true');
-  await expect(start).toBeDisabled();
+  await expect(start).toHaveCount(0);
 
   // Same six one rotation further, one number we have not seen before.
   await position(page, 4).click();
@@ -76,7 +76,7 @@ test('our lineup first, then the team talk, then theirs when they step on court'
 
   // A change after confirming has to be confirmed again.
   await page.locator('[data-lineup-rotate="-1"]').click();
-  await expect(start).toBeDisabled();
+  await expect(start).toHaveCount(0);
   await page.locator('[data-lineup-rotate="1"]').click();
   await expect(start).toBeEnabled();
   await start.click();
@@ -196,16 +196,33 @@ for (const scouted of [true, false]) {
         [390, 844],
         [844, 390],
         [820, 1180],
+        [1024, 768],
         [1194, 834],
       ]) {
         await page.setViewportSize({ width, height });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-        if (width >= 820)
-          expect((await page.locator('[data-set-break] > header').boundingBox())!.height).toBeLessThan(64);
+        if (width >= 820) {
+          const header = page.locator('[data-set-break] > header');
+          const switchRow = header.locator('[data-lineup-switch]');
+          expect((await header.boundingBox())!.height).toBeLessThan((await switchRow.count()) ? 116 : 64);
+        }
         const cut = await page
-          .locator('[data-set-break] > header, [data-lineup-team], [data-opponent-rotation], [data-block]')
+          .locator(
+            '[data-set-break] > header, [data-setup-actions], [data-lineup-team], [data-opponent-rotation], [data-block]',
+          )
           .evaluateAll((list) => list.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
         expect(cut).toEqual([]);
+        // Keep short tab labels on a single line.
+        const wrapped = await page.locator('[data-break-tab]').evaluateAll((buttons) =>
+          buttons
+            .filter((button) => {
+              const range = document.createRange();
+              range.selectNodeContents(button);
+              return new Set(Array.from(range.getClientRects(), (rect) => rect.top)).size > 1;
+            })
+            .map((button) => button.textContent),
+        );
+        expect(wrapped).toEqual([]);
         // Every number of the player table stays readable, too.
         const clipped = await page
           .locator('[data-set-tactics] [role="cell"]')

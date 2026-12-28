@@ -1,14 +1,16 @@
+import { screen, headerFrame, scrollContent } from '../../shared/ui/layoutStyles';
+import { labeledButton } from '../../shared/ui/buttonStyles';
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { t } from '../../i18n';
 import QuickAnalysisView from '../../QuickAnalysisView';
 import ReportView from '../../ReportView';
 import { SetTactics, type TacticsFilter } from '../../SetTactics';
-import { BackButton } from '../../shared/ui/BackButton';
 import type { PreparationSaves } from '../../setupContracts';
 import type { GameState, OpponentRosterPlayer, PreparedDraft, TeamSide } from '../../types';
 import { PauseBlocks } from '../analysis/PauseSheet';
 import type { DetailTarget, OpenDetail } from '../detail/detailTarget';
-import { button, Lineups, StartButton } from './Lineups';
+import { PreparationActions } from './PreparationActions';
+import { RosterLink, LineupSwitch, Lineups } from './Lineups';
 import { TheirTactics } from './TheirTactics';
 import { useSetBreak } from './useSetBreak';
 import { useTrail } from './useTrail';
@@ -44,7 +46,7 @@ export function SetBreak({
   ...saves
 }: SetBreakProps) {
   const lineups = useSetBreak(state, initial, saves);
-  const { at, go, back } = useTrail<Place>(
+  const { at, previous, go, back } = useTrail<Place>(
     { tab: initial ? 'lineup' : 'break', side: lineups.startSide },
     (a, b) => a.tab === b.tab && (a.side === b.side || a.tab !== 'lineup'),
   );
@@ -72,6 +74,19 @@ export function SetBreak({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const { ready } = lineups;
+  const backLabel =
+    previous?.tab === 'lineup'
+      ? previous.side === 'own'
+        ? 'Own Starting 6'
+        : lineups.scouted
+          ? 'Opponent Starting 6'
+          : 'Opponent rotation'
+      : previous
+        ? TABS.find((item) => item.id === previous.tab)!.label
+        : tab === 'break'
+          ? t('Set {n}', { n: finished })
+          : 'Set break';
+  const navigation = { backLabel, set: lineups.set, ready, onStart, onBack: goBack };
   const showSet = (set: number | null) => setTactics((current) => ({ ...current, set }));
   const stats = useMemo(
     () => ({
@@ -81,8 +96,8 @@ export function SetBreak({
     [state, tactics],
   );
   return (
-    <div data-set-break={tab} className="flex h-full flex-col bg-background text-ink">
-      <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-line bg-surface px-2 py-1.5 lg:px-4">
+    <div data-set-break={tab} className={screen}>
+      <header className={headerFrame}>
         <h1 ref={heading} tabIndex={-1} className="sr-only">
           {t('Set break')}
         </h1>
@@ -90,7 +105,6 @@ export function SetBreak({
           aria-label={t('Set break')}
           className="flex w-full flex-wrap gap-1.5 sm:w-auto sm:max-lg:gap-1 sm:flex-nowrap lg:flex-1 lg:gap-2"
         >
-          <BackButton onBack={goBack} />
           {TABS.map(({ id, label }) => (
             <button
               key={id}
@@ -101,7 +115,7 @@ export function SetBreak({
                 setTarget(undefined);
                 setTab(id);
               }}
-              className={`${button} grow max-lg:text-xs max-sm:px-1 sm:max-lg:px-1.5 max-lg:tracking-normal sm:grow-0 ${tab === id ? 'border-primary' : 'border-line'}`}
+              className={`${labeledButton} grow whitespace-nowrap max-sm:px-1 sm:max-lg:px-1.5 sm:grow-0 ${tab === id ? 'border-primary' : 'border-line'}`}
             >
               {t(label)}
               {id === 'lineup' && ready && ' ✓'}
@@ -118,43 +132,51 @@ export function SetBreak({
             {t('Set {n}', { n: finished })}, {last.own}:{last.opponent}
           </span>
         </div>
-        <div className="contents sm:flex sm:justify-end lg:flex-1">
-          <StartButton set={lineups.set} ready={ready} onStart={onStart} />
-        </div>
+        {tab === 'lineup' && (
+          <div className="relative flex w-full justify-center">
+            <LineupSwitch side={side} onSide={(next) => go({ tab: 'lineup', side: next })} lineups={lineups} />
+            {side === 'own' && <RosterLink onRoster={onRoster} />}
+          </div>
+        )}
       </header>
       {tab === 'lineup' ? (
         <Lineups
           state={state}
           lineups={lineups}
+          navigation={navigation}
           side={side}
           onSide={(next) => go({ tab: 'lineup', side: next })}
           stats={stats}
           onSaveOpponentRoster={onSaveOpponentRoster}
-          onRoster={onRoster}
         />
       ) : (
-        <div key={tab} className="min-h-0 flex-1 overflow-y-auto">
-          {tab === 'break' && <PauseBlocks kind="setBreak" gameState={state} set={finished} onDetail={openFinished} />}
-          {tab === 'quick' && (
-            <QuickAnalysisView
-              gameState={state}
-              setFilter={filter}
-              onSetFilter={setFilter}
-              live={false}
-              onDetail={openDetail}
-            />
-          )}
-          {tab === 'detail' && (
-            <ReportView
-              gameState={state}
-              setFilter={filter}
-              onSetFilter={setFilter}
-              past={false}
-              target={target}
-              {...report}
-            />
-          )}
-        </div>
+        <>
+          <div key={tab} data-preparation-content className={scrollContent}>
+            {tab === 'break' && (
+              <PauseBlocks kind="setBreak" gameState={state} set={finished} onDetail={openFinished} />
+            )}
+            {tab === 'quick' && (
+              <QuickAnalysisView
+                gameState={state}
+                setFilter={filter}
+                onSetFilter={setFilter}
+                live={false}
+                onDetail={openDetail}
+              />
+            )}
+            {tab === 'detail' && (
+              <ReportView
+                gameState={state}
+                setFilter={filter}
+                onSetFilter={setFilter}
+                past={false}
+                target={target}
+                {...report}
+              />
+            )}
+          </div>
+          <PreparationActions navigation={navigation} />
+        </>
       )}
     </div>
   );

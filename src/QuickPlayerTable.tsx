@@ -1,3 +1,4 @@
+import { compactMetric, tableRow } from './shared/ui/statisticsStyles';
 import type { ReactNode } from 'react';
 import { formatPercent as pct } from './shared/ui/formatPercent';
 import { N_MIN, type EffLine } from './alerts';
@@ -40,7 +41,7 @@ function PlayerCells({ group, cells }: { group: (typeof groups)[number]; cells: 
           <div
             role="cell"
             key={column}
-            className={`min-w-0 px-1 text-center font-display text-lg tabular-nums @2xl:@max-3xl:px-0 @2xl:@max-3xl:text-base ${i === 0 ? playerDivider : ''} ${color ?? ''}`}
+            className={`min-w-0 px-1 @2xl:@max-3xl:px-0 text-center ${compactMetric} ${i === 0 ? playerDivider : ''} ${color ?? ''}`}
           >
             <div className={`${caption} ${columnTone(column)} @2xl:hidden`}>{t(column)}</div>
             {value}
@@ -184,12 +185,12 @@ export function PlayerTable({
                 )}
               </div>
             </div>
-            <div role="rowgroup" className="divide-y divide-ink/25">
+            <div role="rowgroup">
               {players.map(({ id, name, number, a, p, s }) => (
                 <div
                   role="row"
                   key={id}
-                  className={`grid grid-cols-2 items-start gap-y-2 py-2 @2xl:items-stretch @2xl:gap-y-0 @2xl:py-1 ${playerGrid}`}
+                  className={`grid grid-cols-2 items-start gap-y-2 py-2 ${tableRow} @2xl:items-stretch @2xl:gap-y-0 @2xl:py-1 ${playerGrid}`}
                 >
                   <span role="rowheader" className="min-w-0 font-display text-lg font-bold uppercase">
                     <PlayerIdentity number={number} name={name} id={id} onPlayer={onPlayer} />
@@ -198,7 +199,7 @@ export function PlayerTable({
                     <span className={`${caption} mr-2 text-mute @2xl:hidden`}>W–L</span>
                     <span
                       data-wl={balance[id] ?? 0}
-                      className={`font-display text-lg font-bold tabular-nums ${tone(balance[id] ?? null) || 'text-mute'}`}
+                      className={`${compactMetric} ${tone(balance[id] ?? null) || 'text-mute'}`}
                     >
                       {balance[id] > 0 ? `+${balance[id]}` : balance[id] < 0 ? `−${-balance[id]}` : '±0'}
                     </span>

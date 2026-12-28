@@ -1,3 +1,5 @@
+import { inputClass, opponentInputClass, jerseyInput } from './shared/ui/inputStyles';
+import { buttonClass, iconButton } from './shared/ui/buttonStyles';
 import { ChartNoAxesColumn, Plus, Trash2 } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { t } from './i18n';
@@ -17,12 +19,6 @@ function newRosterPlayer(players: Player[]): Player {
     slot: Math.max(0, ...players.map((p) => p.slot ?? 0)) + 1,
   };
 }
-
-export const inputClass =
-  'min-w-0 bg-card border border-line rounded-lg h-11 px-3 outline-none focus-visible:border-primary';
-export const buttonClass =
-  'min-h-11 px-4 rounded-lg border border-line font-display font-bold uppercase disabled:opacity-40';
-export const primaryClass = `${buttonClass} bg-ink text-background`;
 
 // IDS-146 ROSTER-LIMIT-R1: show the same advisory for either match roster.
 export function MatchRosterLimitNotice({ count, own = false }: { count: number; own?: boolean }) {
@@ -86,9 +82,7 @@ export function RosterEditor({
   const sort = useRosterSort(fullList ? players : active, true, '');
   const validation = selected === undefined && !opponent ? null : validateRoster(validationRoster ?? active);
   const roles = opponent ? ROLES.slice(3, 4).concat(ROLES.slice(0, 3), ROLES.slice(4)) : ROLES;
-  const fieldClass = opponent
-    ? inputClass.replace('focus-visible:border-primary', 'focus-visible:border-secondary')
-    : inputClass;
+  const fieldClass = opponent ? opponentInputClass : inputClass;
   const available = fullList || selected === undefined ? [] : players.filter((p) => !selected.includes(p.id));
   const editor = useRef<HTMLDivElement>(null);
   const entryHelpId = useId();
@@ -233,7 +227,7 @@ export function RosterEditor({
       <p className={compact ? 'sr-only' : 'text-sm text-mute'} id={entryHelpId}>
         {t('Press Escape in a player field to reach other controls with Tab.')}
       </p>
-      <div className={fullList ? 'grid gap-2' : opponent ? 'grid gap-2 overflow-x-auto' : 'grid gap-2 lg:grid-cols-2'}>
+      <div className={fullList || opponent ? 'grid gap-2' : 'grid gap-2 lg:grid-cols-2'}>
         {sort.rows.map(({ player: p, originalIndex }) => {
           const issue = validation?.duplicate.has(p.id)
             ? 'Duplicate jersey number'
@@ -274,7 +268,7 @@ export function RosterEditor({
               {fullList && (
                 <label
                   className={`flex cursor-pointer items-center justify-center ${
-                    rowTap ? 'relative min-h-14 w-full self-stretch' : 'size-11'
+                    rowTap ? 'relative min-h-control-large w-full self-stretch' : 'size-control'
                   }`}
                   data-roster-checkbox-target={rowTap || undefined}
                   {...tapHandlers}
@@ -296,13 +290,7 @@ export function RosterEditor({
                     : ''
                 }`}
               >
-                <div
-                  className={
-                    opponent && !fullList
-                      ? 'flex min-w-[325px] gap-1 items-center'
-                      : 'flex flex-wrap gap-2 items-center'
-                  }
-                >
+                <div className="flex flex-wrap gap-2 items-center">
                   <input
                     data-roster-number
                     type="text"
@@ -321,7 +309,7 @@ export function RosterEditor({
                     aria-label={t('Jersey number')}
                     aria-invalid={!!issue}
                     aria-describedby={issue ? `${issueId} ${entryHelpId}` : entryHelpId}
-                    className={`${fieldClass} w-14 text-center px-1 ${issue ? 'border-bad' : ''}`}
+                    className={`${jerseyInput(opponent)} w-14 text-center`}
                   />
                   <input
                     data-roster-name
@@ -336,11 +324,11 @@ export function RosterEditor({
                     onChange={(e) => onChange({ ...p, name: e.target.value })}
                     placeholder={opponent ? '' : t('Player {n}', { n: p.slot ?? originalIndex + 1 })}
                     aria-label={t('Player name')}
-                    className={`${fieldClass} flex-1 min-w-20`}
+                    className={`${fieldClass} flex-1 basis-20`}
                   />
-                  <div className="flex gap-2 items-center">
+                  <div className="flex min-w-0 max-w-full flex-wrap gap-2 items-center">
                     <div
-                      className="flex rounded-lg border border-line overflow-hidden"
+                      className="flex min-w-0 max-w-full flex-wrap rounded-lg border border-line"
                       role="group"
                       aria-label={t('Role')}
                       aria-describedby={partlyEditable ? referenceHintId : undefined}
@@ -352,7 +340,7 @@ export function RosterEditor({
                           disabled={fixed || !included}
                           aria-pressed={p.role === role}
                           onClick={() => onChange({ ...p, role })}
-                          className={`h-11 ${opponent ? 'w-8 shrink-0' : 'w-9'} font-display text-xs font-bold ${p.role === role && opponent ? 'bg-secondary text-background' : p.role === role ? 'bg-ink text-background' : 'text-mute'}`}
+                          className={`h-control ${opponent ? 'w-8 shrink-0' : 'w-9'} font-display text-xs font-bold ${p.role === role && opponent ? 'bg-secondary text-background' : p.role === role ? 'bg-ink text-background' : 'text-mute'}`}
                         >
                           {t(ROLE_SHORT[role])}
                         </button>
@@ -367,7 +355,7 @@ export function RosterEditor({
                       <button
                         type="button"
                         data-roster-remove
-                        className="size-11 shrink-0 rounded-lg border border-line"
+                        className={iconButton}
                         aria-label={t(removeLabel)}
                         onClick={() => onRemove(p.id)}
                       >
@@ -402,7 +390,7 @@ export function RosterEditor({
                   role="img"
                   aria-label={t('Individual statistics available')}
                   title={t('Individual statistics available')}
-                  className="flex h-11 items-center justify-center text-primary"
+                  className="flex h-control items-center justify-center text-primary"
                 >
                   <ChartNoAxesColumn aria-hidden="true" className="size-5" />
                 </span>

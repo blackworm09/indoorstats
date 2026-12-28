@@ -9,7 +9,7 @@ test('creates a match and confirms six starters through the setup UI', async ({ 
   ]);
   await page.locator('[data-new-match]').click();
   await page.locator('[data-setup-opp]').fill('Synthetic opponent');
-  await page.locator('[data-setup-go]').click();
+  await page.locator('footer [data-action-slot="primary"] [data-setup-go]').click();
   await page
     .locator('[data-setup-actions]')
     .getByRole('button', { name: /Own starting lineup/ })
@@ -25,7 +25,7 @@ test('creates a match and confirms six starters through the setup UI', async ({ 
     .getByRole('button', { name: /Own starting lineup/ })
     .click();
   await expect(page.locator('[data-lineup-pos="1"]')).toContainText('A');
-  await expect(page.locator('[data-start-set]')).toBeDisabled();
+  await expect(page.locator('[data-start-set]')).toHaveCount(0);
   for (const name of ['B', 'C', 'D', 'E', 'F'])
     await page.getByRole('button', { name: new RegExp(`^#\\d ${name}`) }).click();
   await page.locator('[data-lineup-confirm]').click();
@@ -98,7 +98,12 @@ test('finishes a set and opens the next-set preparation', async ({ isolatedPage:
   await expectScore(page, 24, 20);
   await page.locator('[data-their-serve-error]').click();
   await expectScore(page, 25, 20);
-  await page.locator('[data-set-end-confirm]').click();
+  const actions = page.locator('[data-action-row]:has([data-set-end-confirm]) button');
+  await expect(actions).toHaveCount(2);
+  await expect
+    .poll(() => actions.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height)))
+    .toEqual([56, 56]);
+  await page.locator('[data-action-slot="primary"] [data-set-end-confirm]').click();
   await expect.poll(async () => (await savedMatch(page)).setHistory).toEqual([{ own: 25, opponent: 20 }]);
   await expect(page.locator('[data-set-break="break"]')).toBeVisible();
   await page.locator('[data-break-tab="lineup"]').click();

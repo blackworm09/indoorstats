@@ -1,3 +1,4 @@
+import { tileBase } from './shared/ui/courtStyles';
 import type { ReactNode } from 'react';
 import { RotateCcw, RotateCw } from 'lucide-react';
 import { t } from './i18n';
@@ -21,7 +22,7 @@ const ACCENT = {
   },
 } as const;
 
-const BUTTON = 'h-9 rounded-md font-display font-bold';
+const BUTTON = 'min-h-control-compact rounded-control font-display font-bold';
 
 export function CourtBar({
   team,
@@ -114,7 +115,7 @@ export function courtTileClass({
   const background = expected ? a.expected : selected && !receiving ? a.soft : '';
   // IDS-130: the dashed libero frame stays clearly visible, only her number and role are greyed out
   const dim = !dimmed ? '' : libero ? '[&>*]:opacity-35' : 'opacity-35';
-  return `h-[76px] xl:h-[88px] rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 transition-none select-none ${border} ${background} ${dim}`;
+  return `min-h-[76px]! xl:min-h-[88px]! ${tileBase} transition-none select-none ${border} ${background} ${dim}`;
 }
 
 const SMALL = 'font-display text-caption leading-none tracking-widest whitespace-nowrap';

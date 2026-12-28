@@ -218,7 +218,7 @@ describe('IDS-146 A2 prepared-match flow', () => {
     const ownConfirmed = render(confirmOwnPreparation(state, 'A', ownLineup, true)!);
     expect(ownConfirmed).toContain('data-first-lineup="opponent"');
     expect(ownConfirmed).toContain('Us ✓');
-    expect(ownConfirmed).toMatch(/data-start-set="true" disabled=""/);
+    expect(ownConfirmed).not.toContain('data-start-set');
     // IDS-180: the roster button needs a roster action.
     expect(render(state, noop)).toContain('data-team-roster');
     expect(render(state)).not.toContain('data-team-roster');

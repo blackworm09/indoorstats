@@ -1,3 +1,6 @@
+import { fullscreenOverlay } from './shared/ui/overlayStyles';
+import { headerFrame, headerTitle } from './shared/ui/layoutStyles';
+import { buttonClass, primaryClass } from './shared/ui/buttonStyles';
 import { useState } from 'react';
 import { t } from './i18n';
 import { FullscreenButton } from './FullscreenButton';
@@ -5,7 +8,7 @@ import { MatchHomeButton, SetupActionBar, SetupCancelButton, SetupLink } from '.
 import { OppLineupSheet } from './OppViews';
 import { emptyOppLineup } from './opp';
 import { reconcileOpponentDraft, updateOpponentEditor, validOpponentRoster } from './opponentRoster';
-import { buttonClass, MatchRosterLimitNotice, primaryClass, RosterEditor } from './RosterEditor';
+import { MatchRosterLimitNotice, RosterEditor } from './RosterEditor';
 import { useRosterDialogFocus } from './rosterDialogFocus';
 import { selectedOpponentRoster } from './opponentDraft';
 import {
@@ -129,21 +132,14 @@ export function OpponentMatchRoster({
     setRoster(draft.roster, selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id]);
   };
   return (
-    <div className="fixed inset-0 z-125 bg-background text-ink flex flex-col" data-opponent-roster>
-      <header className="shrink-0 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 sm:px-8">
-        <h1
-          id="opponent-roster-title"
-          className="min-w-0 line-clamp-2 break-words font-display text-3xl font-bold uppercase text-secondary"
-        >
+    <div className={`${fullscreenOverlay} text-ink`} data-opponent-roster>
+      <header className={headerFrame}>
+        {onHome && <MatchHomeButton onHome={onHome} />}
+        <h1 id="opponent-roster-title" className={`${headerTitle} flex-1 line-clamp-2 uppercase text-secondary`}>
           {setup && '3/5 · '}
           {t('Opponent match roster')} · {opponentName}
         </h1>
-        {(setup || onHome) && (
-          <div className="flex items-center gap-2">
-            <FullscreenButton />
-            {onHome ? <MatchHomeButton onHome={onHome} /> : <SetupCancelButton onClose={onClose} />}
-          </div>
-        )}
+        {(setup || onHome) && <FullscreenButton />}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:px-8">
         <div className="max-w-3xl mx-auto space-y-4">
@@ -166,9 +162,17 @@ export function OpponentMatchRoster({
       </div>
       <SetupActionBar
         notice={<MatchRosterLimitNotice count={roster.length} />}
-        navigation={
-          setup && {
-            back: (
+        secondary={
+          <>
+            {!onHome &&
+              (setup ? (
+                <SetupCancelButton onClose={onClose} />
+              ) : (
+                <button onClick={onClose} className={buttonClass}>
+                  {t('Cancel')}
+                </button>
+              ))}
+            {setup && (
               <SetupLink
                 target="Own match roster"
                 direction="back"
@@ -176,8 +180,8 @@ export function OpponentMatchRoster({
                 onClick={setup.onBack}
                 className={buttonClass}
               />
-            ),
-          }
+            )}
+          </>
         }
       >
         {setup ? (
@@ -190,20 +194,14 @@ export function OpponentMatchRoster({
             disabled={!validOpponentRoster(roster)}
           />
         ) : (
-          <>
-            {!onHome && (
-              <button onClick={onClose} className={buttonClass}>
-                {t('Cancel')}
-              </button>
-            )}
-            <button
-              onClick={onNext}
-              className={`${primaryClass} max-w-full break-words`}
-              disabled={!validOpponentRoster(roster)}
-            >
-              {t('Next')} · {t('Lineup')} · {opponentName}
-            </button>
-          </>
+          <SetupLink
+            target="Lineup"
+            teamName={opponentName}
+            direction="forward"
+            onClick={onNext}
+            disabled={!validOpponentRoster(roster)}
+            className={primaryClass}
+          />
         )}
       </SetupActionBar>
     </div>

@@ -1,3 +1,7 @@
+import { courtRow, tileBase } from './shared/ui/courtStyles';
+import { useRosterDialogFocus } from './rosterDialogFocus';
+import { responsiveBackdrop, teamPanel } from './shared/ui/overlayStyles';
+import { buttonClass, iconButton } from './shared/ui/buttonStyles';
 import { useRef, useState, type ReactNode } from 'react';
 import { Users, X } from 'lucide-react';
 import { t } from './i18n';
@@ -50,34 +54,33 @@ export function LiveTeamSheet({
   onRoster?: () => void;
 } & OwnTeamProps &
   OpponentTeamProps) {
+  const dialog = useRosterDialogFocus();
   const backdrop = useBackdropCancel(onClose);
   const own = team === 'own';
   return (
-    <div
-      {...backdrop}
-      className="fixed inset-0 z-140 flex items-end sm:items-center justify-center bg-black/70"
-      data-live-team={team}
-    >
-      <div className="bg-surface border border-line p-5 rounded-t-2xl sm:rounded-2xl w-full max-w-xl shadow-2xl max-h-[94dvh] overflow-y-auto space-y-4">
+    <div {...backdrop} className={responsiveBackdrop} data-live-team={team}>
+      <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        aria-label={t(own ? 'Us' : 'Them')}
+        className={`${teamPanel} space-y-4`}
+      >
         <div className="flex items-center justify-between gap-2">
           {onRoster ? (
             <button
               type="button"
               onClick={onRoster}
               data-team-roster
-              className={`min-h-11 px-4 rounded-lg border border-line inline-flex items-center gap-2 font-display font-bold uppercase tracking-widest text-sm ${own ? 'text-primary' : 'text-secondary'}`}
+              className={`${buttonClass} inline-flex items-center gap-2 tracking-widest text-sm ${own ? 'text-primary' : 'text-secondary'}`}
             >
               <Users aria-hidden="true" className="w-4 h-4" /> {t('Team Roster')}
             </button>
           ) : (
             <span />
           )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('Close')}
-            className="w-11 h-11 shrink-0 rounded-lg border border-line flex items-center justify-center"
-          >
+          <button type="button" onClick={onClose} aria-label={t('Close')} className={iconButton}>
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -405,7 +408,7 @@ function OpponentTeam({
           type="button"
           onClick={onOppLiberoNumber}
           data-team-libero
-          className="min-h-11 w-full rounded-lg border border-line px-3 text-left font-display font-bold uppercase"
+          className={`${buttonClass} w-full text-left`}
         >
           {t('Libero')}{' '}
           <span className="text-mute">
@@ -449,10 +452,7 @@ function Court({ children }: { children: (pos: number) => ReactNode }) {
   return (
     <div className="space-y-2.5">
       {COURT_LAYOUT.map((row, r) => (
-        <div
-          key={row.includes(3) ? 'front' : 'back'}
-          className={`grid grid-cols-3 gap-2.5 ${r === 1 ? 'pt-2.5 border-t border-dashed border-line' : ''}`}
-        >
+        <div key={row.includes(3) ? 'front' : 'back'} className={courtRow(r)}>
           {row.map(children)}
         </div>
       ))}
@@ -541,7 +541,7 @@ function Tile({
       style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
       {...(own ? { 'data-team-slot': pos } : { 'data-team-opp-slot': pos })}
       data-fixing={selected && fixing ? '1' : undefined}
-      className={`h-[68px] min-w-0 select-none rounded-lg flex flex-col items-center justify-center gap-0.5 px-1 ${look}`}
+      className={`h-[68px] ${tileBase} select-none ${look}`}
     >
       <span className={small}>P{pos}</span>
       <span

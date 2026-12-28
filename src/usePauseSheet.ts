@@ -61,6 +61,9 @@ export function usePauseSheet(
       show(mode, target);
     },
     /** One screen back in the analysis. */
+    backTarget: { home: 'Home', live: 'Live', timeout: 'Timeout', quick: 'Quick', detail: 'Detail' }[
+      trail.at(-1) ?? 'live'
+    ],
     backInAnalysis: () => {
       setTrail(trail.slice(0, -1));
       leadTo[trail.at(-1) ?? 'live']();

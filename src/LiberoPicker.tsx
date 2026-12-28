@@ -112,7 +112,7 @@ export function LiberoPicker({
     else setFirstReplaces(next);
   };
 
-  const choice = 'min-h-11 min-w-0 truncate rounded-lg px-2 disabled:opacity-40';
+  const choice = 'min-h-control min-w-0 truncate rounded-control px-2 disabled:opacity-40';
   const modeButton = (mode: 'one' | 'two', label: string) => (
     <button
       type="button"
@@ -182,7 +182,7 @@ export function LiberoPicker({
                     data-libero-target={x.key}
                     aria-pressed={covers.includes(x.key)}
                     onClick={() => chooseTarget(x.key)}
-                    className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-lg leading-tight disabled:opacity-40 ${covers.includes(x.key) ? on : 'border border-line'}`}
+                    className={`flex min-h-control min-w-0 flex-col items-center justify-center rounded-control leading-tight disabled:opacity-40 ${covers.includes(x.key) ? on : 'border border-line'}`}
                   >
                     <span>{x.label}</span>
                     <span className="text-xs text-mute">{x.role}</span>

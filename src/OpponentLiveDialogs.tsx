@@ -1,3 +1,8 @@
+import { SetupActionBar } from './SetupActionBar';
+import { useBackdropCancel } from './useBackdropCancel';
+import { useRosterDialogFocus } from './rosterDialogFocus';
+import { bottomPanel, bottomBackdrop, bottomEditor } from './shared/ui/overlayStyles';
+import { buttonBase, selectedTeam, largeButton, largeBase, iconButton } from './shared/ui/buttonStyles';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { X } from 'lucide-react';
@@ -99,7 +104,7 @@ function OppLiberoPanel({
                 key={s.slot}
                 onClick={() => toggle(s.slot)}
                 data-replace={s.slot}
-                className={`h-10 px-3 rounded-lg font-display text-sm font-bold ${libero.replaces.includes(s.slot) ? 'border-emphasis border-secondary text-secondary' : 'border border-line text-mute'}`}
+                className={`${buttonBase} min-h-control border px-3 text-sm ${selectedTeam('opponent', libero.replaces.includes(s.slot))}`}
               >
                 {s.label}
               </button>
@@ -155,20 +160,22 @@ export function OppSubSheet({
   useLayoutEffect(() => {
     openedAt.current = Date.now();
   }, []);
+  const dialog = useRosterDialogFocus();
+  const backdrop = useBackdropCancel(() => {
+    if (Date.now() - openedAt.current > 500) onClose();
+  });
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-150 flex items-end justify-center bg-black/70"
-      onClick={() => {
-        if (Date.now() - openedAt.current > 500) onClose();
-      }}
-    >
+    <div {...backdrop} className={bottomBackdrop}>
       <motion.div
+        ref={dialog}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t(fix ? 'Number' : 'Opponent sub')}
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.15 }}
-        onClick={(e) => e.stopPropagation()}
-        className="bg-surface border border-line border-b-0 rounded-t-2xl w-full max-w-4xl p-5 lg:p-6 grid lg:grid-cols-[minmax(0,1fr)_320px] gap-6"
+        className={`${bottomPanel} grid lg:grid-cols-[minmax(0,1fr)_320px] gap-4`}
         data-opp-sub
       >
         <div className="space-y-3">
@@ -177,11 +184,7 @@ export function OppSubSheet({
               {fix ? t('Number') : t('Opponent sub')}
             </span>
             <div className="flex items-center gap-2">
-              <button
-                onClick={onClose}
-                aria-label={t('Close')}
-                className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"
-              >
+              <button onClick={onClose} aria-label={t('Close')} className={iconButton}>
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -228,58 +231,58 @@ export function OppLiberoSheet({
   const [field, setField] = useState<OppLiberoDraft['field']>(initial?.field ?? 'rec');
   const [draft, setDraft] = useState(initial?.number ?? '');
   const slots = c.nums.map((n, i) => ({ slot: i, label: `#${n} ${t(c.roles[i])}` }));
+  const dialog = useRosterDialogFocus();
+  const backdrop = useBackdropCancel(onClose);
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-150 flex items-end justify-center bg-black/70"
-      onClick={onClose}
-    >
+    <div {...backdrop} className={bottomBackdrop}>
       <motion.div
+        ref={dialog}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('Libero')}
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.15 }}
-        onClick={(e) => e.stopPropagation()}
-        className="bg-surface border border-line border-b-0 rounded-t-2xl w-full max-w-4xl p-5 lg:p-6 space-y-4 max-h-[92dvh] overflow-y-auto"
+        className={bottomEditor}
         data-opp-libero
       >
-        <div className="flex items-center justify-between">
-          <span className="font-display text-2xl font-bold tracking-label-compact uppercase">{t('Libero')}</span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onClose}
-              aria-label={t('Close')}
-              className="w-10 h-10 rounded-lg border border-line flex items-center justify-center"
-            >
-              <X className="w-5 h-5" />
-            </button>
+        <div className="min-h-0 overflow-y-auto p-page space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="font-display text-2xl font-bold tracking-label-compact uppercase">{t('Libero')}</span>
+            <div className="flex items-center gap-2">
+              <button onClick={onClose} aria-label={t('Close')} className={iconButton}>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
+          <OppLiberoPanel
+            libero={lib}
+            onChange={setLib}
+            slots={slots}
+            roster={roster}
+            field={field}
+            setField={setField}
+            draft={draft}
+            setDraft={setDraft}
+          />
         </div>
-        <OppLiberoPanel
-          libero={lib}
-          onChange={setLib}
-          slots={slots}
-          roster={roster}
-          field={field}
-          setField={setField}
-          draft={draft}
-          setDraft={setDraft}
-        />
-        <div className="flex gap-2">
-          <button
-            onClick={onClose}
-            className="w-36 h-14 rounded-lg border border-line font-display font-bold tracking-display uppercase"
-          >
-            {t('Cancel')}
-          </button>
+        <SetupActionBar
+          secondary={
+            <button onClick={onClose} className={`${largeButton} min-w-0 flex-1 tracking-display`}>
+              {t('Cancel')}
+            </button>
+          }
+        >
           <button
             onClick={() => onDone(lib)}
             disabled={roster !== undefined && !validOpponentLibero(lib, roster)}
             data-opp-libero-ok
-            className="flex-1 h-14 rounded-lg bg-secondary text-background font-display text-lg font-bold tracking-display uppercase disabled:opacity-35"
+            className={`${largeBase} flex-1 min-w-0 bg-secondary text-background text-lg tracking-display wrap-anywhere`}
           >
             {t('Apply')}
           </button>
-        </div>
+        </SetupActionBar>
       </motion.div>
     </div>
   );

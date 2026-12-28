@@ -1,6 +1,9 @@
+import { labeledButton } from '../../shared/ui/buttonStyles';
+import { headerFrame, scrollContent, contentPadding } from '../../shared/ui/layoutStyles';
 import { useEffect, useMemo, useRef } from 'react';
 import { t } from '../../i18n';
 import { analysisScore } from '../../quickAnalysis';
+import { SetupLink } from '../../SetupActionBar';
 import { BackButton } from '../../shared/ui/BackButton';
 import type { GameState } from '../../types';
 import type { DetailTarget, OpenDetail } from '../detail/detailTarget';
@@ -26,7 +29,7 @@ export function PauseBlocks({
   const data = useMemo(() => quickData(gameState, set, timeout), [gameState, set, timeout]);
   const content = { data, gameState, sets: gameState.setHistory.map((_, index) => index + 1), brief: true };
   return (
-    <div data-pause={kind} className="@container/quick p-3 pb-20 lg:p-4">
+    <div data-pause={kind} className={`@container/quick ${contentPadding}`}>
       <div className={`grid grid-cols-1 gap-3 @2xl/quick:grid-cols-2 ${COLUMNS[kind]}`}>
         {pauseBlocks(kind, data.scouted).map((id) => (
           <AnalysisBlock
@@ -43,8 +46,7 @@ export function PauseBlocks({
   );
 }
 
-const button =
-  'min-h-11 grow rounded-lg border px-3 font-display text-sm font-bold uppercase tracking-label whitespace-nowrap sm:grow-0';
+const button = `${labeledButton} grow sm:grow-0`;
 
 type Props = {
   gameState: GameState;
@@ -59,9 +61,9 @@ export function TimeoutSheet({ gameState, set, onAnalysis, onLive }: Props) {
   useEffect(() => heading.current?.focus(), []);
   const score = analysisScore(gameState, set);
   return (
-    <div data-timeout-sheet className="min-h-0 flex-1 overflow-y-auto bg-background">
-      <header className="sticky top-0 z-40 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-surface px-2 py-1.5 lg:px-4">
-        <BackButton onBack={onLive} />
+    <div data-timeout-sheet className={`${scrollContent} bg-background`}>
+      <header className={`${headerFrame} sticky top-0 z-40`}>
+        <BackButton target="Live" onBack={onLive} />
         <div className="flex flex-1 items-baseline gap-2 whitespace-nowrap font-display font-bold">
           <h1 ref={heading} tabIndex={-1} className="text-xl uppercase tracking-label outline-none sm:text-2xl">
             {t('Timeout')}
@@ -92,14 +94,13 @@ export function TimeoutSheet({ gameState, set, onAnalysis, onLive }: Props) {
           >
             {t('Detail')}
           </button>
-          <button
-            type="button"
+          <SetupLink
             data-nav="track"
+            target="Live"
+            direction="back"
             onClick={onLive}
             className={`${button} border-ink bg-ink text-background`}
-          >
-            {t('Back to live')}
-          </button>
+          />
         </nav>
       </header>
       <PauseBlocks kind="timeout" gameState={gameState} set={set} onDetail={(target) => onAnalysis('detail', target)} />

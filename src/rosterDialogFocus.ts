@@ -25,7 +25,12 @@ export function useRosterDialogFocus(active = true, screen?: string) {
 
     const opener = document.activeElement;
     const keepFocus = (event: FocusEvent) => {
-      if (!dialog.closest('[inert]') && event.target instanceof Node && !dialog.contains(event.target))
+      if (
+        !dialog.closest('[inert]') &&
+        !dialog.querySelector('dialog:modal') &&
+        event.target instanceof Node &&
+        !dialog.contains(event.target)
+      )
         focusFirst(dialog);
     };
 
@@ -36,6 +41,7 @@ export function useRosterDialogFocus(active = true, screen?: string) {
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
+        dialog.querySelector('dialog:modal') ||
         dialog.closest('[inert]')
       )
         return;

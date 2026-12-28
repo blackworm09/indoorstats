@@ -1,6 +1,9 @@
+import { screen, headerFrame, headerTitle, scrollContent, contentPadding } from './shared/ui/layoutStyles';
+import { inputClass } from './shared/ui/inputStyles';
+import { buttonClass, primaryClass, standardChoice, standardButton, selectedTeam } from './shared/ui/buttonStyles';
 import { useState } from 'react';
 import { t } from './i18n';
-import { buttonClass, inputClass, primaryClass, RosterEditor } from './RosterEditor';
+import { RosterEditor } from './RosterEditor';
 import { newId } from './storage';
 import type { Team } from './types';
 import { FullscreenButton } from './FullscreenButton';
@@ -37,35 +40,32 @@ export function TeamManagement({
   };
 
   return (
-    <div className="h-full flex flex-col bg-background text-ink" data-team-management>
-      <header className="shrink-0 flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-2 sm:px-8">
-        <h1 className="font-display text-3xl font-bold uppercase">{t('Teams')}</h1>
-        <div className="flex items-center gap-2">
-          <FullscreenButton />
-          <SetupCancelButton onClose={onClose} />
-        </div>
+    <div className={screen} data-team-management>
+      <header className={headerFrame}>
+        <h1 className={`${headerTitle} uppercase`}>{t('Teams')}</h1>
+        <FullscreenButton />
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="max-w-5xl mx-auto space-y-5 p-5 sm:px-8">
+      <div className={scrollContent}>
+        <div className={`${contentPadding} max-w-5xl mx-auto space-y-4`}>
           <div className="flex flex-wrap gap-2">
             {draft.map((x) => (
               <button
                 key={x.id}
                 aria-pressed={x.id === selected}
                 onClick={() => setSelected(x.id)}
-                className={`${buttonClass} ${x.id === selected ? 'border-primary text-primary' : ''}`}
+                className={`${standardChoice} ${selectedTeam('own', x.id === selected)}`}
               >
                 {x.name || t('Team')}
                 {x.isDefault && ` · ${t('Default team')}`}
               </button>
             ))}
-            <button onClick={addTeam} className={buttonClass}>
+            <button onClick={addTeam} className={standardButton}>
               + {t('Team')}
             </button>
           </div>
           {team && (
             <>
-              <div data-team-context className="sticky top-0 z-20 -mx-5 bg-background px-5 py-2 sm:-mx-8 sm:px-8">
+              <div data-team-context className="sticky top-0 z-20 -mx-4 lg:-mx-5 bg-background px-4 py-2 lg:px-5">
                 <input
                   aria-label={t('Team name')}
                   value={team.name}
@@ -115,7 +115,7 @@ export function TeamManagement({
           )}
         </div>
       </div>
-      <SetupActionBar navigation={{}}>
+      <SetupActionBar secondary={<SetupCancelButton onClose={onClose} />}>
         <button onClick={() => onSave(draft)} className={primaryClass}>
           {t('Save')}
         </button>

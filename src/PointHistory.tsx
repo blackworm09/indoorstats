@@ -1,3 +1,4 @@
+import { sectionTitle, compactTitle, section } from './shared/ui/statisticsStyles';
 import { getLang, t } from './i18n';
 import { pointHistoryCauses, recentSetHistory } from './recentSetHistory';
 import type { MatchEvent } from './types';
@@ -21,15 +22,8 @@ export default function PointHistory({
   const lang = getLang() === 'de' ? 'de' : 'en';
 
   return (
-    <section
-      aria-label={title ?? t('Point history')}
-      className={analysis ? 'min-w-0 flex flex-col gap-4' : 'shrink-0 px-4 py-2 lg:px-5'}
-    >
-      <h2
-        className={`font-display font-bold uppercase tracking-display-wide ${analysis ? 'text-lg' : 'mb-1.5 text-sm'}`}
-      >
-        {title ?? t('Point history')}
-      </h2>
+    <section aria-label={title ?? t('Point history')} className={analysis ? section : 'shrink-0 px-4 py-2 lg:px-5'}>
+      <h2 className={analysis ? sectionTitle : compactTitle}>{title ?? t('Point history')}</h2>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-stretch gap-x-2">
         <div
           aria-hidden="true"
