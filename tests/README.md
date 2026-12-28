@@ -171,14 +171,14 @@ The browser E2E command also runs axe-core 4.14.1 via @axe-core/playwright 4.14.
 
 The separate `npm run test:visual` compares eight unmasked PNG screenshots against versioned references in `tests/e2e/visual-references/<platform>/`. The real production bundle runs on the same isolated local preview server. Fixed Chromium, clock, timezone, locale, scale, viewport, disabled animations, hidden caret and blocked external fonts improve repeatability. Pixelmatch threshold 0.1 and max differing pixel ratio 0.001 limit minor raster differences. The original cases are `home.png`, `live-tablet.png`, `team-sheet-phone.png` and `detail.png`. IDS-220 adds four German cases with a deterministic synthetic match.
 
-| Candidate                 | Viewport   | Expected content                                  |
+| Reference                 | Viewport   | Expected content                                  |
 | ------------------------- | ---------- | ------------------------------------------------- |
 | `quick-phone.png`         | 390 x 844  | Quick analysis with populated blocks              |
 | `set-break-landscape.png` | 844 x 390  | End-of-set score, navigation and pause statistics |
 | `lineup-tablet.png`       | 1024 x 768 | Own lineup, statistics and confirmation actions   |
 | `set-start-phone.png`     | 320 x 568  | Confirmed lineups and a reachable start action    |
 
-Normal runs require reviewed images for all eight cases. The new cases need Linux reference review before CI can pass. The separate responsive suite also exercises each set-break tab in German and English at 320, 639, 640 and 1024 pixels. It enlarges the start control to 84 px and checks the header, scrolling region and footer for overlap.
+Normal runs require reviewed images for all eight cases. Paul approved all eight Linux images from [PR #77, run 52331883158](https://github.com/blackworm09/indoorstats/actions/runs/52331883158) on 28 December 2026 after the capture and repeat comparison passed. The one-time upload was removed in 95c68d1. The separate responsive suite also exercises each set-break tab in German and English at 320, 639, 640 and 1024 pixels. It enlarges the start control to 84 px and checks the header, scrolling region and footer for overlap.
 
 The `control-sizing.spec.ts` cases check narrow rating labels and hit targets, opponent efficiency, short step names, dialog words and matching type sizes in team management and after the match. Check each local control for overflow even when the page itself fits.
 
