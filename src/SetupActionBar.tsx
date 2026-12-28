@@ -20,7 +20,7 @@ export function ActionRow({ secondary, notice, children }: ActionProps) {
       data-action-row
       className="flex items-center justify-between gap-2 has-[>[data-roster-limit-warning]]:[&>[data-action-slot=secondary]]:flex-1"
     >
-      <div data-action-slot="secondary" className={`${group} max-w-[48%] justify-start`}>
+      <div data-action-slot="secondary" className={`${group} max-w-secondary-actions justify-start`}>
         {secondary}
       </div>
       {notice}

@@ -115,7 +115,7 @@ export function courtTileClass({
   const background = expected ? a.expected : selected && !receiving ? a.soft : '';
   // IDS-130: the dashed libero frame stays clearly visible, only her number and role are greyed out
   const dim = !dimmed ? '' : libero ? '[&>*]:opacity-35' : 'opacity-35';
-  return `min-h-[76px]! xl:min-h-[88px]! ${tileBase} transition-none select-none ${border} ${background} ${dim}`;
+  return `min-h-court-tile! xl:min-h-court-tile-lg! ${tileBase} transition-none select-none ${border} ${background} ${dim}`;
 }
 
 const SMALL = 'font-display text-caption leading-none tracking-widest whitespace-nowrap';

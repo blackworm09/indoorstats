@@ -402,7 +402,7 @@ export function LiveMatchEditor({
             <ActionRow
               secondary={
                 <button type="button" className={buttonClass} onClick={cancelDecision}>
-                  {t(decision.kind === 'discard' || decision.kind === 'revert-inputs' ? 'Keep editing' : 'Cancel')}
+                  {t(['discard', 'revert-inputs'].includes(decision.kind) ? 'Keep editing' : 'Cancel')}
                 </button>
               }
             >

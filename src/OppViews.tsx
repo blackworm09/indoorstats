@@ -27,7 +27,7 @@ import {
 import { MatchRosterLimitNotice } from './RosterEditor';
 import { toggleReplacedSlotByRow } from './liberoSelection';
 import { LineupPlayerCard } from './LineupPlayerCard';
-import { pickPhaseLibero, nextLiberoPhase } from './liberoPhase';
+import { opponentLiberoTap, pickPhaseLibero, nextLiberoPhase } from './liberoPhase';
 import { ClearLineupButton, SetupCancelButton, LineupHeader, SetupActionBar, SetupLink } from './SetupActionBar';
 import { suggestStartingRoles } from './lineupSuggestions';
 import { rotateOppLineup } from './opp';
@@ -47,7 +47,7 @@ export function OppLineupSheet({
   onBackToRoster,
   current,
   setupTitle,
-  backLabel,
+  backLabel = 'Opponent match roster',
   backTeamName,
   initialPendingLibero,
   editor,
@@ -91,7 +91,7 @@ export function OppLineupSheet({
     editor ? editor.pending : initial.libero.mode === 'two' ? (initialPendingLibero ?? null) : null,
   );
   const [selectedPhase, setSelectedPhase] = useState<LiberoPhase | null>(editor?.phase ?? null);
-  const phaseFirst = roster !== undefined && !current;
+  const preparingRoster = roster !== undefined && !current;
   const phase = selectedPhase ?? nextLiberoPhase(lu.libero.rec, lu.libero.def);
   // IDS-134 RV-B01: include unfinished lineup and libero choices when cancelling setup.
   const draftSnapshot = JSON.stringify({ lu, draft, libDraft, pending, selectedPhase });
@@ -109,7 +109,7 @@ export function OppLineupSheet({
   const lib = lu.libero;
   // IDS-146 RV-B05: occupied starters remain visible, like own players.
   // Keep the existing current-court candidate restrictions.
-  const allowStarterSwap = roster !== undefined && !current;
+  const allowStarterSwap = preparingRoster;
   const candidates =
     slot === null
       ? []
@@ -155,36 +155,24 @@ export function OppLineupSheet({
     setLibDraft('');
     setLu({ ...lu, libero: { mode, rec: '', def: '', replaces: mode === 'none' ? [] : defaultOppReplaces(lu.roles) } });
   };
+  const eligibleNumbers = liberoCards?.map((p) => p.number) ?? [];
+  const applyPair = (pair: { rec: string | null; def: string | null }) =>
+    setLib({ rec: pair.rec ?? '', def: pair.def ?? '' });
   const tapNumber = (num: string) => {
     setLibDraft('');
     if (!num) return;
     if (lib.mode === 'one') return setLib({ rec: lib.rec === num ? '' : num });
-    if (phaseFirst && !pending) {
-      if (!phase) {
-        if (lib.rec === num) setLib({ rec: '' });
-        else if (lib.def === num) setLib({ def: '' });
-        return;
-      }
-      const next = pickPhaseLibero(liberoCards?.map((p) => p.number) ?? [], lib.rec, lib.def, phase, num);
-      if (next) {
-        setLib({ rec: next.rec ?? '', def: next.def ?? '' });
-        setSelectedPhase(null);
-      }
-      return;
-    }
-    if (lib.rec === num) return setLib({ rec: '' });
-    if (lib.def === num) return setLib({ def: '' });
-    if (pending === num) return setPending(null);
-    if (lib.rec && lib.def) return;
-    if (lib.rec) return setLib({ def: num }); // second libero gets the other role
-    if (lib.def) return setLib({ rec: num });
-    setPending(num);
+    const action = opponentLiberoTap(lib, num, pending, preparingRoster, phase, eligibleNumbers);
+    if (!action) return;
+    if (action.kind === 'pending') return setPending(action.id);
+    applyPair(action.pair);
+    if (action.clearPhase) setSelectedPhase(null);
   };
   const pickRole = (role: 'rec' | 'def') => {
     if (!pending) return;
-    if (phaseFirst) {
-      const next = pickPhaseLibero(liberoCards?.map((p) => p.number) ?? [], lib.rec, lib.def, role, pending);
-      if (next) setLib({ rec: next.rec ?? '', def: next.def ?? '' });
+    if (preparingRoster) {
+      const next = pickPhaseLibero(eligibleNumbers, lib.rec, lib.def, role, pending);
+      if (next) applyPair(next);
     } else setLib({ [role]: pending });
     setPending(null);
     setSelectedPhase(null);
@@ -395,18 +383,18 @@ export function OppLineupSheet({
                   {choice('one', 'One libero', 'All set', liberoCards !== undefined && liberoCards.length < 1)}
                   {choice('two', 'Two liberos', 'By phase', liberoCards !== undefined && liberoCards.length < 2)}
                 </div>
-                {phaseFirst && lib.mode === 'two' && !pending && (
+                {preparingRoster && lib.mode === 'two' && !pending && (
                   <>
                     {label(t('Choose role'), true)}
                     <LiberoPhaseButtons team="opponent" phase={phase} onPick={setSelectedPhase} />
                   </>
                 )}
-                {lib.mode !== 'none' && (!phaseFirst || lib.mode === 'one' || phase || anyLibero || pending) && (
+                {lib.mode !== 'none' && (!preparingRoster || lib.mode === 'one' || phase || anyLibero || pending) && (
                   <>
                     {label(
                       lib.mode === 'one'
                         ? t('Which libero?')
-                        : phaseFirst && phase
+                        : preparingRoster && phase
                           ? t(phase === 'rec' ? 'Receive' : 'Defence')
                           : lib.rec && lib.def
                             ? t('Two liberos')
@@ -419,7 +407,7 @@ export function OppLineupSheet({
                         {liberoCards
                           .filter(
                             (p) =>
-                              !phaseFirst ||
+                              !preparingRoster ||
                               lib.mode === 'one' ||
                               phase ||
                               pending ||
@@ -436,7 +424,7 @@ export function OppLineupSheet({
                                 data-libero-pick={p.number}
                                 aria-pressed={on}
                                 disabled={
-                                  phaseFirst &&
+                                  preparingRoster &&
                                   lib.mode === 'two' &&
                                   !!phase &&
                                   liberoCards.length > 2 &&
@@ -561,7 +549,7 @@ export function OppLineupSheet({
                 setupTitle &&
                 onBackToRoster && (
                   <SetupLink
-                    target={backLabel ?? 'Opponent match roster'}
+                    target={backLabel}
                     direction="back"
                     teamName={backTeamName}
                     className={buttonClass}
@@ -637,6 +625,7 @@ function OpponentStartingSix({
             const i = pos - 1;
             const n = lu.nums[i];
             const name = !current ? roster?.find((p) => p.number === n)?.name.trim() : undefined;
+            const namedLabel = name ? '#' + n + ' ' + name : undefined;
             const active = activeSlot === i;
             const isLib = anyLibero && lib.replaces.includes(i);
             const onClick = positionAction?.(i);
@@ -651,10 +640,10 @@ function OpponentStartingSix({
                 <span className={positionLabel}>P{pos}</span>
                 {n ? (
                   <span
-                    title={name ? `#${n} ${name}` : undefined}
+                    title={namedLabel}
                     className={`font-display font-bold leading-none truncate max-w-full px-1 ${name ? 'text-xl uppercase' : 'text-3xl'}`}
                   >
-                    {name ? `#${n} ${name}` : n}
+                    {namedLabel ?? n}
                   </span>
                 ) : (
                   <span className={`font-display text-2xl font-medium ${active ? 'text-secondary' : 'text-mute'}`}>

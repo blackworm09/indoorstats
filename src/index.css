@@ -2,7 +2,16 @@
 @import 'tailwindcss';
 
 /* Option G "Brand Quiet": quiet night chrome, Perform Ready orange = us, purple = them */
+@utility grid-cols-rating {
+  grid-template-columns: 1fr 1.34fr 1.1fr 1.17fr 1fr;
+}
+@utility grid-cols-centered-header {
+  grid-template-columns: 1fr auto 1fr;
+}
 @theme {
+  --spacing-court-tile: 76px;
+  --spacing-court-tile-lg: 88px;
+  --spacing-secondary-actions: 48%;
   --color-primary: #ee6b2f;
   --color-secondary: #b27bff;
   --color-surface: #111215;

@@ -153,6 +153,7 @@ export function OppSubSheet({
   initial?: { number: string; role: OppRole };
 }) {
   const fix = c.nums[slot] === '?';
+  const title = t(fix ? 'Number' : 'Opponent sub');
   const [role, setRole] = useState<OppRole>(initial?.role ?? c.roles[slot]);
   const [num, setNum] = useState(initial?.number ?? '');
   const pos = c.posSlot.indexOf(slot) + 1;
@@ -171,7 +172,7 @@ export function OppSubSheet({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label={t(fix ? 'Number' : 'Opponent sub')}
+        aria-label={title}
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.15 }}
@@ -181,7 +182,7 @@ export function OppSubSheet({
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-display text-2xl font-bold tracking-label-compact uppercase text-secondary">
-              {fix ? t('Number') : t('Opponent sub')}
+              {title}
             </span>
             <div className="flex items-center gap-2">
               <button onClick={onClose} aria-label={t('Close')} className={iconButton}>

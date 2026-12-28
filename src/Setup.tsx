@@ -63,6 +63,9 @@ function TeamSelect({
   );
 }
 
+function isPreparationStep(step: number, scouting: boolean) {
+  return step === 5 || step === 4 || (step === 3 && !scouting);
+}
 export function Setup(props: SetupProps) {
   const { teams, onPause } = props;
   const {
@@ -212,7 +215,7 @@ export function Setup(props: SetupProps) {
     props.preparedState?.matchId === matchId &&
     props.onCompletePreparation &&
     team &&
-    (step === 5 || step === 4 || (step === 3 && !scouting))
+    isPreparationStep(step, scouting)
   ) {
     const state = props.preparedState;
     screen = (

@@ -34,6 +34,28 @@ import {
 } from './types';
 import { playerLabel } from './utils';
 
+function outgoingPlayer(
+  players: readonly Pick<OpponentRosterPlayer, 'id' | 'role'>[],
+  id: string,
+  outId: string | null,
+  subFor: string | null,
+) {
+  return players.find((p) => p.id === id)?.role === 'libero' ? outId : subFor;
+}
+function correctionTarget(slot: Target, libero: string) {
+  return slot === 'libero' ? libero : slot;
+}
+export function eligibleCorrection(
+  p: Pick<OpponentRosterPlayer, 'role' | 'number'>,
+  target: Target,
+  used: ReadonlySet<string>,
+  covered?: string,
+) {
+  return p.role === 'libero' ? target === 'libero' && !used.has(p.number) : target !== 'libero' || p.number !== covered;
+}
+export function replacementSlot(target: Target, role: OpponentRosterPlayer['role'], covered: OppCourt['covered']) {
+  return target === 'libero' && role !== 'libero' && typeof covered === 'number' ? covered : target;
+}
 type Target = number | 'libero';
 type Picked<T> = { key: T; fix: boolean } | null;
 
@@ -214,7 +236,7 @@ function OwnTeam({
           eligible: eligible.includes(p.id),
         }))}
         onPick={(inId) => {
-          const from = players.find((p) => p.id === inId)?.role === 'libero' ? outId : subFor;
+          const from = outgoingPlayer(players, inId, outId, subFor);
           if (!from) return;
           if (fixing) onFix(from, inId);
           else onSub(inId, from);
@@ -297,13 +319,7 @@ function OpponentTeam({
     !oppRoster || target === null
       ? []
       : fixing
-        ? bench
-            .filter((p) =>
-              p.role === 'libero'
-                ? target === 'libero' && !oppUsedLiberos.has(p.number)
-                : target !== 'libero' || p.number !== oc.nums[fixSlot ?? -1],
-            )
-            .map((p) => p.id)
+        ? bench.filter((p) => eligibleCorrection(p, target, oppUsedLiberos, oc.nums[fixSlot ?? -1])).map((p) => p.id)
         : options.eligible;
   const covered = typeof oc.covered === 'number' ? `#${oc.nums[oc.covered]}` : '';
   return (
@@ -363,9 +379,8 @@ function OpponentTeam({
           onPick={(id) => {
             const player = bench.find((p) => p.id === id);
             if (!player || target === null) return;
-            const slot =
-              target === 'libero' && player.role !== 'libero' && typeof oc.covered === 'number' ? oc.covered : target;
-            if (fixing) onOppFix(slot === 'libero' ? oc.liberoNum : slot, player.id);
+            const slot = replacementSlot(target, player.role, oc.covered);
+            if (fixing) onOppFix(correctionTarget(slot, oc.liberoNum), player.id);
             else onOppPick(player, slot);
             setPicked(null);
           }}

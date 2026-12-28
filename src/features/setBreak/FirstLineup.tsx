@@ -37,7 +37,9 @@ export function FirstLineup({
   const leave = onBack ?? onHome;
   return (
     <div data-first-lineup={side} className={screen}>
-      <header className={`${headerFrame} !grid grid-cols-[1fr_auto_1fr] [&>h1]:justify-self-end [&>h1]:max-sm:text-xs`}>
+      <header
+        className={`${headerFrame} !grid grid-cols-centered-header [&>h1]:justify-self-end [&>h1]:max-sm:text-xs`}
+      >
         <MatchHomeButton onHome={() => onHome(lineups.draft(side))} />
         <LineupSwitch side={side} onSide={go} lineups={lineups} />
         <h1 ref={heading} tabIndex={-1} className={`${headerTitle} uppercase tracking-label outline-none`}>

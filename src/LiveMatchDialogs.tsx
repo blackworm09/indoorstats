@@ -20,39 +20,10 @@ import type { MatchView, useMatchResume } from './useMatchResume';
 
 type Resume = ReturnType<typeof useMatchResume>;
 
-export function LiveMatchDialogs({
-  view,
-  gameState,
-  roster,
-  matchTeam,
-  score,
-  setNum,
-  setEndWinner,
-  matchOver,
-  showLineup,
-  setShowLineup,
-  showOppLineup,
-  setShowOppLineup,
-  requiredOpponentEditor,
-  showConfig,
-  needsOpponentLineup,
-  matchRosterAvailable,
-  restoredLive,
-  opponentDraft,
-  setOpponentDraft,
-  protectedRosterVisit,
-  pauseHome,
-  pauseLive,
-  closeRoster,
-  handleUndo,
-  closeSet,
-  saveLineup,
-  saveOppLineup,
-  saveRoster,
-  getSavedState,
-  isStorageCurrent,
-  rosterCompact,
-}: Pick<
+function winnerLabel(winner: TeamSide, opponentName?: string) {
+  return winner === 'own' ? t('We win the set') : t('{name} wins the set', { name: opponentName || t('Opponent') });
+}
+type LiveMatchDialogProps = Pick<
   Resume,
   | 'showLineup'
   | 'setShowLineup'
@@ -85,16 +56,50 @@ export function LiveMatchDialogs({
     saveOppLineup: (lineup: OppLineup, opponentRoster?: OpponentRosterPlayer[]) => void;
     isStorageCurrent: () => boolean;
     rosterCompact: boolean;
-  }) {
-  const endDialog = useRosterDialogFocus(view === 'track' && !!setEndWinner);
-  const opponentDialog = useRosterDialogFocus(
-    view === 'track' && (showOppLineup || requiredOpponentEditor) && !matchOver && gameState.oppRoster?.length !== 0,
-  );
+  };
+export function LiveMatchDialogs({
+  view,
+  gameState,
+  roster,
+  matchTeam,
+  score,
+  setNum,
+  setEndWinner,
+  matchOver,
+  showLineup,
+  setShowLineup,
+  showOppLineup,
+  setShowOppLineup,
+  requiredOpponentEditor,
+  showConfig,
+  needsOpponentLineup,
+  matchRosterAvailable,
+  restoredLive,
+  opponentDraft,
+  setOpponentDraft,
+  protectedRosterVisit,
+  pauseHome,
+  pauseLive,
+  closeRoster,
+  handleUndo,
+  closeSet,
+  saveLineup,
+  saveOppLineup,
+  saveRoster,
+  getSavedState,
+  isStorageCurrent,
+  rosterCompact,
+}: LiveMatchDialogProps) {
+  const ending = view === 'track' && setEndWinner;
+  const showOpponent = view === 'track' && (showOppLineup || requiredOpponentEditor) && !matchOver;
+  const endDialog = useRosterDialogFocus(!!ending);
+  const opponentDialog = useRosterDialogFocus(showOpponent && gameState.oppRoster?.length !== 0);
+  const winnerColor = setEndWinner === 'own' ? 'text-primary' : 'text-secondary';
   return (
     <>
       {/* SET END MODAL */}
       <AnimatePresence>
-        {view === 'track' && setEndWinner && (
+        {ending && (
           <div className={confirmBackdropClass}>
             <motion.div
               ref={endDialog}
@@ -110,17 +115,13 @@ export function LiveMatchDialogs({
               <div className="flex justify-start">
                 <MatchHomeButton onHome={pauseHome} />
               </div>
-              <Trophy className={`w-10 h-10 mx-auto ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`} />
+              <Trophy className={`w-10 h-10 mx-auto ${winnerColor}`} />
               <div>
                 <h3 id="set-result" className="font-display text-3xl font-bold uppercase tracking-label-compact">
                   {t('Set {n}', { n: setNum })} · {score.own}:{score.opponent}
                 </h3>
-                <p
-                  className={`font-display text-lg font-bold uppercase tracking-label-wide mt-1 ${setEndWinner === 'own' ? 'text-primary' : 'text-secondary'}`}
-                >
-                  {setEndWinner === 'own'
-                    ? t('We win the set')
-                    : t('{name} wins the set', { name: gameState.opponentName || t('Opponent') })}
+                <p className={`font-display text-lg font-bold uppercase tracking-label-wide mt-1 ${winnerColor}`}>
+                  {winnerLabel(setEndWinner, gameState.opponentName)}
                 </p>
               </div>
               <ActionRow
@@ -166,9 +167,7 @@ export function LiveMatchDialogs({
         )}
       </AnimatePresence>
 
-      {view === 'track' &&
-        (showOppLineup || requiredOpponentEditor) &&
-        !matchOver &&
+      {showOpponent &&
         (gameState.oppRoster?.length === 0 ? (
           <OpponentSetupFlow
             key={setNum}

@@ -53,6 +53,95 @@ import { useMatchResume, type MatchView } from './useMatchResume';
 
 type ConfirmState = MatchConfirmation | null;
 
+export function isMatchDialogOpen(s: {
+  config: boolean;
+  tracking: boolean;
+  ending: boolean;
+  matchOver: boolean;
+  showLineup: boolean;
+  showOppLineup: boolean;
+  requiredOpponentEditor: boolean;
+  opponentRosterOpen: boolean;
+}) {
+  return (
+    s.config ||
+    (s.tracking &&
+      (s.ending ||
+        (!s.matchOver && (s.showLineup || s.showOppLineup || s.requiredOpponentEditor || s.opponentRosterOpen))))
+  );
+}
+function canPrepareNextSet(view: MatchView, report: boolean, between: boolean, over: boolean) {
+  return view === 'report' && !report && between && !over;
+}
+export function liveHeaderActions(s: {
+  tracking: boolean;
+  matchExists: boolean;
+  preparing: boolean;
+  needsOpponentLineup: boolean;
+  matchOver: boolean;
+  serving: boolean;
+  needsLineup: boolean;
+  showConfig: boolean;
+  teamOpen: boolean;
+}) {
+  return {
+    score: s.serving && !s.needsLineup && !s.showConfig && !s.teamOpen,
+    team: s.tracking && s.matchExists && !s.preparing && !s.needsOpponentLineup && !s.matchOver,
+  };
+}
+function appNotices(
+  local: ReturnType<typeof openLocalData>,
+  lifecycle: ReturnType<typeof useMatchLifecycle>,
+  storageFailed: boolean,
+  retry: () => void,
+  testTeamStatus: TestTeamInitialization,
+) {
+  const { storageConflict, pendingCleanup, cleanupFailed, lifecycleBlocked, retryCleanup } = lifecycle;
+  const noticeClass = 'bg-card px-4 py-2 text-sm wrap-anywhere';
+  const storageNotice = (local.invalid || storageFailed) && (
+    <div role="alert" className={`${noticeClass} text-bad`}>
+      {t(local.invalid ? 'Some local data could not be read. The original data is retained.' : storageMessage)}
+      {storageFailed && (
+        <button className="ml-3 underline" onClick={retry}>
+          {t('Retry')}
+        </button>
+      )}
+    </div>
+  );
+  const lifecycleNotice = (
+    <>
+      {(storageConflict || local.lifecycleConflict) && (
+        <p role="alert" className={`${noticeClass} text-bad`}>
+          {t('Saved match data conflicts with this session. Reload before changing matches.')}
+        </p>
+      )}
+      {pendingCleanup.length > 0 && (
+        <div className={noticeClass}>
+          <p role="status">{t('The match was recovered. Cleanup of the old copy is still pending.')}</p>
+          {cleanupFailed && (
+            <p role="alert" className="text-bad">
+              {t('The old match copy could not be removed.')}
+            </p>
+          )}
+          <button type="button" className={buttonClass} disabled={lifecycleBlocked} onClick={retryCleanup}>
+            {t('Retry cleanup')}
+          </button>
+        </div>
+      )}
+    </>
+  );
+  const testTeamNotice = !local.invalid && testTeamStatus !== 'ready' && (
+    <p role={testTeamStatus === 'failed' ? 'alert' : 'status'} className={`${noticeClass} text-mute`}>
+      {t(
+        testTeamStatus === 'legacy'
+          ? 'Test teams will be added when you save your existing team in team management.'
+          : 'Test teams could not be added on this device. Check storage and reload to try again.',
+      )}
+    </p>
+  );
+
+  return { storageNotice, lifecycleNotice, testTeamNotice };
+}
 export default function App({
   local,
   testTeamInitialization,
@@ -112,10 +201,6 @@ export default function App({
     matches,
     matchExists,
     lifecycleBlocked,
-    storageConflict,
-    cleanupFailed,
-    pendingCleanup,
-    retryCleanup,
     persistMatch,
     prepareMatch,
     prepareAndSaveMatch,
@@ -331,47 +416,12 @@ export default function App({
       }}
     />
   );
-  const noticeClass = 'bg-card px-4 py-2 text-sm wrap-anywhere';
-  const storageNotice = (local.invalid || storageFailed) && (
-    <div role="alert" className={`${noticeClass} text-bad`}>
-      {t(local.invalid ? 'Some local data could not be read. The original data is retained.' : storageMessage)}
-      {storageFailed && (
-        <button className="ml-3 underline" onClick={() => persistMatch(gameState)}>
-          {t('Retry')}
-        </button>
-      )}
-    </div>
-  );
-  const lifecycleNotice = (
-    <>
-      {(storageConflict || local.lifecycleConflict) && (
-        <p role="alert" className={`${noticeClass} text-bad`}>
-          {t('Saved match data conflicts with this session. Reload before changing matches.')}
-        </p>
-      )}
-      {pendingCleanup.length > 0 && (
-        <div className={noticeClass}>
-          <p role="status">{t('The match was recovered. Cleanup of the old copy is still pending.')}</p>
-          {cleanupFailed && (
-            <p role="alert" className="text-bad">
-              {t('The old match copy could not be removed.')}
-            </p>
-          )}
-          <button type="button" className={buttonClass} disabled={lifecycleBlocked} onClick={retryCleanup}>
-            {t('Retry cleanup')}
-          </button>
-        </div>
-      )}
-    </>
-  );
-  const testTeamNotice = !local.invalid && testTeamStatus !== 'ready' && (
-    <p role={testTeamStatus === 'failed' ? 'alert' : 'status'} className={`${noticeClass} text-mute`}>
-      {t(
-        testTeamStatus === 'legacy'
-          ? 'Test teams will be added when you save your existing team in team management.'
-          : 'Test teams could not be added on this device. Check storage and reload to try again.',
-      )}
-    </p>
+  const { storageNotice, lifecycleNotice, testTeamNotice } = appNotices(
+    local,
+    lifecycle,
+    storageFailed,
+    () => persistMatch(gameState),
+    testTeamStatus,
   );
   if (view === 'home' || view === 'setup' || view === 'starting' || view === 'teams') {
     return (
@@ -474,12 +524,28 @@ export default function App({
 
   const headerScore = view === 'report' ? analysisScore(viewedState, analysisSet) : score;
   const matchRosterAvailable = !preparationStep && !matchOver && (view === 'track' || (!reportMatchId && matchStarted));
-  const matchDialogOpen =
-    (matchRosterAvailable && showConfig) ||
-    (view === 'track' &&
-      (!!setEndWinner ||
-        (!matchOver && (showLineup || showOppLineup || requiredOpponentEditor || opponentRosterOpen))));
-  const nextSetAvailable = view === 'report' && !reportMatchId && betweenSets && !matchOver;
+  const matchDialogOpen = isMatchDialogOpen({
+    config: matchRosterAvailable && showConfig,
+    tracking: view === 'track',
+    ending: !!setEndWinner,
+    matchOver,
+    showLineup,
+    showOppLineup,
+    requiredOpponentEditor,
+    opponentRosterOpen,
+  });
+  const nextSetAvailable = canPrepareNextSet(view, !!reportMatchId, betweenSets, matchOver);
+  const headerActions = liveHeaderActions({
+    tracking: view === 'track',
+    matchExists,
+    preparing: !!preparationStep,
+    needsOpponentLineup,
+    matchOver,
+    serving: !!court.serving,
+    needsLineup,
+    showConfig,
+    teamOpen: !!teamView,
+  });
   return (
     <>
       <div lang={lang} inert={!!confirmState} className={`${appShell} selection:bg-primary selection:text-black`}>
@@ -502,12 +568,8 @@ export default function App({
             timeoutsUsed={timeoutsUsed}
             callTimeout={callTimeout}
             manualEndSet={manualEndSet}
-            adjustScore={court.serving && !needsLineup && !showConfig && !teamView ? adjustScore : undefined}
-            openTeam={
-              view === 'track' && matchExists && !preparationStep && !needsOpponentLineup && !matchOver
-                ? openLiveTeam
-                : undefined
-            }
+            adjustScore={headerActions.score ? adjustScore : undefined}
+            openTeam={headerActions.team ? openLiveTeam : undefined}
           />
           {storageNotice}
           {lifecycleNotice}

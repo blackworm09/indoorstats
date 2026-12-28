@@ -30,7 +30,7 @@ import { playerLabel } from './utils';
 import { InfoDot } from './shared/ui/InfoDot';
 import { hasCustomLiberoReplaces, reconcileLiberoReplaces, toggleLiberoReplaceByRow } from './liberoSelection';
 import { LineupPlayerCard } from './LineupPlayerCard';
-import { pickPhaseLibero, nextLiberoPhase } from './liberoPhase';
+import { ownLiberoTap, pickPhaseLibero, nextLiberoPhase } from './liberoPhase';
 import { ClearLineupButton, SetupCancelButton, LineupHeader, SetupActionBar, SetupLink } from './SetupActionBar';
 import { MatchRosterLimitNotice } from './RosterEditor';
 import { suggestStartingRoles } from './lineupSuggestions';
@@ -209,31 +209,19 @@ export function LineupSheet({
   };
 
   const tapLibero = (id: string) => {
-    const rec = lineup.liberoId ?? null;
-    const def = lineup.libero2Id ?? null;
-    if (libMode === 1) return applyLibero(rec === id ? null : id, null);
-    if (pendingLibero) {
-      setPendingLibero(null);
-      return;
-    }
-    if (!phase) {
-      if (rec === id) applyLibero(null, def);
-      else if (def === id) applyLibero(rec, null);
-      else if (rec && def) setPendingLibero(id); // a third libero, e.g. after an injury: ask whose role she takes
-      return;
-    }
-    const next = pickPhaseLibero(
-      liberos.map((p) => p.id),
-      rec,
-      def,
-      phase,
+    const action = ownLiberoTap(
+      { rec: lineup.liberoId ?? null, def: lineup.libero2Id ?? null },
       id,
+      libMode === 1,
+      pendingLibero,
+      phase,
+      liberos.map((p) => p.id),
     );
-    if (!next) return;
-    applyLibero(next.rec, next.def);
-    setSelectedPhase(null);
+    if (!action) return;
+    if (action.kind === 'pending') return setPendingLibero(action.id);
+    applyLibero(action.pair.rec, action.pair.def);
+    if (action.clearPhase) setSelectedPhase(null);
   };
-
   const pickRole = (role: 'rec' | 'def') => {
     if (!pendingLibero) return;
     const next = pickPhaseLibero(

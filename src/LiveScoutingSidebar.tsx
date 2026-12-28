@@ -162,12 +162,14 @@ const DOT_BG: Record<Tone, string> = {
 };
 const FORM_SLOTS = [1, 2, 3, 4, 5] as const;
 const FORM_N = FORM_SLOTS.length;
+export function attackTone(e: StatEvent): Tone {
+  const c = e.code;
+  const k = c ?? (e.grade === 'plus' ? 'kill' : e.grade === 'minus' ? 'err' : 'play');
+  return k === 'err' || k === 'blk' ? 'poor' : k === 'rec' ? 'good' : k === 'kill' ? 'top' : 'neu'; // error and blocked: one red
+}
 const toneOfStat = (e: StatEvent): Tone => {
   const c = e.code;
-  if (e.skill === 'attack') {
-    const k = c ?? (e.grade === 'plus' ? 'kill' : e.grade === 'minus' ? 'err' : 'play');
-    return k === 'err' || k === 'blk' ? 'poor' : k === 'rec' ? 'good' : k === 'kill' ? 'top' : 'neu'; // error and blocked: one red
-  }
+  if (e.skill === 'attack') return attackTone(e);
   const scale = e.skill === 'pass' ? PASS_SCALE : SERVE_SCALE;
   const hit = c ? scale.find((x) => x.code === c) : undefined;
   return hit ? hit.tone : e.grade === 'plus' ? 'top' : e.grade === 'minus' ? 'poor' : 'neu';

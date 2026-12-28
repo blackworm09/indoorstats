@@ -95,5 +95,30 @@ jobs:
       - name: Browser smoke and responsive tests
         run: npm run test:e2e
 
+      - name: Capture and verify IDS-220 Linux candidates
+        if: github.event.pull_request.number == 77 && github.run_attempt == 1
+        env:
+          VISUAL_CANDIDATES: '1'
+        run: |
+          npm run test:visual -- --update-snapshots=missing
+          npm run test:visual
+
+      - name: Share eight synthetic screenshots for review
+        if: github.event.pull_request.number == 77 && github.run_attempt == 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ids-220-linux
+          path: |
+            playwright-report/visual-candidates/linux/home.png
+            playwright-report/visual-candidates/linux/live-tablet.png
+            playwright-report/visual-candidates/linux/team-sheet-phone.png
+            playwright-report/visual-candidates/linux/detail.png
+            playwright-report/visual-candidates/linux/quick-phone.png
+            playwright-report/visual-candidates/linux/set-break-landscape.png
+            playwright-report/visual-candidates/linux/lineup-tablet.png
+            playwright-report/visual-candidates/linux/set-start-phone.png
+          retention-days: 1
+          if-no-files-found: error
+
       - name: Compare accepted visual references
         run: npm run test:visual

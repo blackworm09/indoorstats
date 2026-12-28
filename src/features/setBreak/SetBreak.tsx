@@ -24,6 +24,12 @@ const TABS = [
 type Tab = (typeof TABS)[number]['id'];
 type Place = { tab: Tab; side: TeamSide };
 
+function previousLabel(previous: Place | null | undefined, tab: Tab, scouted: boolean, finished: number) {
+  if (!previous) return tab === 'break' ? t('Set {n}', { n: finished }) : 'Set break';
+  if (previous.tab !== 'lineup') return TABS.find((item) => item.id === previous.tab)!.label;
+  if (previous.side === 'own') return 'Own Starting 6';
+  return scouted ? 'Opponent Starting 6' : 'Opponent rotation';
+}
 export type SetBreakProps = PreparationSaves & {
   state: GameState;
   initial?: PreparedDraft;
@@ -74,18 +80,7 @@ export function SetBreak({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const { ready } = lineups;
-  const backLabel =
-    previous?.tab === 'lineup'
-      ? previous.side === 'own'
-        ? 'Own Starting 6'
-        : lineups.scouted
-          ? 'Opponent Starting 6'
-          : 'Opponent rotation'
-      : previous
-        ? TABS.find((item) => item.id === previous.tab)!.label
-        : tab === 'break'
-          ? t('Set {n}', { n: finished })
-          : 'Set break';
+  const backLabel = previousLabel(previous, tab, lineups.scouted, finished);
   const navigation = { backLabel, set: lineups.set, ready, onStart, onBack: goBack };
   const showSet = (set: number | null) => setTactics((current) => ({ ...current, set }));
   const stats = useMemo(

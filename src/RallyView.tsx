@@ -230,6 +230,51 @@ const STEP_TITLE: Record<RallyStep, string> = {
   opp_attack: 'Their attack',
 };
 
+export function opponentErrorLabel(
+  target: number | 'libero',
+  oc: Pick<OppCourt, 'liberoNum' | 'nums' | 'liberoPos' | 'posSlot' | 'roles'>,
+  opponentRoster?: readonly { number: string; name: string }[],
+) {
+  const num = target === 'libero' ? oc.liberoNum : oc.nums[target];
+  const pos = target === 'libero' ? oc.liberoPos : oc.posSlot.indexOf(target) + 1;
+  const name = opponentRoster?.find((p) => p.number === num)?.name.trim();
+  return {
+    num,
+    title: `#${num || '?'}${name ? ` ${name}` : ''}`,
+    subtitle: `${target === 'libero' ? 'L' : t(oc.roles[target])}${pos ? ` · P${pos}` : ''}`,
+  };
+}
+export function previewPosition(
+  team: TeamSide,
+  pos: number,
+  players: readonly Player[],
+  display: readonly (string | null | undefined)[],
+  oc: Pick<OppCourt, 'posSlot' | 'liberoPos' | 'liberoNum' | 'nums' | 'roles'>,
+) {
+  if (team === 'own') {
+    const p = players.find((player) => player.id === display[pos - 1]);
+    return {
+      label: p?.number || p?.name || '\u2013',
+      role: p && t(ROLE_SHORT[p.role]),
+      libero: p?.role === 'libero',
+      isNumber: !!p?.number,
+    };
+  }
+  if (oc.liberoPos === pos) return { label: oc.liberoNum || 'L', role: 'L', libero: true, isNumber: true };
+  const slot = oc.posSlot[pos - 1];
+  return { label: oc.nums[slot] || '\u2013', role: oc.roles[slot] && t(oc.roles[slot]), libero: false, isNumber: true };
+}
+
+function courtRowKey(row: readonly number[]) {
+  return row.includes(3) ? 'front' : 'back';
+}
+function suggestLibero(events: readonly MatchEvent[], set: number, kind: 'libero' | 'oppLibero') {
+  return !events.some((e) => e.set === set && e.kind === kind);
+}
+function teamRosterAction(team: TeamSide, hasOpponentRoster: boolean, open?: (team: TeamSide) => void) {
+  return open && (team === 'own' || hasOpponentRoster) ? () => open(team) : undefined;
+}
+
 export default function RallyView({
   gameState,
   setPending,
@@ -375,15 +420,8 @@ export default function RallyView({
     });
   };
   const holdOpponent = (target: number | 'libero') => {
-    const num = target === 'libero' ? oc.liberoNum : oc.nums[target];
-    const pos = target === 'libero' ? oc.liberoPos : oc.posSlot.indexOf(target) + 1;
-    const name = opponentRoster?.find((p) => p.number === num)?.name.trim();
-    setErrorFor({
-      team: 'opponent',
-      title: `#${num || '?'}${name ? ` ${name}` : ''}`,
-      subtitle: `${target === 'libero' ? 'L' : t(oc.roles[target])}${pos ? ` · P${pos}` : ''}`,
-      action: { kind: 'theirUnforcedError', num },
-    });
+    const { num, title, subtitle } = opponentErrorLabel(target, oc, opponentRoster);
+    setErrorFor({ team: 'opponent', title, subtitle, action: { kind: 'theirUnforcedError', num } });
   };
 
   // Opponent changes, shared by the sheets on the court and the team sheet
@@ -453,12 +491,13 @@ export default function RallyView({
     !!rally && (rally.step === 'our_serve' || rally.step === 'opp_serve' || rally.step === 'our_attack');
 
   const subOpen = typeof oppSubFor === 'number' && !opponentRoster;
-  const overlayOpen = !!(errorFor && rally) || oppLibOpen || subOpen;
+  const overlayOpen = [errorFor && rally, oppLibOpen, subOpen].some(Boolean);
+  const courtInert = !!teamView || overlayOpen;
   return (
     <div className={liveLayout}>
       {/* LEFT: point history, alerts and stats */}
       <LiveScoutingSidebar
-        inert={!!teamView || overlayOpen}
+        inert={courtInert}
         gameState={gameState}
         setNum={setNum}
         rotation={court.rotation}
@@ -470,7 +509,7 @@ export default function RallyView({
       <section
         role="presentation"
         data-live-court
-        inert={!!teamView || overlayOpen}
+        inert={courtInert}
         onClick={(event) => {
           if (!(event.target as Element).closest('[data-rotation-controls]')) setRotationPreview(null);
         }}
@@ -521,26 +560,15 @@ export default function RallyView({
             ) : (
               <div className="space-y-2.5">
                 {COURT_LAYOUT.map((row, r) => (
-                  <div key={row.includes(3) ? 'front' : 'back'} className={courtRow(r)}>
+                  <div key={courtRowKey(row)} className={courtRow(r)}>
                     {row.map((pos) => {
-                      const player =
-                        rotationPreview === 'own'
-                          ? gameState.players.find((p) => p.id === court.display[pos - 1])
-                          : undefined;
-                      const opponentSlot = oc.posSlot[pos - 1];
-                      const libero = rotationPreview === 'own' ? player?.role === 'libero' : oc.liberoPos === pos;
-                      const label =
-                        rotationPreview === 'own'
-                          ? player?.number || player?.name || '–'
-                          : libero
-                            ? oc.liberoNum || 'L'
-                            : oc.nums[opponentSlot] || '–';
-                      const role =
-                        rotationPreview === 'own'
-                          ? player && t(ROLE_SHORT[player.role])
-                          : libero
-                            ? 'L'
-                            : oc.roles[opponentSlot] && t(oc.roles[opponentSlot]);
+                      const { label, role, libero, isNumber } = previewPosition(
+                        rotationPreview,
+                        pos,
+                        gameState.players,
+                        court.display,
+                        oc,
+                      );
                       return (
                         <div
                           key={pos}
@@ -557,7 +585,7 @@ export default function RallyView({
                             team={rotationPreview}
                             pos={pos}
                             main={label}
-                            isNumber={Boolean(rotationPreview === 'opponent' || player?.number)}
+                            isNumber={isNumber}
                             playerRole={role || null}
                             selected={false}
                           />
@@ -617,7 +645,7 @@ export default function RallyView({
               <>
                 <div className="space-y-2.5">
                   {ownLayout.map((row, r) => (
-                    <div key={row.includes(3) ? 'front' : 'back'} className={courtRow(r)}>
+                    <div key={courtRowKey(row)} className={courtRow(r)}>
                       {row.map((pos) => {
                         const id = court.display[pos - 1];
                         const i = gameState.players.findIndex((p) => p.id === id);
@@ -796,7 +824,7 @@ export default function RallyView({
             key={teamView}
             team={teamView}
             onClose={() => onTeamView(null)}
-            onRoster={onTeamRoster && (teamView === 'own' || opponentRoster) ? () => onTeamRoster(teamView) : undefined}
+            onRoster={teamRosterAction(teamView, !!opponentRoster, onTeamRoster)}
             court={court}
             players={gameState.players}
             roster={roster}
@@ -810,8 +838,8 @@ export default function RallyView({
             legalOpp={legalOpp}
             usedLiberos={usedLiberos(gameState, setNum)}
             onFix={onFixLineup}
-            suggestLibero={!gameState.events.some((e) => e.set === setNum && e.kind === 'libero')}
-            suggestOppLibero={!gameState.events.some((e) => e.set === setNum && e.kind === 'oppLibero')}
+            suggestLibero={suggestLibero(gameState.events, setNum, 'libero')}
+            suggestOppLibero={suggestLibero(gameState.events, setNum, 'oppLibero')}
             oppOn={oppOn}
             oc={oc}
             oppRoster={opponentRoster}
@@ -895,14 +923,14 @@ function Scale<C extends RatingCode>({
   // Size the grid cells so the touch minimum cannot move the Info target onto the rating center.
   return (
     <div
-      className={`grid gap-2 max-[440px]:gap-x-1 ${cols === 3 ? 'grid-cols-3' : 'grid-cols-5 max-[440px]:-mx-2 max-[440px]:grid-cols-[1fr_1.34fr_1.1fr_1.17fr_1fr]'}`}
+      className={`grid gap-2 max-[440px]:gap-x-1 ${cols === 3 ? 'grid-cols-3' : 'grid-cols-5 max-[440px]:-mx-2 max-[440px]:grid-cols-rating'}`}
     >
       {items.map((it) => {
         const light = it.tone === 'poor' || it.tone === 'neu' || it.tone === 'top';
         return (
           <div
             key={it.code}
-            className={`relative min-w-0 ${cols === 3 ? 'min-h-20 lg:min-h-[88px] xl:min-h-28' : 'min-h-24 lg:min-h-28 xl:min-h-32'}`}
+            className={`relative min-w-0 ${cols === 3 ? 'min-h-20 lg:min-h-court-tile-lg xl:min-h-28' : 'min-h-24 lg:min-h-28 xl:min-h-32'}`}
           >
             <button
               onClick={() => onPick(it.code)}
