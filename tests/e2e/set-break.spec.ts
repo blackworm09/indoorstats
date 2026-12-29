@@ -40,6 +40,10 @@ test('our lineup first, then the team talk, then theirs when they step on court'
   await page.locator('[data-lineup-libero]').click();
   await page.locator('[data-lineup-player-card]').filter({ hasText: 'Hana' }).click();
   await expect(page.locator('[data-libero-replaced]')).toHaveCount(2);
+  await page.locator('[data-lineup-rotate="-1"]').click();
+  await expect(page.locator('[data-lineup-libero-panel]')).toBeVisible();
+  await expect(page.locator('[data-libero-replaced]')).toHaveCount(2);
+  await page.locator('[data-lineup-rotate="1"]').click();
   await page.locator('[data-lineup-libero]').click();
   const ours = await lineup(page);
 
@@ -64,11 +68,15 @@ test('our lineup first, then the team talk, then theirs when they step on court'
   // Same six one rotation further, one number we have not seen before.
   await position(page, 4).click();
   await page.locator('[data-lineup-rotate="1"]').click();
-  await expect(page.locator('[data-lineup-picker]')).toHaveCount(0);
+  await expect(page.locator('[data-lineup-picker]')).toContainText('P3');
+  await expect(position(page, 3)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-lineup-rotation]')).toHaveText('R6');
-  await position(page, 3).click();
   await page.locator('[data-lineup-new]').click();
-  for (const key of ['1', '7', 'ok']) await page.locator(`[data-key="${key}"]`).click();
+  await page.locator('[data-key="1"]').click();
+  await page.locator('[data-lineup-rotate="-1"]').click();
+  await expect(position(page, 4)).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-lineup-rotate="1"]').click();
+  for (const key of ['7', 'ok']) await page.locator(`[data-key="${key}"]`).click();
   await expect(position(page, 3)).toContainText('#17');
   await page.locator('[data-lineup-confirm]').click();
   await expect(page.locator('[data-lineup-confirm]')).toHaveCount(0);

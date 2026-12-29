@@ -10,7 +10,7 @@ import { PreparationActions, type PreparationNavigation } from './PreparationAct
 import { labeledButton as control } from '../../shared/ui/buttonStyles';
 import { preparationCourt, scrollContent, contentPadding } from '../../shared/ui/layoutStyles';
 import { ACCENT } from './lineupStyles';
-import { clearSix, isComplete, rotate, setterRotation, type Candidate, type Six } from './six';
+import { clearSix, isComplete, rotate, rotatedSlot, setterRotation, type Candidate, type Six } from './six';
 
 type Props = {
   navigation: PreparationNavigation;
@@ -58,7 +58,7 @@ export function LineupEditor({
   };
   const turn = (delta: 1 | -1) => {
     onChange(rotate(six, delta));
-    open(null);
+    if (panel?.kind === 'slot') setPanel({ kind: 'slot', slot: rotatedSlot(panel.slot, delta) });
   };
   const liberoOpen = panel?.kind === 'libero';
   const liberoMissing = !isComplete({ ...six, ids: six.ids.map((id) => id || '?') });
