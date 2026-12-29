@@ -117,9 +117,14 @@ export function place(six: Six, slot: number, player: Pick<Candidate, 'id' | 'ro
   return settle({ ...six, ids, roles, replaces });
 }
 
+const rotationOrder = (delta: 1 | -1) => rotateSlots([0, 1, 2, 3, 4, 5], delta);
+
+// Follow the position itself, even when several slots are empty.
+export const rotatedSlot = (slot: number, delta: 1 | -1) => rotationOrder(delta).indexOf(slot);
+
 /** +1 = everyone moves one position, P2 → P1. */
 export function rotate(six: Six, delta: 1 | -1): Six {
-  const from = rotateSlots([0, 1, 2, 3, 4, 5], delta);
+  const from = rotationOrder(delta);
   return {
     ...six,
     ids: from.map((slot) => six.ids[slot]),

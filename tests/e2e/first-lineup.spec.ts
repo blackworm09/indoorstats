@@ -22,6 +22,35 @@ const prepared = (scouted: boolean) => ({
   },
 });
 
+test.describe('lineup rotation', () => {
+  test.use({ hasTouch: true });
+
+  test('the open selection follows empty and occupied slots by touch', async ({ isolatedPage: page }) => {
+    await openApp(page, prepared(false), 'de');
+    await page.locator('[data-resume-btn]').tap();
+    const active = page.locator('[data-lineup-pos][aria-pressed="true"]');
+    const forward = page.locator('[data-lineup-rotate="1"]');
+    const back = page.locator('[data-lineup-rotate="-1"]');
+    await forward.tap();
+    await expect(active).toHaveAttribute('data-lineup-pos', '6');
+    await page.locator('[data-lineup-player-card]').filter({ hasText: 'Ada' }).tap();
+    await expect(active).toHaveAttribute('data-lineup-pos', '1');
+    await back.tap();
+    await expect(active).toHaveAttribute('data-lineup-pos', '2');
+    await page.locator('[data-lineup-player-card]').filter({ hasText: 'Bea' }).tap();
+    await expect(page.locator('[data-lineup-pos="2"]')).toContainText('Bea');
+    await page.locator('[data-lineup-pos="1"]').tap();
+    for (const pos of [6, 5, 4, 3, 2, 1]) {
+      await forward.tap();
+      await expect(active).toHaveAttribute('data-lineup-pos', String(pos));
+      await expect(active).toContainText('Ada');
+    }
+    await active.tap();
+    await back.tap();
+    await expect(page.locator('[data-lineup-picker]')).toHaveCount(0);
+  });
+});
+
 for (const scouted of [true, false]) {
   test(`set 1 ${scouted ? 'with' : 'without'} opponent scouting`, async ({ isolatedPage: page }) => {
     await openApp(page, prepared(scouted), 'de');
