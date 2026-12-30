@@ -1,6 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useMatchLifecycle, type MatchConfirmation } from '../../src/useMatchLifecycle';
+import { matchIdentity } from '../../src/matchIdentity';
 import App from '../../src/App';
 import { Home } from '../../src/Home';
 import { getLang, setLang } from '../../src/i18n';
@@ -36,6 +38,7 @@ const renderHome = (state: GameState, matches: SavedMatch[], lifecycleBlocked = 
       lifecycleBlocked,
       onResume: vi.fn(),
       onResumeSaved: vi.fn(),
+      onEnd: vi.fn(),
       onDelete: vi.fn(),
       onOpen: vi.fn(),
       onNew: vi.fn(),
@@ -66,6 +69,74 @@ describe('IDS-146 A3 Recent Matches and lifecycle entry points', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     setLang(language);
+  });
+
+  it('IDS-186 confirms the correct game, checks storage again and navigates only on success', () => {
+    syntheticStorage(ongoing, [archived(prepared('draft'))]);
+    const local = openLocalData();
+    const confirm = vi.fn<(dialog: MatchConfirmation) => void>();
+    const persistActive = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    const onEnded = vi.fn();
+    const notify = vi.fn();
+    const capture = vi.fn<(api: ReturnType<typeof useMatchLifecycle>) => void>();
+    function Harness() {
+      capture(
+        useMatchLifecycle(
+          local,
+          {
+            gameState: ongoing,
+            getSavedState: () => ongoing,
+            storageFailed: false,
+            persistActive,
+            adoptSavedMatch: vi.fn(),
+          },
+          { confirm, notify, describeMatch: matchIdentity, resetMatchUi: vi.fn() },
+        ),
+      );
+      return null;
+    }
+    renderToStaticMarkup(createElement(Harness));
+    const api = capture.mock.calls[0][0];
+    api.requestEndMatch('draft', onEnded);
+    expect(confirm).not.toHaveBeenCalled();
+    api.endActiveMatch!(onEnded);
+    expect(persistActive).not.toHaveBeenCalled();
+    const dialog = confirm.mock.calls[0][0];
+    expect(dialog.message).toContain(ongoing.opponentName);
+    dialog.onConfirm();
+    expect(notify).toHaveBeenCalledOnce();
+    expect(onEnded).not.toHaveBeenCalled();
+    api.requestEndMatch(null, onEnded);
+    confirm.mock.calls[1][0].onConfirm();
+    expect(persistActive).toHaveBeenCalledWith({ ...ongoing, endedEarly: true, resume: undefined });
+    expect(onEnded).toHaveBeenCalledOnce();
+  });
+
+  it('IDS-186 ends only the chosen archive without replacing the active match or adding a set', () => {
+    const values = syntheticStorage(prepared('active'), [
+      archived(ongoing),
+      archived(finished),
+      archived(prepared('draft')),
+    ]);
+    const original = values.get(MATCH);
+    const local = openLocalData();
+    expect(local.endArchivedMatch('draft')).toBe(false);
+    expect(local.endArchivedMatch('finished')).toBe(false);
+    expect(local.endArchivedMatch('running')).toBe(true);
+    expect(local.endArchivedMatch('running')).toBe(false);
+    expect(values.get(MATCH)).toBe(original);
+    const reloaded = openLocalData();
+    expect(reloaded.matches.find((m) => m.id === 'running')?.state).toMatchObject({ ...ongoing, endedEarly: true });
+    expect(reloaded.resumeArchivedMatch('running').ok).toBe(false);
+  });
+
+  it('IDS-186 leaves the archive unchanged when a write fails', () => {
+    const values = syntheticStorage(prepared('active'), [archived(ongoing)], true);
+    const original = values.get(LEGACY);
+    const local = openLocalData();
+    expect(local.endArchivedMatch('running')).toBe(false);
+    expect(values.get(LEGACY)).toBe(original);
+    expect(local.matches[0].state.endedEarly).toBeUndefined();
   });
 
   it('pins the active prepared match once and shows scores only where available', () => {
@@ -169,7 +240,11 @@ describe('IDS-146 A3 Recent Matches and lifecycle entry points', () => {
     setLang('de');
     const html = renderHome(prepared('active'), [archived(ongoing)], true);
     const [, row] = rows(html);
-    expect(row.match(/<button\b/g)).toHaveLength(3);
+    expect(row.match(/<button\b/g)).toHaveLength(5);
+    expect(row).toMatch(/disabled=""[^>]*data-end-match/);
+    expect(row).toContain('data-match-options');
+    expect(row).toContain('aria-expanded="false"');
+    expect(row).toContain('aria-controls=');
     expect(row).not.toMatch(/<button\b(?:(?!<\/button>)[\s\S])*<button\b/);
     expect(row).toMatch(/<button[^>]*data-recent-open[^>]*>/);
     expect(row).toMatch(

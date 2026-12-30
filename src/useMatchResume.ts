@@ -9,8 +9,8 @@ import {
   resumeLocation,
   type RestoredLiveSnapshot,
 } from './resumeContext';
-import { currentSetNumber, isMatchOver } from './scoring';
-import type { openLocalData } from './storage';
+import { currentSetNumber, matchFinished } from './scoring';
+import { storedMatchStatus, type openLocalData } from './storage';
 import type {
   GameState,
   LiveEditorDraft,
@@ -74,7 +74,7 @@ export function useMatchResume(
 
   const preparationStep = initialPreparationStep(gameState);
   const setNum = currentSetNumber(gameState);
-  const matchOver = isMatchOver(gameState.sets);
+  const matchOver = matchFinished(gameState);
 
   const clearRestoredSetup = () => setRestoredSetup(undefined);
   const clearRestoredLive = () => setRestoredLive(undefined);
@@ -131,7 +131,7 @@ export function useMatchResume(
     reviewingFromHome.current = false;
     const saved = resumeLocation(next);
     const preparation = initialPreparationStep(next);
-    const finished = isMatchOver(next.sets);
+    const finished = matchFinished(next);
     setReportMatchId(null);
     setBetweenSets(false);
     setRestoredSetup(undefined);
@@ -239,23 +239,23 @@ export function useMatchResume(
   };
 
   const openMatch = (id: string | null) => {
-    const target = id === null ? local.active : matches.find((match) => match.id === id)?.state;
-    const saved = target && analysisResumeLocation(id === null ? target : { ...target, matchId: id });
-    if (id === null && preparationStep && !saved) {
-      resumeCurrentMatch();
+    const current = id === null;
+    const target = current ? local.active : matches.find((match) => match.id === id)?.state;
+    if (!target || storedMatchStatus(target) === 'prepared') {
       return;
     }
+    const saved = analysisResumeLocation(current ? target : { ...target, matchId: id });
     reviewingFromHome.current = true;
     setRestoredLive(
       bindRestoredLive(
         gameState,
-        id === null && saved?.selection ? { page: 'live', selection: saved.selection } : undefined,
+        current && saved?.selection ? { page: 'live', selection: saved.selection } : undefined,
       ),
     );
     selectReportMatch(id);
     setAnalysisMode(saved?.mode ?? 'detail');
     if (saved) setAnalysisSet(saved.filter);
-    setBetweenSets(id === null && !!saved?.betweenSets && !matchOver);
+    setBetweenSets(current && !!saved?.betweenSets && !matchOver);
     setView('report');
   };
 
@@ -448,7 +448,7 @@ export function useMatchResume(
     openMatch,
     selectReportMatch,
     restoreMatchLocation,
-    resumeTracking,
+    resumeTracking: matchOver ? pauseHome : resumeTracking,
     resumeCurrentMatch,
     openLiveAnalysis,
     showAnalysis,

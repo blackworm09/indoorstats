@@ -1,5 +1,5 @@
 import { syntheticMatch } from '../fixtures/syntheticMatch';
-import { test, expect, startedMatch, openApp, resume } from './fixtures';
+import { reachSetEnd, test, expect, startedMatch, openApp, resume } from './fixtures';
 
 test.use({ timezoneId: 'UTC', locale: 'en-US', deviceScaleFactor: 1, reducedMotion: 'reduce' });
 
@@ -51,7 +51,7 @@ for (const { name, width, height, tab } of [
       await page.locator('[data-nav="quick"]').click();
       await expect(page.locator('[data-quick-blocks]')).toBeVisible();
     } else {
-      await page.locator('[data-manual-end-set]').click();
+      await reachSetEnd(page);
       await page.getByRole('dialog').getByRole('button').last().click();
       await expect(page.locator('[data-pause="setBreak"]')).toBeVisible();
       if (tab === 'lineup' || tab === 'start') {

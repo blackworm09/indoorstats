@@ -224,8 +224,8 @@ describe('regular match completion', () => {
   });
 });
 
-describe('existing behavior characterization, not a normative rule', () => {
-  it('MC14 preserves the manually confirmed set transition at 10-8', () => {
+describe('IDS-185 regular set completion only', () => {
+  it('MC14 rejects early match victory at 10-8', () => {
     const state = makeState([ownWin, opponentWin, ownWin], { own: 2, opponent: 1 }, { own: 10, opponent: 8 });
     const original = structuredClone(state);
     const score = scoreForSet(state.events, 4);
@@ -234,18 +234,7 @@ describe('existing behavior characterization, not a normative rule', () => {
     expect(getSetEndWinner(score, 4, false)).toBeNull();
     expect(isMatchOver(state.sets)).toBe(false);
 
-    // Explicit confirmation is represented by calling the transition.
-    // The manual confirmation UI itself is not tested.
-    const completed = completeSet(state, 'own');
-
-    expect(completed).toEqual({
-      ...original,
-      sets: { own: 3, opponent: 1 },
-      setHistory: [...original.setHistory, { own: 10, opponent: 8 }],
-      pending: null,
-      templateLineup: original.lineups[4],
-    });
-    expect(isMatchOver(completed.sets)).toBe(true);
+    expect(completeSet(state, 'own')).toBe(state);
     expect(state).toEqual(original);
   });
 });
@@ -353,7 +342,7 @@ describe('IDS-146 RV-B03 set completion integrity', () => {
     expect(confirmedAgain.setHistory).toEqual(completed.setHistory);
   });
 
-  it('preserves an intentional manual early completion at 10-8', () => {
+  it('rejects early completion even with matching identity', () => {
     const initial = {
       ...makeState([ownWin], { own: 1, opponent: 0 }, { own: 10, opponent: 8 }),
       matchId: 'match-a',
@@ -361,10 +350,6 @@ describe('IDS-146 RV-B03 set completion integrity', () => {
 
     const completed = completeSet(initial, 'own', identity);
 
-    expect(completed.sets).toEqual({ own: 2, opponent: 0 });
-    expect(completed.setHistory.at(-1)).toEqual({
-      own: 10,
-      opponent: 8,
-    });
+    expect(completed).toBe(initial);
   });
 });

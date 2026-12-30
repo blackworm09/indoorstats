@@ -48,19 +48,20 @@ export function MatchNav({
             select: () => showAnalysis('detail'),
           },
         ] as const
-      ).map(({ id, label, short, active, select }) => (
-        <button
-          key={id}
-          onClick={select}
-          data-nav={id}
-          aria-current={active ? 'page' : undefined}
-          disabled={id === 'track' && !liveAvailable}
-          className={`${buttonBase} min-h-control min-w-0 grow sm:grow-0 border px-1.5 sm:px-3 leading-tight text-sm ${neutralChoice(active)}`}
-        >
-          <span className="sm:hidden">{t(short)}</span>
-          <span className="hidden sm:inline">{t(label)}</span>
-        </button>
-      ))}
+      )
+        .filter(({ id }) => id !== 'track' || liveAvailable)
+        .map(({ id, label, short, active, select }) => (
+          <button
+            key={id}
+            onClick={select}
+            data-nav={id}
+            aria-current={active ? 'page' : undefined}
+            className={`${buttonBase} min-h-control min-w-0 grow sm:grow-0 border px-1.5 sm:px-3 leading-tight text-sm ${neutralChoice(active)}`}
+          >
+            <span className="sm:hidden">{t(short)}</span>
+            <span className="hidden sm:inline">{t(label)}</span>
+          </button>
+        ))}
     </nav>
   );
 }

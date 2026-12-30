@@ -10,7 +10,7 @@ test('set result shows points and the prospective opponent lead', async ({ isola
   await expect(dialog.locator('strong')).toHaveText('21:25');
   await expect(dialog.getByText('Set score 0:1')).toBeVisible();
   await expect(dialog.getByRole('listitem')).toHaveText(['S121:25']);
-  await dialog.getByText('Undo last point').click();
+  await dialog.getByText('Reopen set').click();
   await expectScore(page, 21, 24);
 });
 
@@ -59,7 +59,7 @@ test.describe('touch', () => {
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth && el.contains(document.activeElement)),
       ).toBe(true);
     }
-    await dialog.getByText('Letzten Punkt zurücknehmen').tap();
+    await dialog.getByText('Satz wieder öffnen').tap();
     await expectScore(page, 14, 12);
   });
 });

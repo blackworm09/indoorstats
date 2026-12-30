@@ -263,7 +263,6 @@ describe('IDS-213 pause sheets', () => {
           viewedState: state,
           matches: [],
           matchExists: true,
-          preparationStep: null,
           reportMatchId: null,
           selectReportMatch: noop,
           analysisMode: 'quick',

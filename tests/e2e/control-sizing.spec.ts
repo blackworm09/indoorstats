@@ -94,6 +94,7 @@ test('short step labels preserve the target and the wide team context', async ({
 
 test('German cancel fits the delete dialog without splitting the word', async ({ isolatedPage: page }) => {
   await openApp(page, startedMatch(), 'de');
+  await page.locator('[data-match-options]').tap();
   await page.locator('[data-recent-delete]').tap();
   const cancel = page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' });
   await expectWholeWords(cancel);
@@ -111,7 +112,7 @@ test('team selection and creation share the standard label size', async ({ isola
   }
 });
 
-test('final confirmation keeps words intact and all match-end actions use one size', async ({ isolatedPage: page }) => {
+test('final confirmation keeps words intact and completed games stay analysis-only', async ({ isolatedPage: page }) => {
   const state = liveMatch();
   state.sets = { own: 2, opponent: 0 };
   state.setHistory = [
@@ -127,11 +128,8 @@ test('final confirmation keeps words intact and all match-end actions use one si
   await expectWholeWords(page.locator('[role="dialog"] [data-action-row] button'));
   await page.locator('[data-set-end-confirm]').tap();
   await page.locator('[data-analysis-header]').waitFor();
-  await page.locator('[data-screen-back]').tap();
-  const actions = page.getByRole('button', { name: 'Analyse', exact: true }).locator('..').getByRole('button');
-  await expect(actions).toHaveCount(3);
-  for (const action of await actions.all()) {
-    await expect(action).toHaveCSS('font-size', '16px');
-    await expect(action).toHaveCSS('min-height', '56px');
-  }
+  await expect(page.locator('[data-nav="track"]')).toHaveCount(0);
+  await expect(page.locator('header [data-screen-back]')).toHaveCount(0);
+  await page.locator('[data-nav="quick"]').tap();
+  await expect(page.locator('[data-nav="track"]')).toHaveCount(0);
 });

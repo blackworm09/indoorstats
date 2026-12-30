@@ -4,7 +4,7 @@ import { hasLineupShape, hasMatchShape, hasPlayerArrayShape, isRecord } from './
 import { validPreparedMatch } from './preparedMatch';
 import { validateRoster, validRosterIdentities } from './roster';
 import { withTestTeams } from './testTeams';
-import { isMatchOver } from './scoring';
+import { matchFinished } from './scoring';
 import { analysisResumeLocation, isResumeLocation, isSetupDraft, resumeLocation } from './resumeContext';
 
 const TEAMS_KEY = 'indoorstats_teams';
@@ -76,7 +76,7 @@ export function hasStoredMatch(state: GameState | null): boolean {
 }
 
 export function storedMatchStatus(state: GameState): 'prepared' | 'in-progress' | 'completed' {
-  if (state.sets && isMatchOver(state.sets)) return 'completed';
+  if (state.sets && matchFinished(state)) return 'completed';
   return state.events?.length ||
     state.setHistory?.length ||
     state.sets?.own ||
@@ -282,6 +282,22 @@ export function openLocalData() {
     );
   }
 
+  // Update the owning store only. Never activate an archive just to end it.
+  function updateArchive(updated: SavedMatch) {
+    const replace = (item: SavedMatch) => (item.id === updated.id ? updated : item);
+    if (modernArchives().some((item) => item.id === updated.id)) {
+      return commit(
+        MATCH_KEY,
+        active,
+        structuredClone({
+          ...active.value!,
+          archivedMatches: modernArchives().map(replace),
+        }),
+      );
+    }
+    return commit(MATCHES_KEY, legacyArchives, structuredClone(legacyRecords().map(replace)));
+  }
+
   const archiveCurrent = (excludedId?: string): SavedMatch[] | null => {
     const current = currentState();
     const previous = modernArchives().filter((item) => item.id !== excludedId);
@@ -413,20 +429,13 @@ export function openLocalData() {
       const target = allArchives().find((item) => item.id === id);
       if (!target) return false;
       const updated = { ...target, state: { ...target.state, resume: reviewEnvelope(target.state, location, id) } };
-      if (modernArchives().some((item) => item.id === id))
-        return commit(
-          MATCH_KEY,
-          active,
-          structuredClone({
-            ...active.value!,
-            archivedMatches: modernArchives().map((item) => (item.id === id ? updated : item)),
-          }),
-        );
-      return commit(
-        MATCHES_KEY,
-        legacyArchives,
-        structuredClone(legacyRecords().map((item) => (item.id === id ? updated : item))),
-      );
+      return updateArchive(updated);
+    },
+    endArchivedMatch: (id: string) => {
+      if (!lifecycleReady()) return false;
+      const target = allArchives().find((item) => item.id === id);
+      if (!target || storedMatchStatus(target.state) !== 'in-progress') return false;
+      return updateArchive({ ...target, state: { ...target.state, endedEarly: true, resume: undefined } });
     },
     get teams() {
       return teams.value;

@@ -235,6 +235,8 @@ export interface GameState {
   activeRosterIds?: string[];
   teamName?: string;
   events: MatchEvent[];
+  /** IDS-186: terminal without awarding a set or a match winner. */
+  endedEarly?: true;
   setHistory: { own: number; opponent: number }[];
   sets: { own: number; opponent: number };
   matchDate: string;

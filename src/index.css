@@ -257,6 +257,29 @@ body {
   }
 }
 
+.match-options-slot[data-side] {
+  position: absolute;
+  z-index: 1;
+  left: calc(100% + 8px);
+  top: calc(50% - var(--spacing-control) / 2);
+  width: max-content;
+  max-height: calc(100dvh - 2 * var(--spacing-page));
+  overflow-y: auto;
+}
+
+.match-options > button + button {
+  position: relative;
+}
+
+.match-options > button + button::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0.5rem;
+  top: -1px;
+  height: 1px;
+  background: var(--color-line-strong);
+}
+
 .modal-insets {
   padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
     max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));

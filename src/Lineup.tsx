@@ -149,7 +149,7 @@ export function LineupSheet({
 
   const updatePositions = (positions: SetLineup['positions']) => {
     const selection = reconcileLiberoReplaces(
-      { ...lineup, liberoId: lineup.liberoId ?? lineup.libero2Id },
+      { ...lineup, liberoId: lineup.liberoId ?? lineup.libero2Id ?? null },
       positions,
       players,
       customLiberoReplaces,

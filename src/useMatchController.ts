@@ -60,6 +60,11 @@ export function useMatchController(readInitialState: () => GameState, local: Mat
     acceptSavedState(next);
   };
 
+  const rememberCorrection = (next: GameState, before: GameState) => {
+    undoResult.current = next;
+    setRedoStack([before]);
+  };
+
   const undoLast = () => {
     const next = undo(gameState);
     if (typeof next === 'string') return next;
@@ -89,6 +94,7 @@ export function useMatchController(readInitialState: () => GameState, local: Mat
     savePause,
     canRedo: redoStack.length > 0,
     undoLast,
+    rememberCorrection,
     redoLast,
   };
 }

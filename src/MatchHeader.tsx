@@ -1,6 +1,6 @@
 import { headerFrame } from './shared/ui/layoutStyles';
-import { buttonBase, iconButton, standardChoice, standardButton } from './shared/ui/buttonStyles';
-import { Redo2, Undo2 } from 'lucide-react';
+import { buttonBase, iconButton, standardChoice } from './shared/ui/buttonStyles';
+import { Redo2, Settings, Undo2 } from 'lucide-react';
 import { FullscreenButton } from './FullscreenButton';
 import { canUndo } from './domain/match/matchEngine';
 import { t } from './i18n';
@@ -24,7 +24,7 @@ type HeaderProps = Pick<Resume, 'analysisMode' | 'analysisSet' | 'pauseHome' | '
   canRedo: boolean;
   timeoutsUsed: (team: TeamSide) => number;
   callTimeout: (team: TeamSide) => void;
-  manualEndSet: () => void;
+  onSettings?: () => void;
   adjustScore?: (team: TeamSide, delta: 1 | -1) => void;
   backTarget?: string;
   back?: () => void; // one screen back
@@ -38,9 +38,10 @@ type Props = Omit<HeaderProps, 'back'> &
 export function MatchHeader({ timeoutSheet, backInAnalysis, openLineup, ...header }: Props) {
   if (timeoutSheet) return null;
   // Live scouting starts with the lineup. Once a rally is recorded, Undo is the way back.
+  const fromFinished = header.view === 'report' && header.matchOver && header.backTarget === 'Live';
   const back = header.view === 'report' ? backInAnalysis : openLineup;
   const started = header.view === 'track' && !canEditSetPreparation(header.gameState);
-  return <Header {...header} back={started ? undefined : back} />;
+  return <Header {...header} back={started || fromFinished ? undefined : back} />;
 }
 
 function Header({
@@ -60,7 +61,7 @@ function Header({
   canRedo,
   timeoutsUsed,
   callTimeout,
-  manualEndSet,
+  onSettings,
   backTarget,
   back,
   openTeam,
@@ -189,14 +190,11 @@ function Header({
               </button>
             );
           })}
-          <button
-            data-manual-end-set
-            onClick={manualEndSet}
-            disabled={matchOver}
-            className={`${standardButton} whitespace-nowrap`}
-          >
-            {t('End set')}
-          </button>
+          {onSettings && (
+            <button aria-label={t('Settings')} className={iconButton} onClick={onSettings}>
+              <Settings className="size-5" />
+            </button>
+          )}
         </div>
       )}
       <div className="hidden lg:block">

@@ -1,6 +1,6 @@
 import { SetupActionBar, SetupLink } from './SetupActionBar';
 import { appShell, scrollContent } from './shared/ui/layoutStyles';
-import { buttonClass, primaryClass, largePrimary, largeButton } from './shared/ui/buttonStyles';
+import { buttonClass, primaryClass } from './shared/ui/buttonStyles';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog, SettingsDialog } from './AppDialogs';
 import { LiveMatchDialogs } from './LiveMatchDialogs';
@@ -8,7 +8,7 @@ import { LiveMatchEditor } from './LiveMatchEditor';
 import { LiveAnalysis } from './LiveAnalysis';
 import { MatchHeader } from './MatchHeader';
 import type { GameState, Team, TeamSide } from './types';
-import { getSetLimit, scoreForSet } from './scoring';
+import { matchFinished, scoreForSet } from './scoring';
 import { formatMatchDate } from './matchDate';
 import RallyView from './RallyView';
 import { analysisScore } from './quickAnalysis';
@@ -16,7 +16,7 @@ import { courtState } from './court';
 import { attackByPhase, historyLog, passRows, serveRows } from './analysis';
 import { createMatchCsv } from './features/export/matchCsv';
 import { deliverCsv } from './infrastructure/export/browserCsv';
-import { type openLocalData, type TestTeamInitialization, newId } from './storage';
+import { type openLocalData, type TestTeamInitialization, newId, storedMatchStatus } from './storage';
 import {
   requiresOpponentPreparation,
   canEditSetPreparation,
@@ -70,6 +70,18 @@ export function isMatchDialogOpen(s: {
         (!s.matchOver && (s.showLineup || s.showOppLineup || s.requiredOpponentEditor || s.opponentRosterOpen))))
   );
 }
+// An archive in analysis is independent of the currently active match.
+function headerResult(
+  view: MatchView,
+  viewed: GameState,
+  filter: number | null,
+  score: GameState['sets'],
+  matchOver: boolean,
+) {
+  if (view !== 'report') return { headerScore: score, matchOver };
+  return { headerScore: analysisScore(viewed, filter), matchOver: matchOver || matchFinished(viewed) };
+}
+
 function canPrepareNextSet(view: MatchView, report: boolean, between: boolean, over: boolean) {
   return view === 'report' && !report && between && !over;
 }
@@ -279,7 +291,6 @@ export default function App({
     });
   const resumeSavedMatch = (id: string) => requestResumeSavedMatch(id, (next) => restoreMatchLocation(next, true));
 
-  const setLimit = getSetLimit(setNum);
   const score = useMemo(() => scoreForSet(gameState.events, setNum), [gameState.events, setNum]);
   const currentSetEvents = gameState.events.filter((e) => e.set === setNum);
   const court = useMemo(() => courtState(gameState, setNum), [gameState, setNum]);
@@ -305,7 +316,7 @@ export default function App({
     fixLineup,
     fixOpponentLineup,
     handleUndo,
-    manualEndSet,
+    reopenPoint,
     openOpponentLineup,
     openOwnLineup,
     openRoster,
@@ -322,7 +333,6 @@ export default function App({
     { ...resume, ...pause },
     {
       view,
-      setLimit,
       score,
       currentSetEvents,
       court,
@@ -333,7 +343,6 @@ export default function App({
       latestSetCompletionScope,
       invalidateSetCompletionScope: invalidateSetCompletion,
       setSetEndWinner,
-      setConfirmState,
       notify,
     },
   );
@@ -403,6 +412,16 @@ export default function App({
     deliverCsv(csv);
   };
 
+  const modalOpen = !!confirmState || showSettings;
+  const settingsModal = showSettings && (
+    <SettingsDialog
+      lang={lang}
+      changeLang={changeLang}
+      onClose={() => setShowSettings(false)}
+      onEnd={view === 'track' ? lifecycle.endActiveMatch : undefined}
+      onEnded={() => openLiveAnalysis(undefined, true)}
+    />
+  );
   const confirmModal = (
     <ConfirmDialog
       confirmState={confirmState}
@@ -429,7 +448,7 @@ export default function App({
         {storageNotice}
         {lifecycleNotice}
         {testTeamNotice}
-        <div className="min-h-0 flex-1" inert={!!confirmState || showSettings}>
+        <div className="min-h-0 flex-1" inert={modalOpen}>
           {view === 'home' && (
             <Home
               state={gameState}
@@ -437,12 +456,17 @@ export default function App({
               lifecycleBlocked={lifecycleBlocked}
               onResume={resumeCurrentMatch}
               onResumeSaved={resumeSavedMatch}
+              onEnd={(id) => lifecycle.requestEndMatch(id, () => {})}
               onDelete={deleteMatch}
               onNew={newMatch}
               onOpen={openMatch}
               onTeam={() => setView('teams')}
               onSettings={() => setShowSettings(true)}
-              onHistory={() => openMatch(matchOver || !matches.length ? null : matches[0].id)}
+              onHistory={() =>
+                openMatch(
+                  matchOver ? null : (matches.find((item) => storedMatchStatus(item.state) !== 'prepared')?.id ?? null),
+                )
+              }
               creation={local.creationDraft}
               onResumeCreation={resumeCreation}
               onDeleteCreation={deleteCreation}
@@ -516,13 +540,12 @@ export default function App({
             />
           )}
         </div>
-        {showSettings && <SettingsDialog lang={lang} changeLang={changeLang} onClose={() => setShowSettings(false)} />}
+        {settingsModal}
         {confirmModal}
       </div>
     );
   }
 
-  const headerScore = view === 'report' ? analysisScore(viewedState, analysisSet) : score;
   const matchRosterAvailable = !preparationStep && !matchOver && (view === 'track' || (!reportMatchId && matchStarted));
   const matchDialogOpen = isMatchDialogOpen({
     config: matchRosterAvailable && showConfig,
@@ -548,16 +571,15 @@ export default function App({
   });
   return (
     <>
-      <div lang={lang} inert={!!confirmState} className={`${appShell} selection:bg-primary selection:text-black`}>
+      <div lang={lang} inert={modalOpen} className={`${appShell} selection:bg-primary selection:text-black`}>
         <div className="contents" inert={matchDialogOpen || (view === 'track' && !!teamView)}>
           <MatchHeader
             view={view}
             gameState={gameState}
-            headerScore={headerScore}
+            {...headerResult(view, viewedState, analysisSet, score, matchOver)}
             analysisMode={analysisMode}
             analysisSet={analysisSet}
             matchExists={matchExists}
-            matchOver={matchOver}
             needsOpponentLineup={needsOpponentLineup}
             pauseHome={pauseHome}
             {...pause}
@@ -567,7 +589,7 @@ export default function App({
             canRedo={canRedo}
             timeoutsUsed={timeoutsUsed}
             callTimeout={callTimeout}
-            manualEndSet={manualEndSet}
+            onSettings={() => setShowSettings(true)}
             adjustScore={headerActions.score ? adjustScore : undefined}
             openTeam={headerActions.team ? openLiveTeam : undefined}
           />
@@ -577,71 +599,44 @@ export default function App({
         {/* MAIN */}
         <main inert={matchDialogOpen} key={lang} className={`${scrollContent} flex flex-col lg:overflow-hidden`}>
           {/* Keep the scout mounted during analysis, including uncommitted selections. */}
-          {matchExists && !preparationStep && !needsOpponentLineup && (
+          {matchExists && !matchOver && !preparationStep && !needsOpponentLineup && (
             <div className={view === 'track' ? 'flex-1 flex flex-col bg-background min-h-0 w-full' : 'hidden'}>
-              {matchOver ? (
-                <div className="flex-1 flex flex-col items-center justify-center gap-6 p-6 text-center">
-                  <span className="font-display text-sm font-bold tracking-display-wide uppercase text-mute">
-                    {t('Match over')}
-                  </span>
-                  <span
-                    className={`font-display text-7xl font-bold tabular-nums ${gameState.sets.own > gameState.sets.opponent ? 'text-primary' : 'text-secondary'}`}
-                  >
-                    {gameState.sets.own}–{gameState.sets.opponent}
-                  </span>
-                  <span className="font-display text-lg font-semibold tracking-label-wide text-mute">
-                    {gameState.setHistory.map((x) => `${x.own}:${x.opponent}`).join('  ·  ')}
-                  </span>
-                  <div className="flex flex-wrap justify-center gap-2 mt-2">
-                    <button onClick={() => openLiveAnalysis()} className={`${largePrimary} tracking-display`}>
-                      {t('Analysis')}
-                    </button>
-                    <button onClick={newMatch} className={`${largeButton} tracking-display`}>
-                      {t('New match')}
-                    </button>
-                    <button onClick={reopenLastSet} className={`${largeButton} text-mute tracking-display`}>
-                      {t('Reopen set {n}', { n: gameState.setHistory.length })}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <RallyView
-                  key={rallyResumeVersion}
-                  gameState={gameState}
-                  initialSelection={restoredLive?.selection}
-                  onSelection={recordRallySelection}
-                  onDismissRestoredEditor={dismissRestoredRallyEditor}
-                  setPending={setPending}
-                  commitRally={commitRally}
-                  onSub={handleSub}
-                  onBack={handleBack}
-                  canBack={canBack(gameState)}
-                  onRotate={rotateCourt}
-                  court={court}
-                  onOpenLineup={() =>
-                    canEditSetPreparation(gameState)
-                      ? openSetPreparation('own')
-                      : currentSetHasPlay(gameState)
-                        ? setTeamView('own')
-                        : openOwnLineup()
-                  }
-                  onFirstServe={firstServe}
-                  onOppEvent={handleOppEvent}
-                  onOpponentRotation={observeOpponent}
-                  onDoubleSwitch={toggleDoubleSwitch}
-                  onOpenOppLineup={() =>
-                    gameState.oppScout && canEditSetPreparation(gameState)
-                      ? openSetPreparation('opponent')
-                      : openOpponentLineup()
-                  }
-                  teamView={view === 'track' && !showConfig && !opponentRosterOpen ? teamView : null}
-                  onTeamView={setTeamView}
-                  onTeamRoster={(team) => (team === 'own' ? openRoster() : setOpponentRosterOpen(true))}
-                  onLibero={handleLibero}
-                  onFixLineup={fixLineup}
-                  onFixOpponentLineup={fixOpponentLineup}
-                />
-              )}
+              <RallyView
+                key={rallyResumeVersion}
+                gameState={gameState}
+                initialSelection={restoredLive?.selection}
+                onSelection={recordRallySelection}
+                onDismissRestoredEditor={dismissRestoredRallyEditor}
+                setPending={setPending}
+                commitRally={commitRally}
+                onSub={handleSub}
+                onBack={handleBack}
+                canBack={canBack(gameState)}
+                onRotate={rotateCourt}
+                court={court}
+                onOpenLineup={() =>
+                  canEditSetPreparation(gameState)
+                    ? openSetPreparation('own')
+                    : currentSetHasPlay(gameState)
+                      ? setTeamView('own')
+                      : openOwnLineup()
+                }
+                onFirstServe={firstServe}
+                onOppEvent={handleOppEvent}
+                onOpponentRotation={observeOpponent}
+                onDoubleSwitch={toggleDoubleSwitch}
+                onOpenOppLineup={() =>
+                  gameState.oppScout && canEditSetPreparation(gameState)
+                    ? openSetPreparation('opponent')
+                    : openOpponentLineup()
+                }
+                teamView={view === 'track' && !showConfig && !opponentRosterOpen ? teamView : null}
+                onTeamView={setTeamView}
+                onTeamRoster={(team) => (team === 'own' ? openRoster() : setOpponentRosterOpen(true))}
+                onLibero={handleLibero}
+                onFixLineup={fixLineup}
+                onFixOpponentLineup={fixOpponentLineup}
+              />
             </div>
           )}
           {view === 'report' && (
@@ -650,7 +645,6 @@ export default function App({
               viewedState={viewedState}
               matches={matches}
               matchExists={matchExists}
-              preparationStep={preparationStep}
               reportMatchId={reportMatchId}
               selectReportMatch={selectReportMatch}
               analysisMode={analysisMode}
@@ -701,7 +695,7 @@ export default function App({
           pauseHome={pauseHome}
           pauseLive={pauseLive}
           closeRoster={closeRoster}
-          handleUndo={handleUndo}
+          reopenPoint={reopenPoint}
           closeSet={closeSet}
           saveLineup={saveLineup}
           saveOppLineup={saveOppLineup}
@@ -719,6 +713,7 @@ export default function App({
           />
         )}
       </div>
+      {settingsModal}
       {confirmModal}
     </>
   );

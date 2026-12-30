@@ -16,11 +16,18 @@ function renderActions(state: GameState) {
   const setSetEndWinner = vi.fn();
   const clearRestoredLive = vi.fn();
   const notify = vi.fn();
+  const rememberCorrection = vi.fn();
   const capture = vi.fn<(actions: ReturnType<typeof useLiveMatchActions>) => void>();
 
   function Harness() {
     const actions = useLiveMatchActions(
-      { gameState: state, setGameState, getLatestState: () => state, undoLast: () => undefined },
+      {
+        gameState: state,
+        setGameState,
+        getLatestState: () => state,
+        undoLast: () => undefined,
+        rememberCorrection,
+      },
       { persistMatch, canChangeMatches: () => true },
       {
         setNum: 1,
@@ -37,7 +44,6 @@ function renderActions(state: GameState) {
       },
       {
         view: 'track',
-        setLimit: 25,
         score: scoreForSet(state.events, 1),
         currentSetEvents: state.events,
         court: courtState(state, 1),
@@ -50,7 +56,6 @@ function renderActions(state: GameState) {
           latestSetCompletionScope.current = null;
         },
         setSetEndWinner,
-        setConfirmState: vi.fn(),
         notify,
       },
     );
@@ -61,6 +66,7 @@ function renderActions(state: GameState) {
   renderToStaticMarkup(createElement(Harness));
   return {
     actions: capture.mock.calls[0][0],
+    rememberCorrection,
     setGameState,
     persistMatch,
     openLiveAnalysis,
@@ -72,6 +78,18 @@ function renderActions(state: GameState) {
 }
 
 describe('live match action callbacks', () => {
+  it('IDS-165 only exposes redo after the correction was safely stored', () => {
+    const state = makeGame(Array.from({ length: 25 }, (_, i) => point(String(i), 'own')));
+    const { actions, rememberCorrection, persistMatch, setSetEndWinner } = renderActions(state);
+    persistMatch.mockReturnValueOnce(false);
+    expect(actions.reopenPoint()).toBe(false);
+    expect(rememberCorrection).not.toHaveBeenCalled();
+    expect(setSetEndWinner).not.toHaveBeenCalled();
+    expect(actions.reopenPoint()).toBe(true);
+    expect(rememberCorrection).toHaveBeenCalledWith(persistMatch.mock.calls[1][0], state);
+    expect(persistMatch.mock.calls[1][0].events).toEqual(state.events.slice(0, 24));
+    expect(setSetEndWinner).toHaveBeenCalledWith(null);
+  });
   it('passes the rally snapshot to the commit without a notification message', () => {
     const snapshot: PendingRally = {
       id: 'rally',

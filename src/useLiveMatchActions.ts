@@ -14,13 +14,13 @@ import {
   correctScore,
   finishSet,
   observeOpponentRotation,
+  reopenPoint,
   reopenSet,
   toggleOpponentDoubleSwitch,
   substitution,
   updatePending,
 } from './domain/match/matchEngine';
 import { fixOpponentLineup as fixOpponent, fixOwnLineup } from './domain/match/lineupFix';
-import { t } from './i18n';
 import { uid } from './eventId';
 import { captureOpponentLineup, oppCourt } from './opp';
 import { currentSetHasPlay } from './matchPreparation';
@@ -43,7 +43,7 @@ import {
   type TimeoutEvent,
 } from './types';
 import type { useMatchController } from './useMatchController';
-import type { MatchConfirmation, useMatchLifecycle } from './useMatchLifecycle';
+import type { useMatchLifecycle } from './useMatchLifecycle';
 import type { MatchView, useMatchResume } from './useMatchResume';
 
 // Events between rallies: Undo takes them off alone
@@ -53,7 +53,10 @@ const historyError = {
 };
 
 export function useLiveMatchActions(
-  match: Pick<ReturnType<typeof useMatchController>, 'gameState' | 'setGameState' | 'getLatestState' | 'undoLast'>,
+  match: Pick<
+    ReturnType<typeof useMatchController>,
+    'gameState' | 'setGameState' | 'getLatestState' | 'undoLast' | 'rememberCorrection'
+  >,
   lifecycle: Pick<ReturnType<typeof useMatchLifecycle>, 'persistMatch' | 'canChangeMatches'>,
   resume: Pick<
     ReturnType<typeof useMatchResume>,
@@ -71,7 +74,6 @@ export function useLiveMatchActions(
   >,
   {
     view,
-    setLimit,
     score,
     currentSetEvents,
     court,
@@ -82,11 +84,9 @@ export function useLiveMatchActions(
     latestSetCompletionScope,
     invalidateSetCompletionScope,
     setSetEndWinner,
-    setConfirmState,
     notify,
   }: {
     view: MatchView;
-    setLimit: number;
     score: ReturnType<typeof scoreForSet>;
     currentSetEvents: MatchEvent[];
     court: ReturnType<typeof courtState>;
@@ -97,7 +97,6 @@ export function useLiveMatchActions(
     latestSetCompletionScope: RefObject<object | null>;
     invalidateSetCompletionScope: () => void;
     setSetEndWinner: (winner: TeamSide | null) => void;
-    setConfirmState: (confirmation: MatchConfirmation) => void;
     notify: (message: string) => void;
   },
 ) {
@@ -298,7 +297,7 @@ export function useLiveMatchActions(
 
   const setPending = (pending: PendingRally | null) => setGameState((prev) => updatePending(prev, pending));
 
-  const closeSet = (winner: TeamSide, manual = false) => {
+  const closeSet = (winner: TeamSide) => {
     if (needsOpponentLineup) return;
     if (view !== 'track' || latestSetCompletionScope.current !== setCompletionScope || getLatestState() !== gameState)
       return;
@@ -312,7 +311,6 @@ export function useLiveMatchActions(
         set: setNum,
       },
       score,
-      manual,
     );
 
     if (next === gameState || !canChangeMatches()) return;
@@ -328,39 +326,29 @@ export function useLiveMatchActions(
     openLiveAnalysis(setNum, isMatchOver(next.sets));
   };
 
-  const reopenLastSet = () => {
-    const next = reopenSet(gameState);
+  const correctLastPoint = (fromBreak: boolean) => {
+    if (getLatestState() !== gameState || !canChangeMatches()) return false;
+    const before = fromBreak ? reopenSet(gameState) : gameState;
+    if (typeof before === 'string') {
+      notify(historyError[before]);
+      return false;
+    }
+    if (fromBreak && before === gameState) return false;
+    const next = reopenPoint(before, roster);
     if (typeof next === 'string') {
       notify(historyError[next]);
       return false;
     }
-    if (next === gameState) return false;
-    clearRestoredLive();
-    setGameState(next);
-    return true;
-  };
-
-  const manualEndSet = () => {
-    if (needsOpponentLineup) return;
-    if (score.own === score.opponent) {
-      setConfirmState({
-        message: t('Score is tied {a}:{b}. Add the last point first.', { a: score.own, b: score.opponent }),
-        confirmLabel: 'OK',
-        onConfirm: () => {},
-      });
-      return;
+    if (next === before) {
+      notify('This point cannot be reopened safely.');
+      return false;
     }
-    const winner: TeamSide = score.own > score.opponent ? 'own' : 'opponent';
-    setConfirmState({
-      message: t('End set {n} at {a}:{b}? Sets go to {l}, win by 2.', {
-        n: setNum,
-        a: score.own,
-        b: score.opponent,
-        l: setLimit,
-      }),
-      confirmLabel: t('End set'),
-      onConfirm: () => closeSet(winner, true),
-    });
+    if (!persistMatch(next)) return false;
+    match.rememberCorrection(next, before);
+    invalidateSetCompletionScope();
+    setSetEndWinner(null);
+    clearRestoredLive();
+    return true;
   };
 
   const openOwnLineup = () => {
@@ -397,11 +385,11 @@ export function useLiveMatchActions(
     fixLineup,
     fixOpponentLineup,
     handleUndo,
-    manualEndSet,
+    reopenPoint: () => correctLastPoint(false),
     openOpponentLineup,
     openOwnLineup,
     openRoster,
-    reopenLastSet,
+    reopenLastSet: () => correctLastPoint(true),
     resetShownAlerts,
     rotateCourt,
     saveLineup,

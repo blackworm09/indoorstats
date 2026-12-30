@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { syntheticMatch } from '../fixtures/syntheticMatch';
-import { expect, openApp, resume, test } from './fixtures';
+import { reachSetEnd, expect, openApp, resume, test } from './fixtures';
 
 const section = (page: Page, id: string) => page.locator(`[data-section="${id}"]`);
 
@@ -81,7 +81,7 @@ test('the set break opens the finished set, and without scouting THEM stays empt
   await expect(page.locator('[data-section]')).toHaveCount(0);
   await expect(page.getByText('No data yet.')).toBeVisible();
   await page.locator('[data-nav="track"]').click();
-  await page.locator('[data-manual-end-set]').click();
+  await reachSetEnd(page);
   await page.getByRole('dialog').getByRole('button').last().click();
   await page.getByRole('button', { name: 'Rotations: open detail' }).click();
   await expect(page.locator('[data-set-break="detail"]')).toBeVisible();
