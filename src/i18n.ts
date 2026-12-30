@@ -202,6 +202,7 @@ const DE: Record<string, string> = {
   'Their timeout': 'Gegnerische Auszeit',
   'Set {n} complete': 'Satz {n} beendet',
   'Set score': 'Satzstand',
+  'Match end': 'Spielende',
   'Point history · Set {n}': 'Punktverlauf · Satz {n}',
   'Side-out and break points': 'Side-out und Break',
   'Break points': 'Break',
