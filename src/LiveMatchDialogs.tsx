@@ -56,6 +56,54 @@ type LiveMatchDialogProps = Pick<
     isStorageCurrent: () => boolean;
     rosterCompact: boolean;
   };
+function SetResult({
+  gameState,
+  matchTeam,
+  score,
+  setNum,
+  setEndWinner,
+  final,
+}: Pick<LiveMatchDialogProps, 'gameState' | 'matchTeam' | 'score' | 'setNum'> & {
+  setEndWinner: TeamSide;
+  final: boolean;
+}) {
+  const sets = { ...gameState.sets, [setEndWinner]: gameState.sets[setEndWinner] + 1 };
+  const result = final ? sets : score;
+  return (
+    <>
+      <div className="space-y-2">
+        <h3 id="set-result" className="font-display text-2xl font-bold uppercase tracking-label-wide">
+          {final ? t('Match end') : t('Set {n}', { n: setNum })}
+        </h3>
+        <div className="grid grid-cols-centered-header items-center gap-2 font-display font-bold text-lg leading-tight">
+          <span className="text-primary">{gameState.teamName || matchTeam?.name || t('Team')}</span>
+          <strong className="text-5xl tabular-nums">
+            {result.own}
+            <span className="text-mute">:</span>
+            {result.opponent}
+          </strong>
+          <span className="text-secondary">{gameState.opponentName || t('Opponent')}</span>
+        </div>
+        <p className="sr-only">{winnerLabel(setEndWinner, gameState.opponentName)}</p>
+        {!final && (
+          <p className="text-base text-mute tabular-nums">
+            {t('Set score')} {sets.own}:{sets.opponent}
+          </p>
+        )}
+      </div>
+      <ol className="flex justify-center font-display text-lg font-semibold tabular-nums">
+        {[...gameState.setHistory, score].map(({ own, opponent }, index) => (
+          <li key={`set-${index + 1}-${own}:${opponent}`} className="w-16 text-mute">
+            <span className="block text-sm mb-1">S{index + 1}</span>
+            <span className={own > opponent ? 'font-bold text-primary' : 'text-ink'}>{own}</span>:
+            <span className={opponent > own ? 'font-bold text-secondary' : 'text-ink'}>{opponent}</span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
 export function LiveMatchDialogs({
   view,
   gameState,
@@ -93,9 +141,7 @@ export function LiveMatchDialogs({
   const showOpponent = view === 'track' && (showOppLineup || requiredOpponentEditor) && !matchOver;
   const endDialog = useRosterDialogFocus(!!ending);
   const opponentDialog = useRosterDialogFocus(showOpponent && gameState.oppRoster?.length !== 0);
-  const final = ending && willFinishMatch(gameState.sets, ending);
-  const sets = ending ? { ...gameState.sets, [ending]: gameState.sets[ending] + 1 } : gameState.sets;
-  const result = final ? sets : score;
+  const final = !!ending && willFinishMatch(gameState.sets, ending);
   return (
     <>
       {/* SET END MODAL */}
@@ -116,35 +162,14 @@ export function LiveMatchDialogs({
               <div className="flex justify-start">
                 <MatchHomeButton onHome={pauseHome} />
               </div>
-              <div className="space-y-2">
-                <h3 id="set-result" className="font-display text-2xl font-bold uppercase tracking-label-wide">
-                  {final ? t('Match end') : t('Set {n}', { n: setNum })}
-                </h3>
-                <div className="grid grid-cols-centered-header items-center gap-2 font-display font-bold text-lg leading-tight">
-                  <span className="text-primary">{gameState.teamName || matchTeam?.name || t('Team')}</span>
-                  <strong className="text-5xl tabular-nums">
-                    {result.own}
-                    <span className="text-mute">:</span>
-                    {result.opponent}
-                  </strong>
-                  <span className="text-secondary">{gameState.opponentName || t('Opponent')}</span>
-                </div>
-                <p className="sr-only">{winnerLabel(setEndWinner, gameState.opponentName)}</p>
-                {!final && (
-                  <p className="text-base text-mute tabular-nums">
-                    {t('Set score')} {sets.own}:{sets.opponent}
-                  </p>
-                )}
-              </div>
-              <ol className="flex justify-center font-display text-lg font-semibold tabular-nums">
-                {[...gameState.setHistory, score].map(({ own, opponent }, index) => (
-                  <li key={`set-${index + 1}-${own}:${opponent}`} className="w-16 text-mute">
-                    <span className="block text-sm mb-1">S{index + 1}</span>
-                    <span className={own > opponent ? 'font-bold text-primary' : 'text-ink'}>{own}</span>:
-                    <span className={opponent > own ? 'font-bold text-secondary' : 'text-ink'}>{opponent}</span>
-                  </li>
-                ))}
-              </ol>
+              <SetResult
+                gameState={gameState}
+                matchTeam={matchTeam}
+                score={score}
+                setNum={setNum}
+                setEndWinner={setEndWinner}
+                final={final}
+              />
               <ActionRow
                 secondary={
                   <button onClick={handleUndo} className={`${buttonClass} w-full`}>
