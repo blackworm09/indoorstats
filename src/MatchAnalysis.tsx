@@ -18,7 +18,6 @@ export function MatchAnalysis({
   viewedState,
   matches,
   matchExists,
-  preparationStep,
   reportMatchId,
   selectReportMatch,
   analysisMode,
@@ -33,14 +32,7 @@ export function MatchAnalysis({
   detailTarget,
 }: Pick<
   Resume,
-  | 'preparationStep'
-  | 'reportMatchId'
-  | 'selectReportMatch'
-  | 'analysisMode'
-  | 'analysisSet'
-  | 'setAnalysisSet'
-  | 'betweenSets'
-  | 'newMatch'
+  'reportMatchId' | 'selectReportMatch' | 'analysisMode' | 'analysisSet' | 'setAnalysisSet' | 'betweenSets' | 'newMatch'
 > &
   Pick<ReturnType<typeof useMatchLifecycle>, 'matches' | 'matchExists' | 'lifecycleBlocked'> & {
     gameState: GameState;
@@ -58,7 +50,7 @@ export function MatchAnalysis({
         aria-label={t('Match')}
         className={`${neutralInput} max-w-full font-display font-bold uppercase tracking-label text-sm`}
       >
-        <option value="" disabled={!!preparationStep}>
+        <option value="" disabled={!matchExists || storedMatchStatus(gameState) === 'prepared'}>
           {t('This match')}
           {matchExists &&
             storedMatchStatus(gameState) !== 'prepared' &&
@@ -66,7 +58,7 @@ export function MatchAnalysis({
         </option>
         {withOccurrenceKeys(matches, (match) => JSON.stringify([match.id, match.savedAt, match.teamId])).map(
           ({ key, item: match }) => (
-            <option key={key} value={match.id}>
+            <option key={key} value={match.id} disabled={storedMatchStatus(match.state) === 'prepared'}>
               {matchIdentity(match.state, match.teamName).title}
               {storedMatchStatus(match.state) !== 'prepared' &&
                 match.state.sets &&
@@ -78,6 +70,7 @@ export function MatchAnalysis({
     ) : null;
   return (
     <div className="min-h-0 flex-1 flex flex-col bg-background">
+      {viewedState.endedEarly && <p className="text-center text-sm text-mute">{t('Ended early')}</p>}
       <div key={analysisMode} className={scrollContent}>
         {analysisMode === 'quick' ? (
           <QuickAnalysisView
@@ -85,7 +78,7 @@ export function MatchAnalysis({
             setFilter={analysisSet}
             onSetFilter={setAnalysisSet}
             selector={reportSelector}
-            live={!reportMatchId && !betweenSets}
+            live={!reportMatchId && !betweenSets && storedMatchStatus(viewedState) !== 'completed'}
             onDetail={showDetail}
           />
         ) : (

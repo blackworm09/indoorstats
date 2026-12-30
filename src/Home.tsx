@@ -2,7 +2,8 @@ import { screen, scrollContent, contentPadding } from './shared/ui/layoutStyles'
 import { buttonClass, primaryClass, tightButton, iconButton, largeButton } from './shared/ui/buttonStyles';
 import { withOccurrenceKeys } from './shared/ui/listKeys';
 import { t } from './i18n';
-import { ChevronRight, Play, Settings, Trash2 } from 'lucide-react';
+import { ChevronRight, Ellipsis, Play, Settings, Square, Trash2 } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { GameState, SavedMatch, SetupDraft } from './types';
 import { hasStoredMatch, storedMatchStatus } from './storage';
 import { currentSetNumber, scoreForSet } from './scoring';
@@ -25,12 +26,124 @@ function liveSetScore(state: GameState) {
   return `${t('Set {n}', { n: set })} · ${score.own}:${score.opponent}`;
 }
 
+function RecentScore({ match, status }: { match: GameState; status: ReturnType<typeof homeMatchStatus> }) {
+  if (status === 'prepared' || !match.sets) return null;
+  const hasPoints = match.events?.some((event) => event.kind === 'point' || (event.kind === 'stat' && !!event.point));
+  return (
+    <>
+      <span className="block text-sm tabular-nums">
+        {t('Set score')} · {match.sets.own}–{match.sets.opponent}
+      </span>
+      {status === 'in-progress' && hasPoints && (
+        <span className="block text-sm tabular-nums">{liveSetScore(match)}</span>
+      )}
+    </>
+  );
+}
+
+function MatchOptions({
+  title,
+  disabled,
+  onEnd,
+  onDelete,
+}: {
+  title: string;
+  disabled: boolean;
+  onEnd?: () => void;
+  onDelete: () => void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const reveal = () => {
+      const menu = panel.current!;
+      const button = trigger.current!;
+      const freeSpace = document.documentElement.clientWidth - button.getBoundingClientRect().right;
+      // Leave 8px each for the gap and the viewport edge.
+      menu.parentElement!.toggleAttribute('data-side', freeSpace >= menu.offsetWidth + 16);
+      menu.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    const outside = (event: MouseEvent) => {
+      if (event.composedPath().includes(trigger.current!) || event.composedPath().includes(panel.current!)) return;
+      setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    reveal();
+    window.addEventListener('resize', reveal);
+    document.addEventListener('click', outside, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('resize', reveal);
+      document.removeEventListener('click', outside, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+  function choose(action: () => void) {
+    trigger.current?.focus();
+    setOpen(false);
+    action();
+  }
+  const label = `${t('Match options')} · ${title}`;
+  const item = `${tightButton} flex w-full items-center gap-3 border-transparent px-3 text-start hover:bg-card focus-visible:outline-primary`;
+  return (
+    <>
+      <button
+        type="button"
+        data-match-options
+        aria-label={label}
+        ref={trigger}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className={iconButton}
+      >
+        <Ellipsis aria-hidden="true" />
+      </button>
+      <div hidden={!open} className="match-options-slot basis-full">
+        <div
+          id={id}
+          ref={panel}
+          role="group"
+          aria-label={label}
+          className="match-options ml-auto w-max max-w-full rounded-control bg-surface text-ink outline outline-line-strong -outline-offset-1 sm:shadow-xl"
+        >
+          {onEnd && (
+            <button type="button" disabled={disabled} data-end-match className={item} onClick={() => choose(onEnd)}>
+              <Square aria-hidden="true" className="size-4 shrink-0" />
+              {t('End match early')}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={disabled}
+            data-recent-delete
+            aria-label={t('Delete match {match}', { match: title })}
+            className={`${item} text-bad`}
+            onClick={() => choose(onDelete)}
+          >
+            <Trash2 aria-hidden="true" className="size-4 shrink-0" />
+            {t('Delete match')}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function Home({
   state,
   matches,
   onResume,
   onResumeSaved,
   onDelete,
+  onEnd,
   lifecycleBlocked,
   onNew,
   onOpen,
@@ -47,6 +160,7 @@ export function Home({
   onNew: () => void;
   onOpen: (id: string | null) => void;
   onResumeSaved: (id: string) => void;
+  onEnd?: (id: string | null) => void;
   onDelete: (id: string | null) => void;
   lifecycleBlocked: boolean;
   onTeam: () => void;
@@ -162,7 +276,14 @@ export function Home({
             <button onClick={onTeam} data-home-team className={buttonClass}>
               {t('Teams')}
             </button>
-            <button onClick={onHistory} className={buttonClass}>
+            <button
+              onClick={onHistory}
+              disabled={
+                storedMatchStatus(state) === 'prepared' &&
+                !matches.some((item) => storedMatchStatus(item.state) !== 'prepared')
+              }
+              className={buttonClass}
+            >
               {t('Match history')}
             </button>
           </div>
@@ -177,9 +298,10 @@ export function Home({
                     key={key}
                     data-recent
                     data-current={id === null || undefined}
-                    className="flex flex-wrap items-center gap-2 border-t border-line py-2"
+                    className="relative flex flex-wrap items-center gap-2 border-t border-line py-2"
                   >
                     <button
+                      disabled={storedMatchStatus(match) === 'prepared'}
                       onClick={() => onOpen(id)}
                       data-recent-open
                       className="flex min-h-control min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-1 text-start focus-visible:outline-2 focus-visible:outline-primary"
@@ -187,48 +309,39 @@ export function Home({
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs text-mute">
                           {identity.date} · {id === null && <>{t('Current match')} · </>}
-                          {t(statusLabel[status])}
+                          {match.endedEarly ? t('Ended early') : t(statusLabel[status])}
                         </span>
                         <span className="block wrap-anywhere font-display text-lg font-bold">
                           <span className="text-primary">{identity.team}</span> <span className="text-mute">vs</span>{' '}
                           <span className="text-secondary">{identity.opponent}</span>
                         </span>
-                        {status !== 'prepared' && match.sets && (
-                          <span className="block text-sm tabular-nums">
-                            {t('Set score')} · {match.sets.own}–{match.sets.opponent}
-                          </span>
-                        )}
-                        {status === 'in-progress' &&
-                          match.events?.some(
-                            (event) => event.kind === 'point' || (event.kind === 'stat' && !!event.point),
-                          ) &&
-                          match.sets && <span className="block text-sm tabular-nums">{liveSetScore(match)}</span>}
+                        <RecentScore match={match} status={status} />
                       </span>
-                      <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-mute" />
+                      {storedMatchStatus(match) !== 'prepared' && (
+                        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-mute" />
+                      )}
                     </button>
-                    {status !== 'completed' && (
-                      <button
-                        type="button"
-                        onClick={id === null ? onResume : () => onResumeSaved(id)}
+                    <div className="contents">
+                      {status !== 'completed' && (
+                        <button
+                          type="button"
+                          onClick={id === null ? onResume : () => onResumeSaved(id)}
+                          disabled={lifecycleBlocked}
+                          data-recent-resume
+                          aria-label={t('Resume match {match}', { match: identity.title })}
+                          className={`${tightButton} inline-flex items-center gap-2 px-2 sm:px-3`}
+                        >
+                          <Play aria-hidden="true" className="size-4" />
+                          {t('Resume')}
+                        </button>
+                      )}
+                      <MatchOptions
+                        title={identity.title}
                         disabled={lifecycleBlocked}
-                        data-recent-resume
-                        aria-label={t('Resume match {match}', { match: identity.title })}
-                        className={`${tightButton} inline-flex items-center gap-2 px-2 sm:px-3`}
-                      >
-                        <Play aria-hidden="true" className="size-4" />
-                        {t('Resume')}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onDelete(id)}
-                      disabled={lifecycleBlocked}
-                      data-recent-delete
-                      aria-label={t('Delete match {match}', { match: identity.title })}
-                      className={`${iconButton} text-bad`}
-                    >
-                      <Trash2 aria-hidden="true" className="size-5" />
-                    </button>
+                        onEnd={onEnd && storedMatchStatus(match) === 'in-progress' ? () => onEnd(id) : undefined}
+                        onDelete={() => onDelete(id)}
+                      />
+                    </div>
                   </li>
                 ))}
               </ul>

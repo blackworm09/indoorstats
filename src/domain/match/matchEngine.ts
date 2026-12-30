@@ -4,7 +4,7 @@ import { appendOpponentWithLiberoRest, oppCourt, rewindOpponentCapture } from '.
 import { currentSetHasPlay, withOpponentStart } from '../../matchPreparation';
 import { isRotation, lightRotationTrack, oppositeRotation } from '../../opponentRotation';
 import { validOpponentRosterEvent } from '../../opponentRoster';
-import { completeSet, currentSetNumber, getSetEndWinner, isMatchOver, scoreForSet } from '../../scoring';
+import { completeSet, currentSetNumber, getSetEndWinner, matchFinished, scoreForSet } from '../../scoring';
 import { legalSubsIn } from '../../substitutions';
 import { TIMEOUTS_PER_SET } from '../../types';
 import type { GameState, LiberoEvent, MatchEvent, PendingRally, Player, TeamSide, TimeoutEvent } from '../../types';
@@ -196,7 +196,7 @@ export function countTimeouts(events: readonly MatchEvent[], set: number, team: 
 export function applyTimeout(state: GameState, event: TimeoutEvent): GameState {
   if (
     currentSetNumber(state) !== event.set ||
-    isMatchOver(state.sets) ||
+    matchFinished(state) ||
     countTimeouts(state.events, event.set, event.team) >= TIMEOUTS_PER_SET
   )
     return state;
@@ -245,7 +245,7 @@ export function correctScore(
   event: { id: string; timestamp: number },
 ): GameState {
   const set = currentSetNumber(state);
-  if (isMatchOver(state.sets) || !state.lineups[set]?.firstServe) return state;
+  if (matchFinished(state) || !state.lineups[set]?.firstServe) return state;
   const score = scoreForSet(state.events, set);
   if (delta === -1 && score[team] === 0) return state;
   if (getSetEndWinner(score, set, false)) return state;
@@ -273,16 +273,28 @@ export function finishSet(
   winner: TeamSide,
   expected: { matchId: string | null; set: number },
   score: GameState['sets'],
-  manual: boolean,
 ): GameState {
-  if (!manual && getSetEndWinner(score, expected.set, isMatchOver(state.sets)) !== winner) return state;
+  if (getSetEndWinner(score, expected.set, matchFinished(state)) !== winner) return state;
   return completeSet(state, winner, expected);
 }
 
-// Reopen a completed set, for example to correct the last point of a match.
+// IDS-165: restore the last tap, not a whole rally. Never discard grouped legacy
+// events if there is no draft from which to reconstruct the preceding actions.
+export function reopenPoint(state: GameState, roster: readonly Player[]): HistoryResult {
+  const set = currentSetNumber(state);
+  if (matchFinished(state) || state.pending) return state;
+  const last = state.events[lastEventIndex(state.events, set)];
+  if (!last) return state;
+  if (rallyToReopen(state, set)) return back(state, roster);
+  if (last.rallyId && state.events.some((e) => e !== last && e.rallyId === last.rallyId)) return state;
+  if (last.kind !== 'point' && last.kind !== 'scoreCorrection' && !(last.kind === 'stat' && last.point)) return state;
+  return undo(state);
+}
+
+// Only the break before the next set can return to the previous result.
 export function reopenSet(state: GameState): GameState | 'inactive-player' {
   const last = state.setHistory.at(-1);
-  if (!last) return state;
+  if (!last || matchFinished(state) || currentSetHasPlay(state)) return state;
   const winner: TeamSide = last.own > last.opponent ? 'own' : 'opponent';
   const next = {
     ...state,

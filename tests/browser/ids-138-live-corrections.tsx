@@ -65,7 +65,6 @@ function Fixture() {
         canRedo={false}
         timeoutsUsed={() => 0}
         callTimeout={noop}
-        manualEndSet={noop}
         openTeam={noop}
         adjustScore={(team, delta) => setState((prev) => correctScore(prev, team, delta, eventId()))}
       />

@@ -369,8 +369,13 @@ const DE: Record<string, string> = {
   'Eff = (kills − errors − blocked) / attempts. Att = attempts. Now = current rotation.':
     'Eff = (Punkte − Fehler − geblockt) / Versuche. Anz = Versuche. Jetzt = aktuelle Rotation.',
   'End set': 'Satz beenden',
-  'End set {n} at {a}:{b}? Sets go to {l}, win by 2.':
-    'Satz {n} bei {a}:{b} beenden? Sätze gehen bis {l}, mit 2 Punkten Abstand.',
+  'This point cannot be reopened safely.': 'Dieser Punkt kann nicht sicher wieder geöffnet werden.',
+  'Reopen set': 'Satz wieder öffnen',
+  'End match early': 'Spiel vorzeitig beenden',
+  'Match options': 'Spieloptionen',
+  'Ended early': 'Vorzeitig beendet',
+  'End {match} early? Recorded data stays available for analysis. You cannot resume this match.':
+    '„{match}“ vorzeitig beenden? Die erfassten Daten bleiben für die Analyse erhalten. Du kannst das Spiel danach nicht fortsetzen.',
   Err: 'Fehl',
   Error: 'Fehler',
   'Every point in order with the score after it, plus subs and timeouts. Orange = our point, purple = theirs.':
@@ -512,7 +517,6 @@ const DE: Record<string, string> = {
   S: 'Z',
   SET: 'SATZ',
   Save: 'Speichern',
-  'Score is tied {a}:{b}. Add the last point first.': 'Gleichstand {a}:{b}. Erst den letzten Punkt eintragen.',
   'Serve error. +1 them.': 'Aufschlagfehler. +1 Gegner.',
   Serving: 'Aufschlag',
   'Set lineup for set {n}': 'Aufstellung für Satz {n}',

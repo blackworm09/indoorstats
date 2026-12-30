@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { syntheticMatch } from '../fixtures/syntheticMatch';
-import { test, expect, liveMatch, startedMatch, openApp, resume, expectScore } from './fixtures';
+import { reachSetEnd, test, expect, liveMatch, startedMatch, openApp, resume, expectScore } from './fixtures';
 
 test.use({ hasTouch: true });
 
@@ -56,7 +56,7 @@ for (const lang of ['de', 'en'] as const) {
     await page.setViewportSize({ width: 320, height: 568 });
     await openApp(page, syntheticMatch({ scouted: true, points: 115 }), lang);
     await resume(page);
-    await page.locator('[data-manual-end-set]').tap();
+    await reachSetEnd(page);
     await page.getByRole('dialog').getByRole('button').last().tap();
     await page.locator('[data-break-tab="lineup"]').tap();
     const start = page.locator('[data-start-set]');
@@ -112,7 +112,7 @@ for (const lang of ['de', 'en'] as const) {
     await page.setViewportSize({ width: 320, height: 568 });
     await openApp(page, syntheticMatch({ scouted: true, points: 115 }), lang);
     await resume(page);
-    await page.locator('[data-manual-end-set]').tap();
+    await reachSetEnd(page);
     await page.getByRole('dialog').getByRole('button').last().tap();
     await page.locator('[data-break-tab="lineup"]').tap();
     await page.locator('[data-lineup-rotate="1"]').tap();
@@ -238,7 +238,7 @@ test.describe('desktop header controls', () => {
         await checkHeader();
         await resume(page);
         await expect(page.locator('header [data-screen-back]')).toBeVisible();
-        await expect(page.locator('header [data-manual-end-set]')).toBeVisible();
+        await expect(page.locator('header [data-manual-end-set]')).toHaveCount(0);
         await checkHeader();
         await expectStandardLabels(page);
         await page.locator('[data-score-change="own:1"]').click();

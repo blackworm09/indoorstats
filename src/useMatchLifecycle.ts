@@ -290,6 +290,29 @@ export function useMatchLifecycle(
     refreshMatches();
   };
 
+  const requestEndMatch = (id: string | null, onEnded: () => void) => {
+    const archive = id === null ? undefined : matches.find((item) => item.id === id);
+    const target = id === null ? gameState : archive?.state;
+    if (!target || storedMatchStatus(target) !== 'in-progress' || !canChangeMatches()) return;
+    const { title } = describeMatch(target, archive?.teamName);
+    confirm({
+      message: t('End {match} early? Recorded data stays available for analysis. You cannot resume this match.', {
+        match: title,
+      }),
+      confirmLabel: t('End match early'),
+      onConfirm: () => {
+        if (!canChangeMatches()) return;
+        if (id === null) {
+          if (!persistMatch({ ...gameState, endedEarly: true, resume: undefined })) return;
+        } else {
+          if (!local.endArchivedMatch(id)) return notify(storageMessage);
+          refreshMatches();
+        }
+        onEnded();
+      },
+    });
+  };
+
   const preparationSaves: PreparationSaves = {
     onSaveOwn: confirmSetOwn,
     onSaveOpponent: confirmSetOpponent,
@@ -311,6 +334,11 @@ export function useMatchLifecycle(
     persistMatch,
     prepareMatch,
     prepareAndSaveMatch,
+    requestEndMatch,
+    endActiveMatch:
+      !lifecycleBlocked && storedMatchStatus(gameState) === 'in-progress'
+        ? (onEnded: () => void) => requestEndMatch(null, onEnded)
+        : undefined,
     requestDeleteMatch,
     requestResumeSavedMatch,
     requestDeleteCreation,

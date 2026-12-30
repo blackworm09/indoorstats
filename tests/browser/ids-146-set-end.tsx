@@ -130,18 +130,13 @@ async function main() {
         },
       },
       {
-        name: 'manual repeated confirmation at 10-8',
+        name: 'no early completion at 10-8',
         run: async (lang: 'de' | 'en') => {
           await start(lang, [ownWin], { own: 10, opponent: 8 });
 
-          click(manual);
-          await tick();
-          repeat(button(confirm));
-          await tick();
-
-          checkState(2, 0, 2);
-          expect(writeCount() === 1, 'Manual confirmation written more than once');
-          expect(stored().setHistory[1].own === 10, 'Manual early completion changed score');
+          expect(!visible(manual) && !visible(auto), 'Unexpected set completion');
+          checkState(1, 0, 1);
+          expect(writeCount() === 0, 'Unexpected completion write');
           checkDisplayedScore(10, 8);
         },
       },

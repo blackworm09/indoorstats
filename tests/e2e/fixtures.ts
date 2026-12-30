@@ -27,6 +27,17 @@ export function liveMatch(): GameState {
   };
 }
 
+// IDS-185: drive real score corrections to a legal set end without changing rotation.
+export async function reachSetEnd(page: Page) {
+  const values = await page.locator('header .tabular-nums.leading-none').allTextContents();
+  expect(values).toHaveLength(2);
+  const [own, opponent] = values.map(Number);
+  const team = own >= opponent ? 'own' : 'opponent';
+  const remaining = Math.max(25, Math.min(own, opponent) + 2) - Math.max(own, opponent);
+  for (let i = 0; i < remaining; i++) await page.locator(`[data-score-change="${team}:1"]`).click();
+  await expect(page.locator('[data-set-end-confirm]')).toBeVisible();
+}
+
 export function startedMatch(): GameState {
   return { ...liveMatch(), events: [point('initial-point', 'own')] };
 }

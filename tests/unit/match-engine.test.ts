@@ -8,12 +8,13 @@ import {
   commitRally,
   countTimeouts,
   finishSet,
+  reopenPoint,
   reopenSet,
   substitution,
   updatePending,
 } from '../../src/domain/match/matchEngine';
 import type { GameState, OppAttackEvent, OppSubEvent, PendingRally, Player, TimeoutEvent } from '../../src/types';
-import { makeGame, point } from '../fixtures/game';
+import { attack, makeGame, point } from '../fixtures/game';
 
 // IDS-156: characterize the App transitions with explicit synthetic inputs.
 const event = { ...point('new-point', 'own'), rallyId: 'rally' };
@@ -197,6 +198,25 @@ function atScore(own: number, opponent: number, history: GameState['setHistory']
 }
 
 describe('Set completion candidates', () => {
+  it('IDS-165 restores the last tap of a rally without duplicating previous actions', () => {
+    const before = atScore(24, 21);
+    const firstTouch = { ...attack('first', 'play'), rallyId: 'rally' };
+    const snapshot = { ...pending, actions: [firstTouch] };
+    const atEnd = commitRally(before, [firstTouch, event], 'rally', snapshot);
+    const confirmed = finishSet(atEnd, 'own', { matchId: 'synthetic', set: 1 }, { own: 25, opponent: 21 });
+    const restored = reopenSet(confirmed);
+    if (typeof restored === 'string') throw Error(restored);
+    expect(restored.sets).toEqual({ own: 0, opponent: 0 });
+    expect(reopenPoint(restored, before.players)).toMatchObject({
+      events: before.events,
+      pending: snapshot,
+      lastRally: null,
+    });
+    expect(confirmed.events).toHaveLength(47);
+    const legacy = { ...atEnd, lastRally: null };
+    expect(reopenPoint(legacy, before.players)).toBe(legacy);
+  });
+
   const first = { matchId: 'synthetic', set: 1 };
   const firstFour = [
     { own: 25, opponent: 23 },
@@ -211,37 +231,35 @@ describe('Set completion candidates', () => {
   ])('automatically completes %i:%i with a two-point lead', (own, opponent) => {
     const score = { own, opponent };
     const state = { ...atScore(own, opponent), pending };
-    const next = finishSet(state, 'own', first, score, false);
+    const next = finishSet(state, 'own', first, score);
     expect(next.setHistory).toEqual([score]);
     expect(next.sets).toEqual({ own: 1, opponent: 0 });
     expect(next.events).toBe(state.events);
     expect(next.templateLineup).toBe(state.lineups[1]);
     expect(next.pending).toBeNull();
-    expect(finishSet(next, 'own', first, score, false)).toBe(next);
+    expect(finishSet(next, 'own', first, score)).toBe(next);
   });
 
   it('rejects stale match, one-point lead, ties and awarding the trailing side', () => {
     const near = atScore(25, 24);
-    expect(finishSet(near, 'own', first, { own: 25, opponent: 24 }, false)).toBe(near);
+    expect(finishSet(near, 'own', first, { own: 25, opponent: 24 })).toBe(near);
     const tied = atScore(10, 10);
-    expect(finishSet(tied, 'own', first, { own: 10, opponent: 10 }, true)).toBe(tied);
+    expect(finishSet(tied, 'own', first, { own: 10, opponent: 10 })).toBe(tied);
     const early = atScore(10, 8);
-    expect(finishSet(early, 'opponent', first, { own: 10, opponent: 8 }, true)).toBe(early);
-    expect(finishSet(early, 'own', { ...first, matchId: 'other' }, { own: 10, opponent: 8 }, true)).toBe(early);
-    expect(finishSet(early, 'own', first, { own: 10, opponent: 8 }, true).setHistory).toEqual([
-      { own: 10, opponent: 8 },
-    ]);
+    expect(finishSet(early, 'opponent', first, { own: 10, opponent: 8 })).toBe(early);
+    expect(finishSet(early, 'own', { ...first, matchId: 'other' }, { own: 10, opponent: 8 })).toBe(early);
+    expect(finishSet(early, 'own', first, { own: 10, opponent: 8 })).toBe(early);
+    expect(finishSet(early, 'own', first, { own: 25, opponent: 8 })).toBe(early);
   });
 
-  it('finishes at 13:15 in set five and reopens without deleting the deciding points', () => {
+  it('finishes at 13:15 in set five and prevents reopening the completed match', () => {
     const fifth = atScore(13, 15, firstFour);
-    const next = finishSet(fifth, 'opponent', { ...first, set: 5 }, { own: 13, opponent: 15 }, false);
+    const next = finishSet(fifth, 'opponent', { ...first, set: 5 }, { own: 13, opponent: 15 });
     expect(next.sets).toEqual({ own: 2, opponent: 3 });
     expect(next.setHistory).toEqual([...firstFour, { own: 13, opponent: 15 }]);
-    const reopened = reopenSet(next);
-    expect(reopened).toEqual({ ...next, setHistory: firstFour, sets: { own: 2, opponent: 2 } });
-    expect(typeof reopened === 'object' && reopened.events).toBe(fifth.events);
-    expect(reopenSet({ ...next, activeRosterIds: ['B', 'C', 'D', 'E', 'F'] })).toBe('inactive-player');
+    expect(reopenSet(next)).toBe(next);
+    const inBreak = finishSet(atScore(25, 21), 'own', first, { own: 25, opponent: 21 });
+    expect(reopenSet({ ...inBreak, activeRosterIds: ['B', 'C', 'D', 'E', 'F'] })).toBe('inactive-player');
     const noHistory = makeGame();
     expect(reopenSet(noHistory)).toBe(noHistory);
   });

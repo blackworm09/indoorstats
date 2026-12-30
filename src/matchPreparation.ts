@@ -2,7 +2,7 @@ import type { GameState, SetLineup, OppLineup } from './types';
 import { activePlayers, validLineup } from './roster';
 import { validOpponentLineup, validOpponentRoster } from './opponentRoster';
 import { validPreparedMatch } from './preparedMatch';
-import { currentSetNumber, isMatchOver } from './scoring';
+import { currentSetNumber, matchFinished } from './scoring';
 import { defaultLineup } from './court';
 import { isRotation } from './opponentRotation';
 
@@ -100,7 +100,7 @@ export function canEditSetPreparation(state: GameState): boolean {
   return (
     !!state.matchId &&
     set <= 5 &&
-    !isMatchOver(state.sets) &&
+    !matchFinished(state) &&
     (!state.oppScout || state.oppRoster?.length !== 0) &&
     !currentSetHasPlay(state)
   );
@@ -172,7 +172,7 @@ export function requiresOpponentPreparation(state: GameState): boolean {
   return (
     set >= 2 &&
     set <= 5 &&
-    !isMatchOver(state.sets) &&
+    !matchFinished(state) &&
     state.oppScout === true &&
     !state.oppLineups?.[set] &&
     !state.events.some((event) => event.set === set) &&

@@ -65,10 +65,14 @@ export function ConfirmDialog({
 export function SettingsDialog({
   lang,
   changeLang,
+  onEnd,
+  onEnded,
   onClose,
 }: {
   lang: Lang;
   changeLang: (lang: Lang) => void;
+  onEnd?: (onEnded: () => void) => void;
+  onEnded: () => void;
   onClose: () => void;
 }) {
   const dialog = useRosterDialogFocus();
@@ -96,6 +100,18 @@ export function SettingsDialog({
             </button>
           ))}
         </div>
+        {onEnd && (
+          <button
+            className={buttonClass}
+            data-end-match
+            onClick={() => {
+              onClose();
+              onEnd(onEnded);
+            }}
+          >
+            {t('End match early')}
+          </button>
+        )}
         <ActionRow>
           <button onClick={onClose} className={buttonClass}>
             {t('Done')}

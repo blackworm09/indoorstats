@@ -69,6 +69,7 @@ export function hasMatchShape(value: unknown): value is GameState {
     isRecord(value) &&
     hasPlayerArrayShape(value.players) &&
     hasStoredScore(value) &&
+    (value.endedEarly === undefined || value.endedEarly === true) &&
     hasStoredLineups(value) &&
     hasStoredRally(value) &&
     (value.oppRoster === undefined || hasPlayerArrayShape(value.oppRoster)) &&

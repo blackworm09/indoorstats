@@ -278,7 +278,6 @@ describe('IDS-180 header', () => {
         canRedo: false,
         timeoutsUsed: () => 0,
         callTimeout: noop,
-        manualEndSet: noop,
         openTeam: noop,
       }),
     );

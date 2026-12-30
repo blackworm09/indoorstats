@@ -19,6 +19,10 @@ export function isMatchOver(sets: GameState['sets']): boolean {
   return sets.own >= SETS_TO_WIN || sets.opponent >= SETS_TO_WIN;
 }
 
+export function matchFinished(state: GameState): boolean {
+  return state.endedEarly === true || isMatchOver(state.sets);
+}
+
 export function willFinishMatch(sets: GameState['sets'], winner: TeamSide): boolean {
   return sets[winner] + 1 >= SETS_TO_WIN;
 }
@@ -28,7 +32,7 @@ export function getSetEndWinner(score: GameState['sets'], setNumber: number, mat
   return score.own > score.opponent ? 'own' : 'opponent';
 }
 
-// Preserve the confirmed set transition, including manual completion.
+// IDS-185: even a stale caller cannot award an unfinished set.
 export function completeSet(
   state: GameState,
   winner: TeamSide,
@@ -37,16 +41,12 @@ export function completeSet(
   const s = currentSetNumber(state);
 
   // IDS-146 RV-B03: reject stale or repeated set confirmations.
-  if (isMatchOver(state.sets) || s > 5) return state;
+  if (matchFinished(state) || s > 5) return state;
 
   if (expected && (expected.matchId !== (state.matchId ?? null) || expected.set !== s)) return state;
 
   const sc = scoreForSet(state.events, s);
-  const other: TeamSide = winner === 'own' ? 'opponent' : 'own';
-
-  // Manual early completion remains possible, but never a tie
-  // or a set awarded to the side that is not leading.
-  if (sc[winner] <= sc[other]) return state;
+  if (getSetEndWinner(sc, s, false) !== winner) return state;
 
   const sets = { ...state.sets, [winner]: state.sets[winner] + 1 };
   return {

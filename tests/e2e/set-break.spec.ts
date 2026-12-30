@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { GameState } from '../../src/types';
 import { syntheticMatch } from '../fixtures/syntheticMatch';
-import { expect, openApp, resume, savedMatch, test } from './fixtures';
+import { reachSetEnd, expect, openApp, resume, savedMatch, test } from './fixtures';
 
 const position = (page: Page, number: number) => page.locator(`[data-lineup-pos="${number}"]`);
 const tab = (page: Page, id: string) => page.locator(`[data-break-tab="${id}"]`);
@@ -14,7 +14,7 @@ async function endSet(page: Page, scouted: boolean, lang: 'en' | 'de' = 'en', op
   state.players.push({ id: 'Hana', name: 'Hana', number: '8', role: 'libero' });
   await openApp(page, state, lang);
   await resume(page);
-  await page.locator('[data-manual-end-set]').click();
+  await reachSetEnd(page);
   await page.getByRole('dialog').getByRole('button').last().click();
   await expect(page.locator('[data-set-break="break"]')).toBeVisible();
 }
@@ -159,7 +159,8 @@ test('back always leads one screen back', async ({ isolatedPage: page }) => {
   await back.click();
   await expect(page.locator('[data-nav="track"]')).toHaveAttribute('aria-current', 'page');
   expect((await savedMatch(page)).setHistory).toHaveLength(2);
-  await page.locator('[data-manual-end-set]').click();
+  await page.locator('[data-redo-rally]').click();
+  await expect(page.locator('[data-set-end-confirm]')).toBeVisible();
   await page.getByRole('dialog').getByRole('button').last().click();
   await tab(page, 'lineup').click();
   await expect(side(page, 'own')).toContainText('✓');

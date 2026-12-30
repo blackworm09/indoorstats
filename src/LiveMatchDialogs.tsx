@@ -50,7 +50,7 @@ type LiveMatchDialogProps = Pick<
     requiredOpponentEditor: boolean;
     needsOpponentLineup: boolean;
     matchRosterAvailable: boolean;
-    handleUndo: () => void;
+    reopenPoint: () => void;
     closeSet: (winner: TeamSide) => void;
     saveLineup: (lineup: SetLineup, scoutOpp: boolean) => void;
     saveOppLineup: (lineup: OppLineup, opponentRoster?: OpponentRosterPlayer[]) => void;
@@ -137,7 +137,7 @@ export function LiveMatchDialogs({
   pauseHome,
   pauseLive,
   closeRoster,
-  handleUndo,
+  reopenPoint,
   closeSet,
   saveLineup,
   saveOppLineup,
@@ -181,8 +181,8 @@ export function LiveMatchDialogs({
               />
               <ActionRow
                 secondary={
-                  <button onClick={handleUndo} className={`${buttonClass} w-full`}>
-                    {t('Undo last point')}
+                  <button onClick={reopenPoint} className={`${buttonClass} w-full`}>
+                    {t('Reopen set')}
                   </button>
                 }
               >
