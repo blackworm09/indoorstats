@@ -9,6 +9,7 @@ import { OpponentSetupFlow } from './OpponentRosterEditor';
 import { ActionRow, MatchHomeButton } from './SetupActionBar';
 import { defaultLineup } from './court';
 import { t } from './i18n';
+import { matchIdentity } from './matchIdentity';
 import { isCurrentOpponentLineup, opponentLineupForCapture } from './opp';
 import { usableOpponentLineup } from './opponentRoster';
 import { usableLineup } from './roster';
@@ -58,15 +59,16 @@ type LiveMatchDialogProps = Pick<
   };
 
 function TeamScore({ gameState, matchTeam, score }: Pick<LiveMatchDialogProps, 'gameState' | 'matchTeam' | 'score'>) {
+  const { team, opponent } = matchIdentity(gameState, matchTeam?.name);
   return (
     <div className="grid grid-cols-centered-header items-center gap-2 font-display font-bold text-lg leading-tight">
-      <span className="text-primary">{gameState.teamName || matchTeam?.name || t('Team')}</span>
+      <span className="text-primary">{team}</span>
       <strong className="text-5xl tabular-nums">
         {score.own}
         <span className="text-mute">:</span>
         {score.opponent}
       </strong>
-      <span className="text-secondary">{gameState.opponentName || t('Opponent')}</span>
+      <span className="text-secondary">{opponent}</span>
     </div>
   );
 }
