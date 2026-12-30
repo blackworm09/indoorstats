@@ -56,6 +56,21 @@ type LiveMatchDialogProps = Pick<
     isStorageCurrent: () => boolean;
     rosterCompact: boolean;
   };
+
+function TeamScore({ gameState, matchTeam, score }: Pick<LiveMatchDialogProps, 'gameState' | 'matchTeam' | 'score'>) {
+  return (
+    <div className="grid grid-cols-centered-header items-center gap-2 font-display font-bold text-lg leading-tight">
+      <span className="text-primary">{gameState.teamName || matchTeam?.name || t('Team')}</span>
+      <strong className="text-5xl tabular-nums">
+        {score.own}
+        <span className="text-mute">:</span>
+        {score.opponent}
+      </strong>
+      <span className="text-secondary">{gameState.opponentName || t('Opponent')}</span>
+    </div>
+  );
+}
+
 function SetResult({
   gameState,
   matchTeam,
@@ -75,15 +90,7 @@ function SetResult({
         <h3 id="set-result" className="font-display text-2xl font-bold uppercase tracking-label-wide">
           {final ? t('Match end') : t('Set {n}', { n: setNum })}
         </h3>
-        <div className="grid grid-cols-centered-header items-center gap-2 font-display font-bold text-lg leading-tight">
-          <span className="text-primary">{gameState.teamName || matchTeam?.name || t('Team')}</span>
-          <strong className="text-5xl tabular-nums">
-            {result.own}
-            <span className="text-mute">:</span>
-            {result.opponent}
-          </strong>
-          <span className="text-secondary">{gameState.opponentName || t('Opponent')}</span>
-        </div>
+        <TeamScore gameState={gameState} matchTeam={matchTeam} score={result} />
         <p className="sr-only">{winnerLabel(setEndWinner, gameState.opponentName)}</p>
         {!final && (
           <p className="text-base text-mute tabular-nums">
