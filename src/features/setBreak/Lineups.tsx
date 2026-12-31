@@ -53,6 +53,12 @@ export function LineupSwitch({ side, onSide, lineups }: Pick<Props, 'side' | 'on
     </div>
   );
 }
+/** IDS-195: a complete lineup that was not kept yet is kept right here, never a dead end without Start set. */
+function keepHere(own: ReturnType<typeof useSetBreak>['own']) {
+  if (own.confirmed || !isComplete(own.six)) return undefined;
+  return { onConfirm: () => void own.onConfirm(), canConfirm: true };
+}
+
 /** Both lineups of a set, the same in every set. */
 export function Lineups({ state, lineups, navigation, side, onSide, stats, onSaveOpponentRoster }: Props) {
   const addOpponent = (player: Candidate) => {
@@ -88,15 +94,7 @@ export function Lineups({ state, lineups, navigation, side, onSide, stats, onSav
               </div>
             </div>
           </div>
-          {/* IDS-195: a complete lineup that was not kept yet is kept right here, never a dead end without Start set. */}
-          <PreparationActions
-            navigation={navigation}
-            editor={
-              lineups.own.confirmed || !isComplete(lineups.own.six)
-                ? undefined
-                : { onConfirm: () => void lineups.own.onConfirm(), canConfirm: true }
-            }
-          />
+          <PreparationActions navigation={navigation} editor={keepHere(lineups.own)} />
         </>
       ) : (
         <LineupEditor
