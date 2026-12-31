@@ -39,6 +39,7 @@ const DE: Record<string, string> = {
   Confirmed: 'Bestätigt',
   'Not confirmed': 'Nicht bestätigt',
   'Lineup incomplete': 'Aufstellung unvollständig',
+  'Own lineup incomplete': 'Eigene Aufstellung unvollständig',
   Draft: 'Entwurf',
   'Press Escape in a player field to reach other controls with Tab.':
     'Im Spielerinnenfeld Escape drücken, um mit Tab zu den übrigen Bedienelementen zu gelangen.',

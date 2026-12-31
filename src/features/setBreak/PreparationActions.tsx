@@ -8,6 +8,8 @@ export type PreparationNavigation = {
   ready: boolean;
   onStart: () => void;
   onBack: () => void;
+  /** IDS-195: the lineup still missing before Start set, so the forward action never disappears. */
+  missing?: { target: string; notice?: string; onGo: () => void };
 };
 
 type EditorActions = {
@@ -26,12 +28,35 @@ export function PreparationActions({
 }) {
   const { backLabel, set, ready, onStart, onBack } = navigation;
   const primary = `${labeledButton} border-ink bg-ink text-background`;
+  const missing = ready || editor ? undefined : navigation.missing;
   return (
     <SetupActionBar
       secondary={
-        <SetupLink data-screen-back target={backLabel} direction="back" onClick={onBack} className={labeledButton} />
+        // One button when back and forward lead to the same lineup.
+        missing?.target !== backLabel && (
+          <SetupLink data-screen-back target={backLabel} direction="back" onClick={onBack} className={labeledButton} />
+        )
+      }
+      notice={
+        missing?.notice && (
+          <p
+            data-lineup-missing
+            className="min-w-0 wrap-anywhere rounded-lg border border-yellow-300/50 bg-yellow-300/10 px-2 py-1 text-xs text-yellow-300 sm:text-sm"
+          >
+            {t(missing.notice)}
+          </p>
+        )
       }
     >
+      {missing && (
+        <SetupLink
+          data-next-lineup
+          target={missing.target}
+          direction="forward"
+          onClick={missing.onGo}
+          className={primary}
+        />
+      )}
       {ready && (
         <SetupLink
           data-start-set

@@ -59,8 +59,19 @@ function keepHere(own: ReturnType<typeof useSetBreak>['own']) {
   return { onConfirm: () => void own.onConfirm(), canConfirm: true };
 }
 
+/** IDS-195: from either side, the forward action leads to the lineup that is still missing. */
+function nextLineup(lineups: Props['lineups'], side: TeamSide, onSide: (side: TeamSide) => void) {
+  if (lineups.ready) return undefined;
+  if (side === 'opponent' && !lineups.own.confirmed)
+    return { target: 'Own Starting 6', notice: 'Own lineup incomplete', onGo: () => onSide('own') };
+  if (side === 'own' && lineups.scouted && !lineups.opponent.confirmed)
+    return { target: 'Opponent Starting 6', onGo: () => onSide('opponent') };
+  return undefined;
+}
+
 /** Both lineups of a set, the same in every set. */
-export function Lineups({ state, lineups, navigation, side, onSide, stats, onSaveOpponentRoster }: Props) {
+export function Lineups({ state, lineups, side, onSide, stats, onSaveOpponentRoster, ...props }: Props) {
+  const navigation = { ...props.navigation, missing: nextLineup(lineups, side, onSide) };
   const addOpponent = (player: Candidate) => {
     if (!state.oppRoster) {
       lineups.remember(player);
