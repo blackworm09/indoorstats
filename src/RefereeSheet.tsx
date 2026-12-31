@@ -10,12 +10,14 @@ export function RefereeSheet({
   lineup,
   players,
   confirmed,
+  complete = true,
   onEdit,
 }: {
   teamName: string;
   lineup: SetLineup;
   players: Player[];
   confirmed: boolean;
+  complete?: boolean; // IDS-195: an incomplete lineup is the one thing still missing before Start set
   onEdit: () => void;
 }) {
   const find = (id: string | null | undefined) => players.find((player) => player.id === id);
@@ -36,7 +38,7 @@ export function RefereeSheet({
               data-sheet-unconfirmed
               className="ml-1 inline-block rounded-lg border border-yellow-300/50 bg-yellow-300/10 px-2 py-1 align-middle font-sans text-sm font-normal text-yellow-300"
             >
-              {t('Not confirmed')}
+              {t(complete ? 'Not confirmed' : 'Lineup incomplete')}
             </span>
           )}
         </h2>

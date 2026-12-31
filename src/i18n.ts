@@ -38,6 +38,7 @@ const DE: Record<string, string> = {
   'Start set': 'Satz starten',
   Confirmed: 'Bestätigt',
   'Not confirmed': 'Nicht bestätigt',
+  'Lineup incomplete': 'Aufstellung unvollständig',
   Draft: 'Entwurf',
   'Press Escape in a player field to reach other controls with Tab.':
     'Im Spielerinnenfeld Escape drücken, um mit Tab zu den übrigen Bedienelementen zu gelangen.',

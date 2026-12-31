@@ -82,18 +82,19 @@ export function Lineups({ state, lineups, navigation, side, onSide, stats, onSav
                   lineup={lineups.ownLineup}
                   players={activePlayers(state)}
                   confirmed={lineups.own.confirmed}
+                  complete={isComplete(lineups.own.six)}
                   onEdit={() => onSide('own')}
                 />
               </div>
             </div>
           </div>
-          {/* IDS-195: an unconfirmed lineup is confirmed right here, never a dead end without Start set. */}
+          {/* IDS-195: a complete lineup that was not kept yet is kept right here, never a dead end without Start set. */}
           <PreparationActions
             navigation={navigation}
             editor={
-              lineups.own.confirmed
+              lineups.own.confirmed || !isComplete(lineups.own.six)
                 ? undefined
-                : { onConfirm: () => void lineups.own.onConfirm(), canConfirm: isComplete(lineups.own.six) }
+                : { onConfirm: () => void lineups.own.onConfirm(), canConfirm: true }
             }
           />
         </>

@@ -69,10 +69,19 @@ describe('IDS-195 set break without opponent scouting', () => {
       }),
     );
 
-  it('shows that our lineup is not confirmed and confirms it on the same screen', () => {
+  it('keeps a complete lineup that was not kept yet on the same screen', () => {
     const html = render(afterSet());
-    expect(html).toContain('data-sheet-unconfirmed');
+    expect(html).toContain('Not confirmed');
     expect(html).toContain('data-lineup-confirm');
+    expect(html).not.toContain('data-start-set');
+  });
+
+  it('names an incomplete lineup as the reason Start set is missing', () => {
+    const state = afterSet();
+    const gap = { ...state.lineups[1], positions: [null, ...state.lineups[1].positions.slice(1)] };
+    const html = render({ ...state, lineups: { ...state.lineups, 1: gap } });
+    expect(html).toContain('Lineup incomplete');
+    expect(html).not.toContain('data-lineup-confirm');
     expect(html).not.toContain('data-start-set');
   });
 

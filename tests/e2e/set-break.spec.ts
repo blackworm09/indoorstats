@@ -274,15 +274,14 @@ test('a position corrected in the roster keeps the confirmed lineup and Start se
   await expect(page.locator('[data-start-set]')).toBeEnabled();
 });
 
-test('our lineup can be confirmed next to their rotation, never a dead end (IDS-195)', async ({
+test('going over to their rotation keeps our complete lineup, never a dead end (IDS-195)', async ({
   isolatedPage: page,
 }) => {
   await endSet(page, false);
   await tab(page, 'lineup').click();
-  await side(page, 'opponent').click(); // without confirming ours first
-  await expect(page.locator('[data-sheet-unconfirmed]')).toBeVisible();
-  await expect(page.locator('[data-start-set]')).toHaveCount(0);
-  await page.locator('[data-lineup-confirm]').click();
+  await side(page, 'opponent').click(); // the switch on top, not the forward button
+  await expect(side(page, 'own')).toContainText('✓');
   await expect(page.locator('[data-sheet-unconfirmed]')).toHaveCount(0);
+  await expect(page.locator('[data-lineup-confirm]')).toHaveCount(0);
   await expect(page.locator('[data-start-set]')).toBeEnabled();
 });
