@@ -11,7 +11,7 @@ import { RefereeSheet } from '../../RefereeSheet';
 import { activePlayers } from '../../roster';
 import type { GameState, OpponentRosterPlayer, TeamSide } from '../../types';
 import { LineupEditor } from './LineupEditor';
-import type { Candidate } from './six';
+import { isComplete, type Candidate } from './six';
 import type { useSetBreak } from './useSetBreak';
 
 export function RosterLink({ onRoster }: { onRoster: () => void }) {
@@ -87,7 +87,15 @@ export function Lineups({ state, lineups, navigation, side, onSide, stats, onSav
               </div>
             </div>
           </div>
-          <PreparationActions navigation={navigation} />
+          {/* IDS-195: an unconfirmed lineup is confirmed right here, never a dead end without Start set. */}
+          <PreparationActions
+            navigation={navigation}
+            editor={
+              lineups.own.confirmed
+                ? undefined
+                : { onConfirm: () => void lineups.own.onConfirm(), canConfirm: isComplete(lineups.own.six) }
+            }
+          />
         </>
       ) : (
         <LineupEditor

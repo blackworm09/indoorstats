@@ -16,6 +16,7 @@ import {
   toOwnLineup,
   opponentDraft,
   ownDraft,
+  withRoster,
   type Candidate,
   type Six,
 } from './six';
@@ -51,13 +52,17 @@ export function useSetBreak(
   );
   const known = knownOpponents(state);
   const theirPlayers = split([...known, ...added.filter(({ id }) => !known.some((player) => player.id === id))]);
-  const ourSix = onlyAvailable(own, ownPlayers.court, ownPlayers.liberos);
-  const theirSix = onlyAvailable(theirs, theirPlayers.court, theirPlayers.liberos);
   const theirLineup = state.oppLineups?.[set];
+  // IDS-195: a position corrected in the roster reaches the open lineup. Without a roster their roles stay as entered.
+  const storedOwn = ownSix(saved, roster);
+  const ourSix = withRoster(onlyAvailable(own, ownPlayers.court, ownPlayers.liberos), storedOwn, ownPlayers.court);
+  const enteredTheirs = onlyAvailable(theirs, theirPlayers.court, theirPlayers.liberos);
+  const storedTheirs = theirLineup ? opponentSix(theirLineup) : null;
+  const theirSix = state.oppRoster ? withRoster(enteredTheirs, storedTheirs, theirPlayers.court) : enteredTheirs;
   const rotation = state.oppStartRotations?.[set] ?? null;
-  const ownReady = setOwnReady(state) && isSame(ourSix, ownSix(saved, roster));
+  const ownReady = setOwnReady(state) && isSame(ourSix, storedOwn);
   const theirReady = scouted
-    ? !!theirLineup && setOpponentReady(state) && isSame(theirSix, opponentSix(theirLineup))
+    ? !!storedTheirs && setOpponentReady(state) && isSame(theirSix, storedTheirs)
     : rotation !== null; // may stay unknown
 
   return {

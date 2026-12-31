@@ -90,6 +90,25 @@ export const opponentDraft = (six: Six): OppLineupDraft => ({
   reapplyReplacements: false,
 });
 
+/** Same players, liberos and libero positions. Roles are not compared. */
+const sameEntries = (a: Six, b: Six): boolean =>
+  a.ids.every((id, slot) => id === b.ids[slot]) &&
+  a.libero.mode === b.libero.mode &&
+  a.libero.rec === b.libero.rec &&
+  a.libero.def === b.libero.def &&
+  sameSlots(a.replaces, b.replaces);
+
+/** IDS-195: the roster decides the role of everyone on court, also after a correction while the lineup is open. */
+export function withCurrentRoles(six: Six, players: readonly Pick<Candidate, 'id' | 'role'>[]): Six {
+  const roles = six.ids.map((id, slot) => roleOf(players.find((player) => player.id === id)) ?? six.roles[slot]);
+  return roles.every((role, slot) => role === six.roles[slot]) ? six : settle({ ...six, roles });
+}
+
+/** IDS-195: an untouched lineup stays the stored one with the current roles, so a confirmation survives a roster correction. */
+export function withRoster(entered: Six, stored: Six | null, players: readonly Pick<Candidate, 'id' | 'role'>[]): Six {
+  return stored && sameEntries(entered, stored) ? stored : withCurrentRoles(entered, players);
+}
+
 /** Players who left the roster meanwhile leave the lineup, too. */
 export function onlyAvailable(six: Six, court: readonly Candidate[], liberos: readonly Candidate[]): Six {
   const ids = six.ids.map((id) => (id === '?' || court.some((player) => player.id === id) ? id : ''));
