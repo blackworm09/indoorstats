@@ -35,13 +35,17 @@ export function FirstLineup({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const leave = onBack ?? onHome;
+  const toSide = (next: TeamSide) => {
+    if (next === 'opponent') lineups.keepOwn();
+    go(next);
+  };
   return (
     <div data-first-lineup={side} className={screen}>
       <header
         className={`${headerFrame} !grid grid-cols-centered-header [&>h1]:justify-self-end [&>h1]:max-sm:text-xs`}
       >
         <MatchHomeButton onHome={() => onHome(lineups.draft(side))} />
-        <LineupSwitch side={side} onSide={go} lineups={lineups} />
+        <LineupSwitch side={side} onSide={toSide} lineups={lineups} />
         <h1 ref={heading} tabIndex={-1} className={`${headerTitle} uppercase tracking-label outline-none`}>
           {t('Set {n}', { n: lineups.set })}
         </h1>
@@ -72,7 +76,7 @@ export function FirstLineup({
           onBack: () => back() || leave(lineups.draft(side)),
         }}
         side={side}
-        onSide={go}
+        onSide={toSide}
         onSaveOpponentRoster={onSaveOpponentRoster}
       />
     </div>

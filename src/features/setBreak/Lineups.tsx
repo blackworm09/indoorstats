@@ -11,7 +11,7 @@ import { RefereeSheet } from '../../RefereeSheet';
 import { activePlayers } from '../../roster';
 import type { GameState, OpponentRosterPlayer, TeamSide } from '../../types';
 import { LineupEditor } from './LineupEditor';
-import type { Candidate } from './six';
+import { isComplete, type Candidate } from './six';
 import type { useSetBreak } from './useSetBreak';
 
 export function RosterLink({ onRoster }: { onRoster: () => void }) {
@@ -53,8 +53,25 @@ export function LineupSwitch({ side, onSide, lineups }: Pick<Props, 'side' | 'on
     </div>
   );
 }
+/** IDS-195: a complete lineup that was not kept yet is kept right here, never a dead end without Start set. */
+function keepHere(own: ReturnType<typeof useSetBreak>['own']) {
+  if (own.confirmed || !isComplete(own.six)) return undefined;
+  return { onConfirm: () => void own.onConfirm(), canConfirm: true };
+}
+
+/** IDS-195: from either side, the forward action leads to the lineup that is still missing. */
+function nextLineup(lineups: Props['lineups'], side: TeamSide, onSide: (side: TeamSide) => void) {
+  if (lineups.ready) return undefined;
+  if (side === 'opponent' && !lineups.own.confirmed)
+    return { target: 'Own Starting 6', notice: 'Own lineup incomplete', onGo: () => onSide('own') };
+  if (side === 'own' && lineups.scouted && !lineups.opponent.confirmed)
+    return { target: 'Opponent Starting 6', onGo: () => onSide('opponent') };
+  return undefined;
+}
+
 /** Both lineups of a set, the same in every set. */
-export function Lineups({ state, lineups, navigation, side, onSide, stats, onSaveOpponentRoster }: Props) {
+export function Lineups({ state, lineups, side, onSide, stats, onSaveOpponentRoster, ...props }: Props) {
+  const navigation = { ...props.navigation, missing: nextLineup(lineups, side, onSide) };
   const addOpponent = (player: Candidate) => {
     if (!state.oppRoster) {
       lineups.remember(player);
@@ -82,12 +99,13 @@ export function Lineups({ state, lineups, navigation, side, onSide, stats, onSav
                   lineup={lineups.ownLineup}
                   players={activePlayers(state)}
                   confirmed={lineups.own.confirmed}
+                  complete={isComplete(lineups.own.six)}
                   onEdit={() => onSide('own')}
                 />
               </div>
             </div>
           </div>
-          <PreparationActions navigation={navigation} />
+          <PreparationActions navigation={navigation} editor={keepHere(lineups.own)} />
         </>
       ) : (
         <LineupEditor

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { defaultLineup, emptyStartingLineup } from '../../court';
 import { setOpponentReady, setOwnReady } from '../../matchPreparation';
 import { defaultOppLineup } from '../../opp';
@@ -8,6 +8,7 @@ import type { GameState, PreparedDraft, TeamSide } from '../../types';
 import type { PreparationSaves } from '../../setupContracts';
 import { knownOpponents } from './opponents';
 import {
+  isComplete,
   isSame,
   onlyAvailable,
   opponentSix,
@@ -16,6 +17,7 @@ import {
   toOwnLineup,
   opponentDraft,
   ownDraft,
+  withRoster,
   type Candidate,
   type Six,
 } from './six';
@@ -45,19 +47,32 @@ export function useSetBreak(
     opponentSix(initial?.opponent?.lineup ?? defaultOppLineup(state, set)),
   );
   const [added, setAdded] = useState<Candidate[]>([]); // only for matches without an opponent roster
+  const kept = useRef(''); // the lineup saved last, so going over right after the forward button saves it once
 
   const ownPlayers = split(
     roster.map(({ id, number, name, role }) => ({ id, number: number.trim(), name: name.trim(), role })),
   );
   const known = knownOpponents(state);
   const theirPlayers = split([...known, ...added.filter(({ id }) => !known.some((player) => player.id === id))]);
-  const ourSix = onlyAvailable(own, ownPlayers.court, ownPlayers.liberos);
-  const theirSix = onlyAvailable(theirs, theirPlayers.court, theirPlayers.liberos);
   const theirLineup = state.oppLineups?.[set];
+  // IDS-195: a position corrected in the roster reaches the open lineup. Without a roster their roles stay as entered.
+  const storedOwn = ownSix(saved, roster);
+  const ourSix = withRoster(onlyAvailable(own, ownPlayers.court, ownPlayers.liberos), storedOwn, ownPlayers.court);
+  const enteredTheirs = onlyAvailable(theirs, theirPlayers.court, theirPlayers.liberos);
+  const storedTheirs = theirLineup ? opponentSix(theirLineup) : null;
+  const theirSix = state.oppRoster ? withRoster(enteredTheirs, storedTheirs, theirPlayers.court) : enteredTheirs;
   const rotation = state.oppStartRotations?.[set] ?? null;
-  const ownReady = setOwnReady(state) && isSame(ourSix, ownSix(saved, roster));
+  const ownReady = setOwnReady(state) && isSame(ourSix, storedOwn);
+  const keep = () => {
+    const lineup = toOwnLineup(ourSix, saved);
+    const key = JSON.stringify(lineup);
+    if (key === kept.current) return true;
+    const done = onSaveOwn(id, lineup, scouted);
+    if (done) kept.current = key;
+    return done;
+  };
   const theirReady = scouted
-    ? !!theirLineup && setOpponentReady(state) && isSame(theirSix, opponentSix(theirLineup))
+    ? !!storedTheirs && setOpponentReady(state) && isSame(theirSix, storedTheirs)
     : rotation !== null; // may stay unknown
 
   return {
@@ -83,7 +98,7 @@ export function useSetBreak(
       onChange: setOwn,
       confirmed: ownReady,
       /** True when their lineup comes next. */
-      onConfirm: () => onSaveOwn(id, toOwnLineup(ourSix, saved), scouted) && !(scouted && theirReady),
+      onConfirm: () => keep() && !(scouted && theirReady),
     },
     opponent: {
       ...theirPlayers,
@@ -96,5 +111,9 @@ export function useSetBreak(
       },
     },
     remember: (player: Candidate) => setAdded((players) => [...players, player]),
+    /** IDS-195: going over to their side keeps our complete lineup, like the forward button does. */
+    keepOwn: () => {
+      if (!ownReady && isComplete(ourSix)) keep();
+    },
   };
 }

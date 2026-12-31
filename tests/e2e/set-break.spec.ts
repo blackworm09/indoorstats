@@ -252,3 +252,63 @@ for (const scouted of [true, false]) {
     await fits();
   });
 }
+
+test('a position corrected in the roster keeps the confirmed lineup and Start set (IDS-195)', async ({
+  isolatedPage: page,
+}) => {
+  await endSet(page, false);
+  await tab(page, 'lineup').click();
+  await page.locator('[data-lineup-confirm]').click();
+  await expect(page.locator('[data-start-set]')).toBeEnabled();
+
+  // Dora was entered as opposite, she plays middle.
+  await side(page, 'own').click();
+  await page.locator('[data-team-roster]').click();
+  await page.locator('[data-roster-row="Dora"] [role="group"] button', { hasText: /^MB$/ }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  expect((await savedMatch(page)).players.find((player) => player.id === 'Dora')?.role).toBe('middle');
+
+  await side(page, 'opponent').click();
+  await expect(side(page, 'own')).toContainText('✓');
+  await expect(page.locator('[data-sheet-unconfirmed]')).toHaveCount(0);
+  await expect(page.locator('[data-start-set]')).toBeEnabled();
+});
+
+test('going over to their rotation keeps our complete lineup, never a dead end (IDS-195)', async ({
+  isolatedPage: page,
+}) => {
+  await endSet(page, false);
+  await tab(page, 'lineup').click();
+  await side(page, 'opponent').click(); // the switch on top, not the forward button
+  await expect(side(page, 'own')).toContainText('✓');
+  await expect(page.locator('[data-sheet-unconfirmed]')).toHaveCount(0);
+  await expect(page.locator('[data-lineup-confirm]')).toHaveCount(0);
+  await expect(page.locator('[data-start-set]')).toBeEnabled();
+});
+
+for (const scouted of [false, true]) {
+  test(`the forward action leads to our missing lineup ${scouted ? 'with' : 'without'} scouting (IDS-195)`, async ({
+    isolatedPage: page,
+  }) => {
+    await endSet(page, scouted);
+    await tab(page, 'lineup').click();
+    await side(page, 'own').click();
+    await page.locator('[data-lineup-clear-all]').click();
+    await side(page, 'opponent').click();
+    if (scouted) await page.locator('[data-lineup-confirm]').click();
+    await expect(page.locator('[data-lineup-missing]')).toBeVisible();
+    await expect(page.locator('[data-start-set]')).toHaveCount(0);
+    await page.locator('[data-next-lineup]').click();
+    await expect(page.locator('[data-lineup-team="own"]')).toBeVisible();
+  });
+}
+
+test('after our lineup the forward action leads to theirs with scouting (IDS-195)', async ({ isolatedPage: page }) => {
+  await endSet(page, true);
+  await tab(page, 'lineup').click();
+  await side(page, 'opponent').click(); // keeps ours
+  await side(page, 'own').click();
+  await expect(side(page, 'own')).toContainText('✓');
+  await page.locator('[data-next-lineup]').click();
+  await expect(page.locator('[data-lineup-team="opponent"]')).toBeVisible();
+});

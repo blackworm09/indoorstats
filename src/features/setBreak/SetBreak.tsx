@@ -58,6 +58,10 @@ export function SetBreak({
   );
   const { tab, side } = at;
   const setTab = (next: Tab) => go({ tab: next, side });
+  const toSide = (next: TeamSide) => {
+    if (next === 'opponent') lineups.keepOwn();
+    go({ tab: 'lineup', side: next });
+  };
   const goBack = () => {
     setTarget(undefined);
     if (back()) return;
@@ -129,7 +133,7 @@ export function SetBreak({
         </div>
         {tab === 'lineup' && (
           <div className="relative flex w-full justify-center">
-            <LineupSwitch side={side} onSide={(next) => go({ tab: 'lineup', side: next })} lineups={lineups} />
+            <LineupSwitch side={side} onSide={toSide} lineups={lineups} />
             {side === 'own' && <RosterLink onRoster={onRoster} />}
           </div>
         )}
@@ -140,7 +144,7 @@ export function SetBreak({
           lineups={lineups}
           navigation={navigation}
           side={side}
-          onSide={(next) => go({ tab: 'lineup', side: next })}
+          onSide={toSide}
           stats={stats}
           onSaveOpponentRoster={onSaveOpponentRoster}
         />
