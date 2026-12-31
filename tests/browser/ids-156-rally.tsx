@@ -1,9 +1,10 @@
 import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import type { GameState, Team } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
+import type { Team } from '../../src/contracts/lineup';
 import { makeGame } from '../fixtures/game';
-import '../../src/index.css';
+import '../../src/app/index.css';
 
 const matchKey = 'indoorstats_match';
 const legacyKey = 'indoorstats_matches';
@@ -55,9 +56,9 @@ async function setup() {
   if (window.localStorage !== syntheticStorage) throw new Error('Synthetic storage isolation failed');
 
   const [{ default: App }, { openLocalData }, { setLang }] = await Promise.all([
-    import('../../src/App'),
-    import('../../src/storage'),
-    import('../../src/i18n'),
+    import('../../src/app/App'),
+    import('../../src/infrastructure/persistence/storage'),
+    import('../../src/shared/i18n/i18n'),
   ]);
   let root: Root | undefined;
   const reloadSnapshot = sessionStorage.getItem(reloadKey);

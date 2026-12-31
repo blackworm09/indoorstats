@@ -1,4 +1,4 @@
-import { compareJerseys } from '../../roster';
+import { compareJerseys } from '../../domain/roster/roster';
 import { nextEmpty, pickLibero, place, toggleReplaced, type Candidate, type Six } from './six';
 
 /** What is open beside the court. null = the statistics. */

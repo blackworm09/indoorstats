@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeGame } from '../fixtures/game';
-import { oppCourt } from '../../src/opp';
-import { validateRoster } from '../../src/roster';
+import { oppCourt } from '../../src/domain/lineup/opponentCourt';
+import { validateRoster } from '../../src/domain/roster/roster';
 import {
   opponentBank,
   opponentLiberoSwap,
@@ -11,8 +11,9 @@ import {
   validOpponentRoster,
   validOpponentLineup,
   validOpponentRosterEvent,
-} from '../../src/opponentRoster';
-import type { OpponentRosterPlayer, OppSubEvent, OppLiberoEvent, OppRole, Role } from '../../src/types';
+} from '../../src/domain/roster/opponentRoster';
+import type { OpponentRosterPlayer, OppRole, Role } from '../../src/contracts/lineup';
+import type { OppSubEvent, OppLiberoEvent } from '../../src/contracts/events';
 
 describe('IDS-134 R5 opponent starting labels', () => {
   const roles: OppRole[] = ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'];

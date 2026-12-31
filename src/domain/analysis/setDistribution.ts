@@ -1,4 +1,5 @@
-import type { GameState, OppCat } from '../../types';
+import type { GameState } from '../../contracts/match';
+import type { OppCat } from '../../contracts/lineup';
 import { firstBallAttacks, passScale } from './firstBall';
 
 // Why: after # and + the setter can use everybody. After ! the quick attack is gone.

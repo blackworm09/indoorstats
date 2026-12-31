@@ -1,6 +1,7 @@
 import { createBrowserHarness, result, mount, expect, equal } from './ids146ResumeHarness';
 import { flushSync } from 'react-dom';
-import type { OppLineup, OpponentRosterPlayer, OppLineupDraft } from '../../src/types';
+import type { OppLineup, OpponentRosterPlayer } from '../../src/contracts/lineup';
+import type { OppLineupDraft } from '../../src/contracts/resume';
 
 const roles = ['setter', 'outside', 'middle', 'opposite', 'outside', 'middle', 'outside', 'libero'] as const;
 
@@ -51,9 +52,9 @@ async function main() {
 
   try {
     const [{ OppLineupSheet }, { setLang }, { validOpponentLineup }] = await Promise.all([
-      import('../../src/OppViews'),
-      import('../../src/i18n'),
-      import('../../src/opponentRoster'),
+      import('../../src/features/lineup/OppViews'),
+      import('../../src/shared/i18n/i18n'),
+      import('../../src/domain/roster/opponentRoster'),
     ]);
 
     const captured: {

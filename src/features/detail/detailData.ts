@@ -7,7 +7,7 @@ import {
   setterRows,
   winLoss,
   type ScaleRow,
-} from '../../analysis';
+} from '../../application/analysis/analysis';
 import { firstBallSideOut, opponentFirstBallSideOut, type Share } from '../../domain/analysis/firstBall';
 import {
   opponentAttackByRotation,
@@ -21,13 +21,14 @@ import {
   opponentFirstBallSets,
   ownFirstBallSets,
 } from '../../domain/analysis/setDistribution';
-import { oppPassRows } from '../../opp';
-import { pointDistribution } from '../../pointDistribution';
-import { quickPoints } from '../../quickAnalysis';
-import { ROLE_SHORT, type GameState, type Player, type TeamSide } from '../../types';
-import { playerLabel } from '../../utils';
-import { catRole } from '../analysis/quickData';
-import { knownOpponents } from '../setBreak/opponents';
+import { oppPassRows } from '../../domain/lineup/opponentCourt';
+import { pointDistribution } from '../../domain/analysis/pointDistribution';
+import { quickPoints } from '../../domain/analysis/quickAnalysis';
+import { ROLE_SHORT, type Player, type TeamSide } from '../../contracts/lineup';
+import { type GameState } from '../../contracts/match';
+import { playerLabel } from '../../shared/formatting/playerStats';
+import { catRole } from '../../domain/analysis/analysisRules';
+import { knownOpponents } from '../../domain/roster/knownOpponents';
 
 export interface Person {
   id: string; // our player ID or their jersey number, '' = nobody was tapped

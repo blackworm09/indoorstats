@@ -1,19 +1,22 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LiveMatchEditor } from '../../src/LiveMatchEditor';
-import { renderRallyTrail } from '../../src/RallyView';
-import { t } from '../../src/i18n';
+import { LiveMatchEditor } from '../../src/features/roster/LiveMatchEditor';
+import { renderRallyTrail } from '../../src/features/live/RallyView';
+import { t } from '../../src/shared/i18n/i18n';
 import {
   commitRosterDraft,
   createRosterDraft,
   isRosterDraftFullySaved,
   planRosterSave,
-} from '../../src/rosterAutosave';
-import { activePlayers } from '../../src/roster';
-import { calculateStats } from '../../src/matchStats';
-import { openLocalData } from '../../src/storage';
-import type { RosterDraft, GameState, PendingRally, Player, StatEvent } from '../../src/types';
+} from '../../src/application/roster/rosterAutosave';
+import { activePlayers } from '../../src/domain/roster/roster';
+import { calculateStats } from '../../src/domain/analysis/matchStats';
+import { openLocalData } from '../../src/infrastructure/persistence/storage';
+import type { RosterDraft } from '../../src/contracts/resume';
+import type { GameState } from '../../src/contracts/match';
+import type { PendingRally, StatEvent } from '../../src/contracts/events';
+import type { Player } from '../../src/contracts/lineup';
 import { attack, makeGame } from '../fixtures/game';
 
 const player = (id: string, number: string): Player => ({ id, number, name: id, role: 'outside' });

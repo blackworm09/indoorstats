@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { defaultLineup, emptyStartingLineup } from '../../court';
-import { setOpponentReady, setOwnReady } from '../../matchPreparation';
-import { defaultOppLineup } from '../../opp';
-import { activePlayers, usableLineup } from '../../roster';
-import { currentSetNumber } from '../../scoring';
-import type { GameState, PreparedDraft, TeamSide } from '../../types';
-import type { PreparationSaves } from '../../setupContracts';
-import { knownOpponents } from './opponents';
+import { defaultLineup, emptyStartingLineup } from '../../domain/lineup/court';
+import { setOpponentReady, setOwnReady } from '../../domain/match/setup';
+import { defaultOppLineup } from '../../domain/lineup/opponentCourt';
+import { activePlayers, usableLineup } from '../../domain/roster/roster';
+import { currentSetNumber } from '../../domain/match/scoring';
+import type { GameState } from '../../contracts/match';
+import type { PreparedDraft } from '../../contracts/resume';
+import type { TeamSide } from '../../contracts/lineup';
+import type { PreparationSaves } from '../../contracts/setupContracts';
+import { knownOpponents } from '../../domain/roster/knownOpponents';
 import {
   isSame,
   onlyAvailable,

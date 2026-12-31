@@ -1,11 +1,15 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { OppLineupSheet } from '../../src/OppViews';
-import { suggestStartingRoles } from '../../src/lineupSuggestions';
-import { emptyOppLineup } from '../../src/opp';
-import { placeOpponentStarter, prepareOpponentStarterSelection, validOpponentLineup } from '../../src/opponentRoster';
-import type { OppRole, OpponentRosterPlayer } from '../../src/types';
+import { OppLineupSheet } from '../../src/features/lineup/OppViews';
+import { suggestStartingRoles } from '../../src/domain/lineup/lineupSuggestions';
+import { emptyOppLineup } from '../../src/domain/lineup/opponentCourt';
+import {
+  placeOpponentStarter,
+  prepareOpponentStarterSelection,
+  validOpponentLineup,
+} from '../../src/domain/roster/opponentRoster';
+import type { OppRole, OpponentRosterPlayer } from '../../src/contracts/lineup';
 
 type Anchor = OppRole | undefined;
 const options = (positions: Anchor[], slot: number) => suggestStartingRoles(positions, slot).sort();

@@ -1,5 +1,6 @@
-import { receptionAttacks } from '../../matchStats';
-import type { GameState, ScaleCode, StatEvent } from '../../types';
+import { receptionAttacks } from './matchStats';
+import type { GameState } from '../../contracts/match';
+import type { ScaleCode, StatEvent } from '../../contracts/events';
 
 export interface Share {
   won: number;

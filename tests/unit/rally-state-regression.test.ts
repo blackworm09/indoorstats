@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { courtState, pointLog } from '../../src/court';
+import { courtState, pointLog } from '../../src/domain/lineup/court';
 import { commitRally, back, redoCandidate, undo, updatePending } from '../../src/domain/match/matchEngine';
 import { freshRally, transitionRally } from '../../src/domain/rally/rallyEngine';
-import { calculateStats, rotationTable } from '../../src/matchStats';
-import { oppCourt } from '../../src/opp';
-import { pointDistribution } from '../../src/pointDistribution';
-import { scoreForSet } from '../../src/scoring';
-import { openLocalData } from '../../src/storage';
+import { calculateStats, rotationTable } from '../../src/domain/analysis/matchStats';
+import { oppCourt } from '../../src/domain/lineup/opponentCourt';
+import { pointDistribution } from '../../src/domain/analysis/pointDistribution';
+import { scoreForSet } from '../../src/domain/match/scoring';
+import { openLocalData } from '../../src/infrastructure/persistence/storage';
 import { makeGame, point } from '../fixtures/game';
 
 afterEach(() => vi.unstubAllGlobals());

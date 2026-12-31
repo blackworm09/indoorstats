@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { courtState, pointLog } from '../../src/court';
-import { emptyOppLineup, oppAtRotation, oppCourt } from '../../src/opp';
-import { rotateSlots } from '../../src/rotation';
-import { rotateOppLineup } from '../../src/opp';
+import { courtState, pointLog } from '../../src/domain/lineup/court';
+import { emptyOppLineup, oppAtRotation, oppCourt } from '../../src/domain/lineup/opponentCourt';
+import { rotateSlots } from '../../src/domain/lineup/rotation';
+import { rotateOppLineup } from '../../src/domain/lineup/opponentCourt';
 import { makeGame, point, attack } from '../fixtures/game';
 
 // IDS-41 T03: rotation on gaining service.

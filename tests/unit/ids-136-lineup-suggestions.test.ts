@@ -1,11 +1,11 @@
 ﻿import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LineupSheet } from '../../src/Lineup';
-import { OppLineupSheet } from '../../src/OppViews';
-import { emptyStartingLineup } from '../../src/court';
-import { emptyOppLineup } from '../../src/opp';
-import type { OppRole, Player, OpponentRosterPlayer } from '../../src/types';
+import { LineupSheet } from '../../src/features/lineup/Lineup';
+import { OppLineupSheet } from '../../src/features/lineup/OppViews';
+import { emptyStartingLineup } from '../../src/domain/lineup/court';
+import { emptyOppLineup } from '../../src/domain/lineup/opponentCourt';
+import type { OppRole, Player, OpponentRosterPlayer } from '../../src/contracts/lineup';
 
 const roles = ['setter', 'outside', 'middle', 'opposite', 'outside', 'middle'] as const;
 const own: Player[] = roles.map((role, i) => ({

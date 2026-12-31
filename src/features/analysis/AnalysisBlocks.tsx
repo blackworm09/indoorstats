@@ -3,9 +3,10 @@ import { iconButton } from '../../shared/ui/buttonStyles';
 import { GripVertical } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import type { SetHint } from '../../domain/analysis/setDistribution';
-import { t } from '../../i18n';
+import { t } from '../../shared/i18n/i18n';
 import { formatPercent as pct } from '../../shared/ui/formatPercent';
-import { type Bar, catRole, lowSample, type QuickData } from './quickData';
+import { type Bar, type QuickData } from './quickData';
+import { catRole, lowSample } from '../../domain/analysis/analysisRules';
 
 type Team = 'own' | 'opponent' | 'both';
 const TITLE: Record<Team, string> = { own: 'text-primary', opponent: 'text-secondary', both: 'text-ink' };

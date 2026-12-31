@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { validOpponentRoster } from '../../src/opponentRoster';
-import { validateRoster, validRosterIdentities } from '../../src/roster';
-import { createTestTeams, withTestTeams } from '../../src/testTeams';
+import { validOpponentRoster } from '../../src/domain/roster/opponentRoster';
+import { validateRoster, validRosterIdentities } from '../../src/domain/roster/roster';
+import { createTestTeams, withTestTeams } from '../../src/infrastructure/persistence/testTeams';
 import { negativeTestRosters } from '../fixtures/testTeams';
 
 describe('IDS-134 R5 synthetic test teams', () => {

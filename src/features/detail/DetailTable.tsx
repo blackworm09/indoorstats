@@ -1,7 +1,7 @@
 import { tableScroll } from '../../shared/ui/statisticsStyles';
 import type { ReactNode } from 'react';
-import { t } from '../../i18n';
-import type { TeamSide } from '../../types';
+import { t } from '../../shared/i18n/i18n';
+import type { TeamSide } from '../../contracts/lineup';
 import type { Person } from './detailData';
 
 export type Tone = 'good' | 'bad' | 'mute' | 'own' | 'opponent' | '';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { attackBreakdown } from '../../src/analysis';
-import { sortAttackRows } from '../../src/attackReportSort';
+import { attackBreakdown } from '../../src/application/analysis/analysis';
+import { sortAttackRows } from '../../src/application/analysis/attackReportSort';
 import { attack, makeGame } from '../fixtures/game';
 
 function fixture() {

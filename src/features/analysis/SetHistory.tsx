@@ -1,7 +1,7 @@
-import { t } from '../../i18n';
-import { analysisScore } from '../../quickAnalysis';
-import { pointHistoryCauses, recentSetHistory } from '../../recentSetHistory';
-import type { GameState } from '../../types';
+import { t } from '../../shared/i18n/i18n';
+import { analysisScore } from '../../domain/analysis/quickAnalysis';
+import { pointHistoryCauses, recentSetHistory } from '../../domain/analysis/recentSetHistory';
+import type { GameState } from '../../contracts/match';
 
 // One letter per rally so a whole set fits. Err = E in the color of the team that made the mistake.
 const LETTER = { ace: 'A', attack: 'K', block: 'B' } as const;

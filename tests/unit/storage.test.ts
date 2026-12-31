@@ -8,12 +8,13 @@ import {
   loadCurrentTeamId,
   saveCurrentTeamId,
   openLocalData,
-} from '../../src/storage';
+} from '../../src/infrastructure/persistence/storage';
 
-import type { Team, SavedMatch } from '../../src/types';
+import type { Team } from '../../src/contracts/lineup';
+import type { SavedMatch } from '../../src/contracts/match';
 import { makeGame } from '../fixtures/game';
-import { newMatchOpponentDraft, selectedOpponentRoster } from '../../src/OpponentRosterEditor';
-import { createTestTeams } from '../../src/testTeams';
+import { newMatchOpponentDraft, selectedOpponentRoster } from '../../src/features/roster/OpponentRosterEditor';
+import { createTestTeams } from '../../src/infrastructure/persistence/testTeams';
 
 // IDS-41 T06: isolated storage contracts.
 describe('local data storage', () => {

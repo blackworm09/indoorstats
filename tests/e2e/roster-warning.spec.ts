@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import type { Player } from '../../src/types';
+import type { Player } from '../../src/contracts/lineup';
 import { expect, openApp, resume, startedMatch, test } from './fixtures';
 import { makeGame } from '../fixtures/game';
 

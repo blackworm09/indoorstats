@@ -1,16 +1,17 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LiveAnalysis } from '../../src/LiveAnalysis';
-import QuickAnalysisView from '../../src/QuickAnalysisView';
+import { LiveAnalysis } from '../../src/features/analysis/LiveAnalysis';
+import QuickAnalysisView from '../../src/features/analysis/QuickAnalysisView';
 import { PauseBlocks } from '../../src/features/analysis/PauseSheet';
 import { pauseBlocks } from '../../src/features/analysis/pauseBlocks';
 import { moveBlock, quickBlocks, readChoices, readOrder } from '../../src/features/analysis/quickBlocks';
 import { edgeScroll } from '../../src/features/analysis/useBlockDrag';
 import { quickData, setterView } from '../../src/features/analysis/quickData';
-import { recentSetHistory } from '../../src/recentSetHistory';
-import { scoreForSet } from '../../src/scoring';
-import type { GameState, MatchEvent, OppAttackEvent, ScaleCode, StatEvent } from '../../src/types';
+import { recentSetHistory } from '../../src/domain/analysis/recentSetHistory';
+import { scoreForSet } from '../../src/domain/match/scoring';
+import type { GameState } from '../../src/contracts/match';
+import type { MatchEvent, OppAttackEvent, ScaleCode, StatEvent } from '../../src/contracts/events';
 import { attack, makeGame, point } from '../fixtures/game';
 import { syntheticMatch } from '../fixtures/syntheticMatch';
 

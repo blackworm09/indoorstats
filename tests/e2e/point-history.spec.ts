@@ -1,5 +1,5 @@
 import { point } from '../fixtures/game';
-import type { MatchEvent } from '../../src/types';
+import type { MatchEvent } from '../../src/contracts/events';
 import { expect, liveMatch, openApp, resume, test } from './fixtures';
 
 for (const lang of ['de', 'en'] as const) {

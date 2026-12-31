@@ -1,4 +1,4 @@
-import type { TeamSide } from '../../types';
+import type { TeamSide } from '../../contracts/lineup';
 import type { QuickBlockId } from '../analysis/quickBlocks';
 
 export const SECTIONS = [

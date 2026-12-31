@@ -1,9 +1,11 @@
 import { screen, headerFrame, headerTitle } from '../../shared/ui/layoutStyles';
 import { useEffect, useRef } from 'react';
-import { t } from '../../i18n';
-import { MatchHomeButton } from '../../SetupActionBar';
-import type { PreparationSaves } from '../../setupContracts';
-import type { GameState, OpponentRosterPlayer, PreparedDraft, TeamSide } from '../../types';
+import { t } from '../../shared/i18n/i18n';
+import { MatchHomeButton } from '../../shared/ui/SetupActionBar';
+import type { PreparationSaves } from '../../contracts/setupContracts';
+import type { GameState } from '../../contracts/match';
+import type { OpponentRosterPlayer, TeamSide } from '../../contracts/lineup';
+import type { PreparedDraft } from '../../contracts/resume';
 
 import { RosterLink, LineupSwitch, Lineups } from './Lineups';
 import { useSetBreak } from './useSetBreak';

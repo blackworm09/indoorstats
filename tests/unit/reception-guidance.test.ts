@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isExpectedReceiver } from '../../src/receptionGuidance';
+import { isExpectedReceiver } from '../../src/domain/rally/receptionGuidance';
 
 describe('Reception guidance', () => {
   it('uses the same role rule for both teams', () => {

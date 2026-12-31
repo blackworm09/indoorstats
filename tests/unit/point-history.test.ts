@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pointHistoryCauses, recentSetHistory } from '../../src/recentSetHistory';
-import type { MatchEvent, StatEvent } from '../../src/types';
+import { pointHistoryCauses, recentSetHistory } from '../../src/domain/analysis/recentSetHistory';
+import type { MatchEvent, StatEvent } from '../../src/contracts/events';
 import { attack, point } from '../fixtures/game';
 
 const serveAce: StatEvent = {
@@ -10,6 +10,15 @@ const serveAce: StatEvent = {
 };
 
 describe('recentSetHistory (IDS-98)', () => {
+  it('ignores score-only corrections without consuming the last rally slot', () => {
+    const events: MatchEvent[] = [
+      serveAce,
+      { ...point('manual', 'opponent'), manual: true },
+      { kind: 'scoreCorrection', id: 'subtract', team: 'opponent', set: 1, timestamp: 1100 },
+    ];
+    expect(recentSetHistory(events, 1, 1)).toEqual([{ kind: 'point', id: 'own-ace', team: 'own', cause: 'ace' }]);
+  });
+
   it('keeps ten points and their surrounding timeouts in saved order for the active set', () => {
     const points = Array.from({ length: 12 }, (_, i) => point(`p${i}`, i % 2 === 0 ? 'own' : 'opponent', 2));
     const events: MatchEvent[] = [

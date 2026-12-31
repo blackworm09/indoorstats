@@ -1,11 +1,12 @@
 import { reportCard, sectionTitle } from '../../shared/ui/statisticsStyles';
 import { useMemo, type ReactNode } from 'react';
-import AnalysisHeader from '../../AnalysisHeader';
-import { LayoutControls, LayoutSlot, useAnalysisLayout } from '../../AnalysisLayout';
-import { t } from '../../i18n';
-import { analysisSets } from '../../quickAnalysis';
-import type { GameState, TeamSide } from '../../types';
-import { isScouted } from '../analysis/quickData';
+import AnalysisHeader from '../analysis/AnalysisHeader';
+import { LayoutControls, LayoutSlot, useAnalysisLayout } from '../analysis/AnalysisLayout';
+import { t } from '../../shared/i18n/i18n';
+import { analysisSets } from '../../domain/analysis/quickAnalysis';
+import type { GameState } from '../../contracts/match';
+import type { TeamSide } from '../../contracts/lineup';
+import { isScouted } from '../../domain/analysis/analysisRules';
 import { SetHistory } from '../analysis/SetHistory';
 import { DetailBar } from './DetailBar';
 import { type DetailData, detailData } from './detailData';

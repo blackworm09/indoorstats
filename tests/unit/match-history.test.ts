@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { back, canBack, canUndo, redoCandidate, undo } from '../../src/domain/match/matchEngine';
-import type { GameState, MatchEvent, OppLineup, PendingRally } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
+import type { MatchEvent, PendingRally } from '../../src/contracts/events';
+import type { OppLineup } from '../../src/contracts/lineup';
 import { attack, makeGame, point } from '../fixtures/game';
 
 // IDS-156: characterization of the original App callbacks, including legacy history.

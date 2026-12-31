@@ -13,11 +13,11 @@
       import { createElement } from 'react';
       import { createRoot } from 'react-dom/client';
       import { flushSync } from 'react-dom';
-      import { MatchHeader } from '../../src/MatchHeader.tsx';
-      import { setLang } from '../../src/i18n.ts';
-      import { scoreForSet } from '../../src/scoring.ts';
+      import { MatchHeader } from '../../src/features/live/MatchHeader.tsx';
+      import { setLang } from '../../src/shared/i18n/i18n.ts';
+      import { scoreForSet } from '../../src/domain/match/scoring.ts';
       import { makeGame, point } from '../fixtures/game.ts';
-      import '../../src/index.css';
+      import '../../src/app/index.css';
 
       const root = createRoot(document.getElementById('mount'));
       const result = document.getElementById('result');

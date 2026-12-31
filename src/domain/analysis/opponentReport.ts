@@ -1,6 +1,8 @@
-import { oppCourt } from '../../opp';
-import { quickPoints } from '../../quickAnalysis';
-import type { GameState, MatchEvent, OppAttackEvent, OppCat } from '../../types';
+import { oppCourt } from '../lineup/opponentCourt';
+import { quickPoints } from './quickAnalysis';
+import type { GameState } from '../../contracts/match';
+import type { MatchEvent, OppAttackEvent } from '../../contracts/events';
+import type { OppCat } from '../../contracts/lineup';
 import { passScale, type Share } from './firstBall';
 import { mostFrequent } from './setDistribution';
 

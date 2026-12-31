@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useRosterDialogFocus } from '../../src/rosterDialogFocus';
+import { useRosterDialogFocus } from '../../src/shared/ui/rosterDialogFocus';
 
 type Effect = { run: () => void | (() => void); deps: readonly unknown[] };
 const hooks = vi.hoisted(() => ({

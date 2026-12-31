@@ -1,8 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { MatchRosterLimitNotice, RosterEditor } from '../../src/RosterEditor';
-import type { Player } from '../../src/types';
+import { MatchRosterLimitNotice, RosterEditor } from '../../src/features/roster/RosterEditor';
+import type { Player } from '../../src/contracts/lineup';
 
 const player = (id: string, number: string): Player => ({ id, number, name: id, role: 'outside' });
 const render = (

@@ -13,7 +13,8 @@ import {
 } from './ids146ResumeHarness';
 import { flushSync } from 'react-dom';
 import { makeGame, point, pointsForSetScores, setsFromHistory } from '../fixtures/game';
-import type { GameState, OppLineup } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
+import type { OppLineup } from '../../src/contracts/lineup';
 
 type Score = GameState['sets'];
 
@@ -95,7 +96,7 @@ async function main() {
   const { render: renderRoot, unmount, dispose, App, openLocalData, setLang } = await createMatchHarness();
 
   try {
-    const { oppActive, oppCourt } = await import('../../src/opp');
+    const { oppActive, oppCourt } = await import('../../src/domain/lineup/opponentCourt');
 
     async function resume() {
       renderMatch(renderRoot, App, openLocalData);

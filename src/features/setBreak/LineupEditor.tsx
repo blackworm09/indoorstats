@@ -1,8 +1,8 @@
-import { ClearLineupButton } from '../../SetupActionBar';
+import { ClearLineupButton } from '../../shared/ui/SetupActionBar';
 import { RotateCcw, RotateCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { t } from '../../i18n';
-import type { TeamSide } from '../../types';
+import { t } from '../../shared/i18n/i18n';
+import type { TeamSide } from '../../contracts/lineup';
 import { CourtSix } from './CourtSix';
 import { byNumber, choose, firstPanel, tapCourt, type Panel } from './panel';
 import { LiberoPanel, SlotPanel } from './LineupPanels';

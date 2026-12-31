@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { captureOpponentLineup, emptyOppLineup, oppCourt, rewindOpponentCapture } from '../../src/opp';
-import { pointDistribution } from '../../src/pointDistribution';
-import { quickPoints } from '../../src/quickAnalysis';
-import type { GameState, OppLineup, OppRole, PendingRally } from '../../src/types';
+import {
+  captureOpponentLineup,
+  emptyOppLineup,
+  oppCourt,
+  rewindOpponentCapture,
+} from '../../src/domain/lineup/opponentCourt';
+import { pointDistribution } from '../../src/domain/analysis/pointDistribution';
+import { quickPoints } from '../../src/domain/analysis/quickAnalysis';
+import type { GameState } from '../../src/contracts/match';
+import type { OppLineup, OppRole } from '../../src/contracts/lineup';
+import type { PendingRally } from '../../src/contracts/events';
 import { attack, makeGame, point } from '../fixtures/game';
 
 const lineup = (rotation: number): OppLineup => ({

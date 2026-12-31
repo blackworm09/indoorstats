@@ -1,8 +1,10 @@
-import { courtState, positionOf } from '../../court';
-import { catAt, oppCourt, type OppCourt } from '../../opp';
-import { mapOpponentEventIdentity, opponentCourtRole } from '../../opponentRoster';
-import { activePlayers } from '../../roster';
-import type { GameState, MatchEvent, OppLibero, OppLineup, SetLineup } from '../../types';
+import { courtState, positionOf } from '../lineup/court';
+import { catAt, oppCourt, type OppCourt } from '../lineup/opponentCourt';
+import { mapOpponentEventIdentity, opponentCourtRole } from '../roster/opponentRoster';
+import { activePlayers } from '../roster/roster';
+import type { GameState } from '../../contracts/match';
+import type { MatchEvent } from '../../contracts/events';
+import type { OppLibero, OppLineup, SetLineup } from '../../contracts/lineup';
 
 // Refs: IDS-87. Correct who is on court, after play has started. Not a substitution, and any player is allowed.
 // - someone else was playing: she takes over from the moment the wrong player came to this place (start of the set or

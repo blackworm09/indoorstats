@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { impactReport } from '../../src/analysis';
+import { impactReport } from '../../src/application/analysis/analysis';
 import { attack, attackSample, makeGame, point } from '../fixtures/game';
 
 describe('impact report statistics', () => {

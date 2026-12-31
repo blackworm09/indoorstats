@@ -1,13 +1,15 @@
-import { appendWithLiberoRest, type courtState } from '../../court';
-import { inactiveCourtReference } from '../../matchRoster';
-import { appendOpponentWithLiberoRest, oppCourt, rewindOpponentCapture } from '../../opp';
-import { currentSetHasPlay, withOpponentStart } from '../../matchPreparation';
-import { isRotation, lightRotationTrack, oppositeRotation } from '../../opponentRotation';
-import { validOpponentRosterEvent } from '../../opponentRoster';
-import { completeSet, currentSetNumber, getSetEndWinner, matchFinished, scoreForSet } from '../../scoring';
-import { legalSubsIn } from '../../substitutions';
-import { TIMEOUTS_PER_SET } from '../../types';
-import type { GameState, LiberoEvent, MatchEvent, PendingRally, Player, TeamSide, TimeoutEvent } from '../../types';
+import { appendWithLiberoRest, type courtState } from '../lineup/court';
+import { inactiveCourtReference } from '../roster/matchRoster';
+import { appendOpponentWithLiberoRest, oppCourt, rewindOpponentCapture } from '../lineup/opponentCourt';
+import { currentSetHasPlay, withOpponentStart } from './setup';
+import { isRotation, lightRotationTrack, oppositeRotation } from '../lineup/opponentRotation';
+import { validOpponentRosterEvent } from '../roster/opponentRoster';
+import { completeSet, currentSetNumber, getSetEndWinner, matchFinished, scoreForSet } from './scoring';
+import { legalSubsIn } from '../lineup/substitutions';
+import { TIMEOUTS_PER_SET } from '../../contracts/events';
+import type { GameState } from '../../contracts/match';
+import type { LiberoEvent, MatchEvent, PendingRally, TimeoutEvent } from '../../contracts/events';
+import type { Player, TeamSide } from '../../contracts/lineup';
 
 // Refs: IDS-156. Preserve the existing match and history transitions.
 type HistoryFailure = 'opponent-capture' | 'inactive-player';

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hasStoredMatch, openLocalData, storedMatchStatus } from '../../src/storage';
-import { confirmOwnPreparation } from '../../src/matchPreparation';
-import type { SavedMatch, GameState } from '../../src/types';
+import { hasStoredMatch, storedMatchStatus } from '../../src/domain/match/matchStatus';
+import { openLocalData } from '../../src/infrastructure/persistence/storage';
+import { confirmOwnPreparation } from '../../src/domain/match/setup';
+import type { SavedMatch, GameState } from '../../src/contracts/match';
 import { makeGame, point } from '../fixtures/game';
 
 const MATCH = 'indoorstats_match';

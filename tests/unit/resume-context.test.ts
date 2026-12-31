@@ -6,11 +6,11 @@ import {
   analysisResumeLocation,
   isSetupDraft,
   resumeLocation,
-} from '../../src/resumeContext';
-import type { LiveResumeLocation, OpponentSetupResume, OwnLineupDraft, SetupDraft } from '../../src/types';
-import { openLocalData } from '../../src/storage';
-import { emptyOppLineup } from '../../src/opp';
-import { defaultLineup } from '../../src/court';
+} from '../../src/application/resume/resumeContext';
+import type { LiveResumeLocation, OpponentSetupResume, OwnLineupDraft, SetupDraft } from '../../src/contracts/resume';
+import { openLocalData } from '../../src/infrastructure/persistence/storage';
+import { emptyOppLineup } from '../../src/domain/lineup/opponentCourt';
+import { defaultLineup } from '../../src/domain/lineup/court';
 import { makeGame, point } from '../fixtures/game';
 
 const MATCH = 'indoorstats_match';

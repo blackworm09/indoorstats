@@ -1,14 +1,14 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useMatchLifecycle, type MatchConfirmation } from '../../src/useMatchLifecycle';
-import { matchIdentity } from '../../src/matchIdentity';
-import App from '../../src/App';
-import { Home } from '../../src/Home';
-import { getLang, setLang } from '../../src/i18n';
-import { initialPreparationStep } from '../../src/matchPreparation';
-import { openLocalData } from '../../src/storage';
-import type { SavedMatch, GameState } from '../../src/types';
+import { useMatchLifecycle, type MatchConfirmation } from '../../src/application/match/useMatchLifecycle';
+import { matchIdentity } from '../../src/shared/formatting/matchIdentity';
+import App from '../../src/app/App';
+import { Home } from '../../src/features/home/Home';
+import { getLang, setLang } from '../../src/shared/i18n/i18n';
+import { initialPreparationStep } from '../../src/domain/match/setup';
+import { openLocalData } from '../../src/infrastructure/persistence/storage';
+import type { SavedMatch, GameState } from '../../src/contracts/match';
 import { attack, makeGame, point } from '../fixtures/game';
 
 const MATCH = 'indoorstats_match';

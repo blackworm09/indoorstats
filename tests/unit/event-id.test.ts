@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { courtState } from '../../src/court';
+import { courtState } from '../../src/domain/lineup/court';
 import { transitionRally } from '../../src/domain/rally/rallyEngine';
-import { uid } from '../../src/eventId';
-import { newRally } from '../../src/RallyView';
+import { uid } from '../../src/infrastructure/identity/eventId';
+import { newRally } from '../../src/features/live/RallyView';
 import { makeGame } from '../fixtures/game';
 
 function withSources<T>(times: number[], randoms: number[], run: () => T) {

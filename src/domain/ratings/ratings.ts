@@ -1,4 +1,4 @@
-import type { Grade, RatingCode, ScaleCode, Skill } from '../../types';
+import type { Grade, RatingCode, ScaleCode, Skill } from '../../contracts/events';
 
 // Stored as a serve stat: THEIR_PASS_TO_SERVE maps their pass to our serve code; oppPass keeps the exact pass.
 export const THEIR_PASS_TO_SERVE: Record<string, ScaleCode> = {

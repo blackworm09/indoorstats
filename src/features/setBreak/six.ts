@@ -1,7 +1,8 @@
-import { toggleReplacedSlotByRow } from '../../liberoSelection';
-import { opponentCourtRole } from '../../opponentRoster';
-import { rotateSlots } from '../../rotation';
-import type { OppLineup, OppLineupDraft, OppRole, OwnLineupDraft, Player, Role, SetLineup } from '../../types';
+import { toggleReplacedSlotByRow } from '../../domain/lineup/liberoSelection';
+import { opponentCourtRole } from '../../domain/roster/opponentRoster';
+import { rotateSlots } from '../../domain/lineup/rotation';
+import type { OppLineup, OppRole, Player, Role, SetLineup } from '../../contracts/lineup';
+import type { OppLineupDraft, OwnLineupDraft } from '../../contracts/resume';
 
 // IDS-213: one lineup model for both teams, so both use the same screen.
 // A player is her id on our side and her jersey number on theirs. '' = empty position.

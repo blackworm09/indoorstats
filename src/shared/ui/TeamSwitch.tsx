@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { TeamSide } from '../../types';
+import type { TeamSide } from '../../contracts/lineup';
 import { labeledButton } from './buttonStyles';
 
 const teams = [

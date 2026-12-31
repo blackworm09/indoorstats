@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { knownOpponents } from '../../src/features/setBreak/opponents';
+import { knownOpponents } from '../../src/domain/roster/knownOpponents';
 import { LiberoPanel } from '../../src/features/setBreak/LineupPanels';
 import { ACCENT } from '../../src/features/setBreak/lineupStyles';
 import { byNumber, choose, firstPanel, tapCourt } from '../../src/features/setBreak/panel';
@@ -26,9 +26,11 @@ import {
   toOwnLineup,
   type Six,
 } from '../../src/features/setBreak/six';
-import type { GameState, OppLineup, Player, PreparedDraft, SetLineup } from '../../src/types';
-import { emptyStartingLineup } from '../../src/court';
-import { withAddedPlayers } from '../../src/opponentDraft';
+import type { GameState } from '../../src/contracts/match';
+import type { OppLineup, Player, SetLineup } from '../../src/contracts/lineup';
+import type { PreparedDraft } from '../../src/contracts/resume';
+import { emptyStartingLineup } from '../../src/domain/lineup/court';
+import { withAddedPlayers } from '../../src/application/setup/opponentDraft';
 import { syntheticMatch } from '../fixtures/syntheticMatch';
 
 const six = (change: Partial<Six> = {}): Six => ({

@@ -1,5 +1,6 @@
+import { catRole, isScouted, lowSample } from '../../src/domain/analysis/analysisRules';
 import { describe, expect, it } from 'vitest';
-import { courtState } from '../../src/court';
+import { courtState } from '../../src/domain/lineup/court';
 import { firstBallSideOut, opponentFirstBallSideOut } from '../../src/domain/analysis/firstBall';
 import {
   opponentAttackRows,
@@ -16,8 +17,9 @@ import {
   ownFirstBallSets,
 } from '../../src/domain/analysis/setDistribution';
 import { freshRally, type RallyAction, transitionRally } from '../../src/domain/rally/rallyEngine';
-import { pointWinner } from '../../src/scoring';
-import type { AttackCode, GameState, MatchEvent, OppAttackEvent, ScaleCode, StatEvent } from '../../src/types';
+import { pointWinner } from '../../src/domain/match/scoring';
+import type { AttackCode, MatchEvent, OppAttackEvent, ScaleCode, StatEvent } from '../../src/contracts/events';
+import type { GameState } from '../../src/contracts/match';
 import { attack, makeGame, point } from '../fixtures/game';
 
 // Synthetic data. Expected values are worked out by hand from the approved rules (IDS-213), not from the app.
@@ -322,5 +324,32 @@ describe('opponent report', () => {
       { id: 'A', serves: 3, positive: 1 },
       { id: 'B', serves: 1, positive: 1 },
     ]);
+  });
+});
+
+describe('shared report rules', () => {
+  it('flags fewer than five observations and assigns a pipe to the outside role', () => {
+    expect(lowSample(4)).toBe(true);
+    expect(lowSample(5)).toBe(false);
+    expect(catRole('PIPE')).toBe('OH');
+    expect(catRole('MB')).toBe('MB');
+    expect(catRole(null)).toBeNull();
+  });
+  it('uses the scouting flag or evidence of a recorded opponent number', () => {
+    const state = makeGame();
+    expect(isScouted(state)).toBe(false);
+    expect(isScouted({ ...state, oppScout: true })).toBe(true);
+    const event = {
+      kind: 'oppAttack',
+      code: 'kill',
+      id: 'op',
+      timestamp: 1,
+      set: 1,
+      slot: null,
+      cat: null,
+      rot: null,
+    } as const;
+    expect(isScouted(makeGame([{ ...event, num: ' ' }]))).toBe(false);
+    expect(isScouted(makeGame([{ ...event, num: '9' }]))).toBe(true);
   });
 });

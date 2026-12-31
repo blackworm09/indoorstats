@@ -1,5 +1,5 @@
-import { attackBreakdown, passRows, serveRows, setterRows, winLoss } from '../../analysis';
-import { currentSetNumber } from '../../scoring';
+import { attackBreakdown, passRows, serveRows, setterRows, winLoss } from '../../application/analysis/analysis';
+import { currentSetNumber } from '../../domain/match/scoring';
 import { opponentAttackRows, pressureByServer } from '../../domain/analysis/opponentReport';
 import {
   hitterShares,
@@ -8,11 +8,13 @@ import {
   type HitterShare,
   type SetHint,
 } from '../../domain/analysis/setDistribution';
-import { oppActive, oppCourt, oppPassRows } from '../../opp';
-import { pointDistribution } from '../../pointDistribution';
-import { quickPoints } from '../../quickAnalysis';
-import { ROLE_SHORT, type GameState, type OppCat } from '../../types';
-import { playerLabel } from '../../utils';
+import { oppActive, oppCourt, oppPassRows } from '../../domain/lineup/opponentCourt';
+import { pointDistribution } from '../../domain/analysis/pointDistribution';
+import { quickPoints } from '../../domain/analysis/quickAnalysis';
+import { lowSample, catRole, isScouted } from '../../domain/analysis/analysisRules';
+import { ROLE_SHORT } from '../../contracts/lineup';
+import { type GameState } from '../../contracts/match';
+import { playerLabel } from '../../shared/formatting/playerStats';
 
 export interface Bar {
   id: string;
@@ -22,11 +24,7 @@ export interface Bar {
   sample: number;
 }
 
-const MIN_SAMPLE = 5;
-export const lowSample = (sample: number) => sample < MIN_SAMPLE;
 const ratio = (part: number, total: number) => (total ? part / total : null);
-/** A pipe is an outside attacking from the back row. */
-export const catRole = (cat: OppCat | null) => (cat === 'PIPE' ? 'OH' : cat);
 
 /** Who a player is on a row: her name, or her number without one. */
 function playerOf(state: GameState, id: string) {
@@ -136,9 +134,6 @@ function byPosition(state: GameState, set: number | null) {
     };
   });
 }
-
-export const isScouted = (state: GameState) =>
-  !!state.oppScout || state.events.some((event) => event.kind === 'oppAttack' && !!event.num.trim());
 
 /** Everything Quick shows. Existing statistics stay the only source of their numbers. */
 export function quickData(state: GameState, set: number | null, live: boolean) {

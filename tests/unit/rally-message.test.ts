@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { RallyMessage } from '../../src/domain/rally/rallyEngine';
-import { getLang, setLang } from '../../src/i18n';
-import { rallyMessage } from '../../src/RallyView';
+import { getLang, setLang } from '../../src/shared/i18n/i18n';
+import { rallyMessage } from '../../src/features/live/RallyView';
 
 const nameOf = (id: string) => (id === 'setter' ? '#1 Setter' : '#2 Attacker');
 const cases: [string, RallyMessage, string, string?][] = [

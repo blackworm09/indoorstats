@@ -1,19 +1,21 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { appendWithLiberoRest, courtState } from '../../src/court';
-import { LiveTeamSheet } from '../../src/LiveTeamSheet';
-import { LiberoPicker, type LiberoSetup } from '../../src/LiberoPicker';
-import { ownBench, ownSubOptions, opponentBench, opponentTiles } from '../../src/liveTeamView';
-import { oppCourt, type OppCourt } from '../../src/opp';
-import type { GameState, OpponentRosterPlayer, SubEvent } from '../../src/types';
+import { appendWithLiberoRest, courtState } from '../../src/domain/lineup/court';
+import { LiveTeamSheet } from '../../src/features/live/LiveTeamSheet';
+import { LiberoPicker, type LiberoSetup } from '../../src/features/lineup/LiberoPicker';
+import { ownBench, ownSubOptions, opponentBench, opponentTiles } from '../../src/features/live/liveTeamView';
+import { oppCourt, type OppCourt } from '../../src/domain/lineup/opponentCourt';
+import type { GameState } from '../../src/contracts/match';
+import type { OpponentRosterPlayer } from '../../src/contracts/lineup';
+import type { SubEvent } from '../../src/contracts/events';
 import { applyOpponentEvent, changeLibero, undo } from '../../src/domain/match/matchEngine';
-import { correctOpponentRoster } from '../../src/opponentRoster';
-import { hasPlayerReference } from '../../src/roster';
-import { correctRoster } from '../../src/matchRoster';
-import { subTone, SubLimitNotice } from '../../src/SubCount';
-import { legalSubsIn, returnFor, subsUsed } from '../../src/substitutions';
-import { MatchHeader } from '../../src/MatchHeader';
+import { correctOpponentRoster } from '../../src/domain/roster/opponentRoster';
+import { hasPlayerReference } from '../../src/domain/roster/roster';
+import { correctRoster } from '../../src/domain/roster/matchRoster';
+import { subTone, SubLimitNotice } from '../../src/features/live/SubCount';
+import { legalSubsIn, returnFor, subsUsed } from '../../src/domain/lineup/substitutions';
+import { MatchHeader } from '../../src/features/live/MatchHeader';
 import { attack, makeGame, point } from '../fixtures/game';
 
 // Synthetic match: six starters A–F, bench G, libero L replacing E (P5).

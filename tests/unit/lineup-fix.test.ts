@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { courtState } from '../../src/court';
+import { courtState } from '../../src/domain/lineup/court';
 import { fixOpponentLineup, fixOwnLineup } from '../../src/domain/match/lineupFix';
-import { historyLog } from '../../src/analysis';
-import { oppCourt } from '../../src/opp';
-import { legalOpponentSubs } from '../../src/opponentRoster';
-import { legalSubsIn, returnFor, subsUsed } from '../../src/substitutions';
-import type { GameState, MatchEvent, OppAttackEvent, StatEvent } from '../../src/types';
+import { historyLog } from '../../src/application/analysis/analysis';
+import { oppCourt } from '../../src/domain/lineup/opponentCourt';
+import { legalOpponentSubs } from '../../src/domain/roster/opponentRoster';
+import { legalSubsIn, returnFor, subsUsed } from '../../src/domain/lineup/substitutions';
+import type { GameState } from '../../src/contracts/match';
+import type { MatchEvent, OppAttackEvent, StatEvent } from '../../src/contracts/events';
 import { makeGame, point } from '../fixtures/game';
 
 const now = { id: 'fix', timestamp: 5000 };
@@ -192,6 +193,17 @@ describe('fix a wrong opponent lineup', () => {
         libero: { mode: 'none', rec: '', def: '', replaces: [2, 5] },
       },
     },
+  });
+
+  it('does not infer a return obligation from partial or legacy opponent history', () => {
+    const state = opp([{ kind: 'oppSub', id: 's', set: 1, slot: 1, num: '12', role: 'OH', timestamp: 2000 }]);
+    const lineup = state.oppLineups![1];
+    const options = () => legalOpponentSubs(state, 1, oppCourt(state, 1), 1);
+    expect(options().returning).toBe('o2');
+    lineup.capture = { kind: 'current', afterEventId: null, at: 1000 };
+    expect(options()).toMatchObject({ returning: null, players: [{ number: '2' }] });
+    delete lineup.capture;
+    expect(options()).toMatchObject({ returning: null, players: [{ number: '2' }] });
   });
 
   it('hands place and actions to the right number', () => {

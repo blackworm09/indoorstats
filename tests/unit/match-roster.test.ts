@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { defaultLineup, emptyStartingLineup } from '../../src/court';
-import { correctRoster, hasMatch, removalProblem } from '../../src/matchRoster';
-import { activePlayers, validLineup, validateRoster } from '../../src/roster';
-import { GameState, Player } from '../../src/types';
-import { calculateStats } from '../../src/matchStats';
-import { legalSubsIn } from '../../src/substitutions';
-import { localDate, parseMatchDate, validMatchDate } from '../../src/matchDate';
+import { defaultLineup, emptyStartingLineup } from '../../src/domain/lineup/court';
+import { correctRoster, hasMatch, removalProblem } from '../../src/domain/roster/matchRoster';
+import { activePlayers, validLineup, validateRoster } from '../../src/domain/roster/roster';
+import { GameState } from '../../src/contracts/match';
+import { Player } from '../../src/contracts/lineup';
+import { calculateStats } from '../../src/domain/analysis/matchStats';
+import { legalSubsIn } from '../../src/domain/lineup/substitutions';
+import { localDate, parseMatchDate, validMatchDate } from '../../src/domain/match/matchDate';
 import { attack, makeGame } from '../fixtures/game';
 
 const player = (id: string, number: string, role: Player['role'] = 'outside'): Player => ({

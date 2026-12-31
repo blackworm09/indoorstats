@@ -1,12 +1,19 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import ReportView from '../../src/ReportView';
-import type { MatchEvent } from '../../src/types';
+import ReportView from '../../src/features/analysis/ReportView';
+import type { MatchEvent } from '../../src/contracts/events';
 import { expect, it } from 'vitest';
 import { withOccurrenceKeys } from '../../src/shared/ui/listKeys';
-import { attackBreakdown, historyLog, passRows, serveRows, setterRows, winLoss } from '../../src/analysis';
+import {
+  attackBreakdown,
+  historyLog,
+  passRows,
+  serveRows,
+  setterRows,
+  winLoss,
+} from '../../src/application/analysis/analysis';
 import { attack, makeGame, point } from '../fixtures/game';
-import { PlayerTable } from '../../src/QuickPlayerTable';
+import { PlayerTable } from '../../src/features/analysis/QuickPlayerTable';
 
 it('keeps duplicate identities distinct and preserves keys when unrelated items move or are inserted', () => {
   const first = { id: 'legacy', value: 'first' };

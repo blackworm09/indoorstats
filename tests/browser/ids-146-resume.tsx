@@ -2,7 +2,8 @@ import { createMatchHarness, seedMatch, memory, MATCH, result, visible, tick } f
 // IDS-146 RV-B02: real React mounts and navigation, isolated synthetic storage.
 // Run only on a dedicated local Vite origin, never on a production deployment.
 import { flushSync } from 'react-dom';
-import type { GameState, RallySelection, ResumeLocation } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
+import type { RallySelection, ResumeLocation } from '../../src/contracts/resume';
 import { makeGame, point } from '../fixtures/game';
 class AssertionFailure extends Error {}
 function expect(condition: unknown, message: string): asserts condition {

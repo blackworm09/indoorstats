@@ -1,8 +1,10 @@
-import { courtState } from '../../src/court';
+import { courtState } from '../../src/domain/lineup/court';
 import { freshRally, transitionRally, type RallyAction } from '../../src/domain/rally/rallyEngine';
-import { oppCourt } from '../../src/opp';
-import { currentSetNumber, isSetWon, pointWinner, scoreForSet } from '../../src/scoring';
-import type { AttackCode, GameState, OppLineup, Player, RallyStep, ScaleCode, TeamSide } from '../../src/types';
+import { oppCourt } from '../../src/domain/lineup/opponentCourt';
+import { currentSetNumber, isSetWon, pointWinner, scoreForSet } from '../../src/domain/match/scoring';
+import type { AttackCode, RallyStep, ScaleCode } from '../../src/contracts/events';
+import type { GameState } from '../../src/contracts/match';
+import type { OppLineup, Player, TeamSide } from '../../src/contracts/lineup';
 
 const PLAYERS: [string, string, Player['role']][] = [
   ['1', 'Ada', 'setter'],

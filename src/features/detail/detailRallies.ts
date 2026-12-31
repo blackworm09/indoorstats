@@ -1,8 +1,10 @@
 import { serverAt } from '../../domain/analysis/opponentReport';
-import { pointDistribution } from '../../pointDistribution';
-import { analysisScore, analysisSets } from '../../quickAnalysis';
-import { applyScoreEvent } from '../../scoring';
-import type { GameState, MatchEvent, TeamSide } from '../../types';
+import { pointDistribution } from '../../domain/analysis/pointDistribution';
+import { analysisScore, analysisSets } from '../../domain/analysis/quickAnalysis';
+import { applyScoreEvent } from '../../domain/match/scoring';
+import type { GameState } from '../../contracts/match';
+import type { MatchEvent } from '../../contracts/events';
+import type { TeamSide } from '../../contracts/lineup';
 
 const ENDS = ['kill', 'err', 'blk'];
 

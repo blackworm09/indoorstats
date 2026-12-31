@@ -1,11 +1,11 @@
 import { labeledButton } from '../../shared/ui/buttonStyles';
 import { headerFrame, scrollContent, contentPadding } from '../../shared/ui/layoutStyles';
 import { useEffect, useMemo, useRef } from 'react';
-import { t } from '../../i18n';
-import { analysisScore } from '../../quickAnalysis';
-import { SetupLink } from '../../SetupActionBar';
+import { t } from '../../shared/i18n/i18n';
+import { analysisScore } from '../../domain/analysis/quickAnalysis';
+import { SetupLink } from '../../shared/ui/SetupActionBar';
 import { BackButton } from '../../shared/ui/BackButton';
-import type { GameState } from '../../types';
+import type { GameState } from '../../contracts/match';
 import type { DetailTarget, OpenDetail } from '../detail/detailTarget';
 import { AnalysisBlock } from './AnalysisBlock';
 import { pauseBlocks, type PauseKind } from './pauseBlocks';

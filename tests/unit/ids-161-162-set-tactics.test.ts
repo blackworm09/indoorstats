@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { attackBreakdown, passRows, serveRows, setterRows, winLoss } from '../../src/analysis';
+import { attackBreakdown, passRows, serveRows, setterRows, winLoss } from '../../src/application/analysis/analysis';
 import {
   observeOpponentRotation,
   toggleOpponentDoubleSwitch,
   undo,
   commitRally,
 } from '../../src/domain/match/matchEngine';
-import { confirmOpponentStart } from '../../src/matchPreparation';
-import { hasMatchShape } from '../../src/matchShape';
-import { lightRoles, lightRotationTrack, opponentStartRotation } from '../../src/opponentRotation';
-import { quickPoints } from '../../src/quickAnalysis';
-import { inOwnRotation, rotationMarks } from '../../src/ownRotationFilter';
-import type { GameState, MatchEvent, StatEvent, TeamSide } from '../../src/types';
+import { confirmOpponentStart } from '../../src/domain/match/setup';
+import { hasMatchShape } from '../../src/domain/match/matchShape';
+import { lightRoles, lightRotationTrack, opponentStartRotation } from '../../src/domain/lineup/opponentRotation';
+import { quickPoints } from '../../src/domain/analysis/quickAnalysis';
+import { inOwnRotation, rotationMarks } from '../../src/domain/analysis/ownRotationFilter';
+import type { GameState } from '../../src/contracts/match';
+import type { MatchEvent, StatEvent } from '../../src/contracts/events';
+import type { TeamSide } from '../../src/contracts/lineup';
 import { makeGame, point } from '../fixtures/game';
 
 // Synthetic data. Expected values are worked out by hand from the volleyball rules, not from the app.

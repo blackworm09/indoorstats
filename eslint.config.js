@@ -60,12 +60,12 @@ export default defineConfig(
   },
   {
     // The named scroll region must remain keyboard reachable.
-    files: ['src/QuickPlayerTable.tsx'],
+    files: ['src/features/analysis/QuickPlayerTable.tsx'],
     rules: { 'jsx-a11y-x/no-noninteractive-tabindex': ['error', { roles: ['region'] }] },
   },
   {
     // WebKit can drop the native list role when list styling is removed.
-    files: ['src/PointHistory.tsx'],
+    files: ['src/features/live/PointHistory.tsx'],
     rules: { 'jsx-a11y-x/no-redundant-roles': ['error', { ol: ['list'] }] },
   },
   {

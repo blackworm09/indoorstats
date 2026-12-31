@@ -1,5 +1,6 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import type { GameState, Team } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
+import type { Team } from '../../src/contracts/lineup';
 import { makeGame, point } from '../fixtures/game';
 
 export const test = base.extend<{ isolatedPage: Page }>({

@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { type AttackSort, sortAttackRows } from '../../attackReportSort';
+import { type AttackSort, sortAttackRows } from '../../application/analysis/attackReportSort';
 import type { Share } from '../../domain/analysis/firstBall';
-import { getLang, t } from '../../i18n';
+import { getLang, t } from '../../shared/i18n/i18n';
 import { formatPercent as pct } from '../../shared/ui/formatPercent';
-import type { TeamSide } from '../../types';
-import { lowSample } from '../analysis/quickData';
+import type { TeamSide } from '../../contracts/lineup';
+import { lowSample } from '../../domain/analysis/analysisRules';
 import type { DetailData } from './detailData';
 import { type Cell, type Column, DetailTable, PersonLabel, type Row, type Tone } from './DetailTable';
 

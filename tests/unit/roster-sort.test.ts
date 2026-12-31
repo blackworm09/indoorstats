@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Player } from '../../src/types';
-import { sortRosterRows } from '../../src/rosterSort';
-import { defaultLineup } from '../../src/court';
+import type { Player } from '../../src/contracts/lineup';
+import { sortRosterRows } from '../../src/features/roster/rosterSort';
+import { defaultLineup } from '../../src/domain/lineup/court';
 import { makeGame } from '../fixtures/game';
 
 function player(id: string, number: string): Player {

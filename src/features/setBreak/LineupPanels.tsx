@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
-import { t } from '../../i18n';
-import { LineupPlayerCard } from '../../LineupPlayerCard';
-import { suggestStartingRoles } from '../../lineupSuggestions';
-import { Keypad } from '../../OpponentEditorControls';
-import { opponentCourtRole } from '../../opponentRoster';
-import { compareJerseys } from '../../roster';
-import type { Player, TeamSide } from '../../types';
+import { t } from '../../shared/i18n/i18n';
+import { LineupPlayerCard } from '../lineup/LineupPlayerCard';
+import { suggestStartingRoles } from '../../domain/lineup/lineupSuggestions';
+import { Keypad } from '../lineup/OpponentEditorControls';
+import { opponentCourtRole } from '../../domain/roster/opponentRoster';
+import { compareJerseys } from '../../domain/roster/roster';
+import type { Player, TeamSide } from '../../contracts/lineup';
 import { labeledButton as control } from '../../shared/ui/buttonStyles';
 import { ACCENT } from './lineupStyles';
-import { toRole } from './opponents';
+import { toRole } from '../../domain/roster/knownOpponents';
 import { chooseMode, pickLibero, type Candidate, type Six } from './six';
 
 const byJersey = (a: Candidate, b: Candidate) => compareJerseys(a.number, b.number);

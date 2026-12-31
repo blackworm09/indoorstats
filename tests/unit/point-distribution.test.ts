@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pointDistribution } from '../../src/pointDistribution';
-import type { StatEvent } from '../../src/types';
+import { pointDistribution } from '../../src/domain/analysis/pointDistribution';
+import type { StatEvent } from '../../src/contracts/events';
 import { attack, makeGame, point } from '../fixtures/game';
 
 describe('shared point distribution (IDS-119 RV-B02)', () => {

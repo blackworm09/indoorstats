@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { pickPhaseLibero, nextLiberoPhase } from '../../src/liberoPhase';
-import { LineupSheet } from '../../src/Lineup';
-import { OppLineupSheet } from '../../src/OppViews';
-import { emptyOppLineup } from '../../src/opp';
-import { emptyStartingLineup } from '../../src/court';
-import type { Player } from '../../src/types';
+import { pickPhaseLibero, nextLiberoPhase } from '../../src/domain/lineup/liberoPhase';
+import { LineupSheet } from '../../src/features/lineup/Lineup';
+import { OppLineupSheet } from '../../src/features/lineup/OppViews';
+import { emptyOppLineup } from '../../src/domain/lineup/opponentCourt';
+import { emptyStartingLineup } from '../../src/domain/lineup/court';
+import type { Player } from '../../src/contracts/lineup';
 
 // IDS-146 UX-01–08: synthetic identities, no persisted or production data.
 describe('phase-first libero selection', () => {

@@ -1,0 +1,153 @@
+import { standardButton, tightButton, iconButton } from '../../shared/ui/buttonStyles';
+import { useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, GripVertical } from 'lucide-react';
+import { t } from '../../shared/i18n/i18n';
+
+type Preferences<Id extends string> = { order: readonly Id[]; wide: Partial<Record<Id, boolean>> };
+
+export function useAnalysisLayout<Id extends string>(
+  key: string,
+  defaultOrder: readonly Id[],
+  defaultWide: Partial<Record<Id, boolean>>,
+) {
+  const defaults: Preferences<Id> = { order: defaultOrder, wide: defaultWide };
+  const [saved, setSaved] = useState<Preferences<Id>>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || 'null');
+      if (Array.isArray(raw?.order)) {
+        const order = new Set<Id>(raw.order.filter((id: Id) => defaultOrder.includes(id)));
+        defaultOrder.forEach((id) => order.add(id));
+        const wide = { ...defaultWide };
+        defaultOrder.forEach((id) => {
+          if (typeof raw.wide?.[id] === 'boolean') wide[id] = raw.wide[id];
+        });
+        return { order: [...order], wide };
+      }
+    } catch {
+      /* Storage can be unavailable or invalid. */
+    }
+    return defaults;
+  });
+  const [editing, setEditing] = useState(false);
+  const [dragId, setDragId] = useState<Id | null>(null);
+  const [overId, setOverId] = useState<Id | null>(null);
+
+  const save = (next: Preferences<Id>) => {
+    setSaved(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* Session state remains usable. */
+    }
+  };
+  const finishDrag = () => {
+    setDragId(null);
+    setOverId(null);
+  };
+  const move = (id: Id, to: number) => {
+    const order = saved.order.filter((item) => item !== id);
+    order.splice(Math.max(0, Math.min(order.length, to)), 0, id);
+    save({ ...saved, order });
+  };
+  return {
+    ...saved,
+    editing,
+    dragId,
+    overId,
+    setDragId,
+    setOverId,
+    finishDrag,
+    move,
+    isDefault: defaultOrder.every((id, i) => saved.order[i] === id && !!saved.wide[id] === !!defaultWide[id]),
+    toggle: () => {
+      setEditing((value) => !value);
+      finishDrag();
+    },
+    reset: () => {
+      save(defaults);
+      finishDrag();
+    },
+    resize: (id: Id) => save({ ...saved, wide: { ...saved.wide, [id]: !saved.wide[id] } }),
+  };
+}
+
+type Layout<Id extends string> = ReturnType<typeof useAnalysisLayout<Id>>;
+
+export function LayoutControls({ layout }: { layout: Pick<Layout<string>, 'editing' | 'reset' | 'toggle'> }) {
+  return (
+    <>
+      {layout.editing && (
+        <button onClick={layout.reset} className={`${standardButton} text-mute`}>
+          {t('Reset')}
+        </button>
+      )}
+      <button
+        onClick={layout.toggle}
+        data-layout-edit
+        className={`${standardButton} mr-2 ${layout.editing ? 'bg-ink text-background' : 'text-ink'}`}
+      >
+        {layout.editing ? t('Done') : t('Edit layout')}
+      </button>
+    </>
+  );
+}
+
+export function LayoutSlot<Id extends string>({
+  id,
+  index,
+  layout,
+  children,
+}: {
+  id: Id;
+  index: number;
+  layout: Layout<Id>;
+  children: ReactNode;
+}) {
+  const wide = !!layout.wide[id];
+  const over = layout.overId === id && layout.dragId !== null && layout.dragId !== id;
+  const detailClasses = `self-start ${wide ? 'lg:col-span-2' : ''} ${layout.editing ? `flex flex-col gap-3 rounded-xl p-3 cursor-grab outline-offset-0 ${over ? 'outline outline-2 outline-ink' : 'outline-dashed outline-1 outline-[#4A515C]'}` : ''}`;
+  return (
+    <div
+      data-card={id}
+      draggable={layout.editing}
+      onDragStart={(e) => {
+        if (!layout.editing) return;
+        try {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', id);
+        } catch {
+          /* Buttons also allow moving. */
+        }
+        layout.setDragId(id);
+      }}
+      onDragOver={(e) => {
+        if (!layout.dragId) return;
+        e.preventDefault();
+        if (layout.overId !== id) layout.setOverId(id);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (layout.dragId && layout.dragId !== id) layout.move(layout.dragId, index);
+        layout.finishDrag();
+      }}
+      onDragEnd={layout.finishDrag}
+      className={`relative min-w-0 ${detailClasses} ${layout.dragId === id ? 'opacity-35' : ''}`}
+    >
+      {children}
+      {layout.editing && (
+        <div className="order-first self-end max-w-full flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-background/95 border border-line-strong">
+          <GripVertical className="size-5 text-mute mx-1" aria-hidden="true" />
+          <button onClick={() => layout.move(id, index - 1)} aria-label={t('Move earlier')} className={iconButton}>
+            <ArrowLeft className="size-5" />
+          </button>
+          <button onClick={() => layout.move(id, index + 1)} aria-label={t('Move later')} className={iconButton}>
+            <ArrowRight className="size-5" />
+          </button>
+          <button onClick={() => layout.resize(id)} data-resize={id} className={`${tightButton} px-3`}>
+            {wide ? t('Narrow') : t('Wide')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

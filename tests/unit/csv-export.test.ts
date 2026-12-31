@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getLang, setLang, t, type Lang } from '../../src/i18n';
-import { attackByPhase, historyLog, passRows, serveRows } from '../../src/analysis';
+import { getLang, setLang, t, type Lang } from '../../src/shared/i18n/i18n';
+import { attackByPhase, historyLog, passRows, serveRows } from '../../src/application/analysis/analysis';
 import { createMatchCsv } from '../../src/features/export/matchCsv';
 import { deliverCsv } from '../../src/infrastructure/export/browserCsv';
-import { formatMatchDate } from '../../src/matchDate';
-import type { GameState, MatchEvent } from '../../src/types';
+import { formatMatchDate } from '../../src/domain/match/matchDate';
+import type { GameState } from '../../src/contracts/match';
+import type { MatchEvent } from '../../src/contracts/events';
 import { attack, makeGame, point } from '../fixtures/game';
 
 const now = new Date('2026-03-08T23:59:58Z');

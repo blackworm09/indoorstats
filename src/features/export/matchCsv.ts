@@ -1,8 +1,21 @@
-import { attackByRotation, winLoss, type LogEntry, type PhaseRow, type ScaleRow } from '../../analysis';
-import { oppEfficiency, OPP_CATS, oppDistribution, oppPassRows, type OppPhase } from '../../opp';
-import { ROLE_LABEL, type GameState } from '../../types';
-import { calculateStats, rotationTable, statsByPosition } from '../../matchStats';
-import { formatValue, playerLabel } from '../../utils';
+import {
+  attackByRotation,
+  winLoss,
+  type LogEntry,
+  type PhaseRow,
+  type ScaleRow,
+} from '../../application/analysis/analysis';
+import {
+  oppEfficiency,
+  OPP_CATS,
+  oppDistribution,
+  oppPassRows,
+  type OppPhase,
+} from '../../domain/lineup/opponentCourt';
+import { ROLE_LABEL } from '../../contracts/lineup';
+import { type GameState } from '../../contracts/match';
+import { calculateStats, rotationTable, statsByPosition } from '../../domain/analysis/matchStats';
+import { formatValue, playerLabel } from '../../shared/formatting/playerStats';
 import { csvRow, csvText, csvValue } from './csvCell';
 
 type MatchCsvContext = {

@@ -1,13 +1,14 @@
 ﻿import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
-import { courtState } from '../../src/court';
+import { courtState } from '../../src/domain/lineup/court';
 import { commitRally, redoCandidate, undo } from '../../src/domain/match/matchEngine';
 import { freshRally, transitionRally } from '../../src/domain/rally/rallyEngine';
-import { calculateStats } from '../../src/matchStats';
-import { oppCourt } from '../../src/opp';
-import { isSetWon, scoreForSet } from '../../src/scoring';
-import { openLocalData } from '../../src/storage';
-import type { AttackCode, TeamSide } from '../../src/types';
+import { calculateStats } from '../../src/domain/analysis/matchStats';
+import { oppCourt } from '../../src/domain/lineup/opponentCourt';
+import { isSetWon, scoreForSet } from '../../src/domain/match/scoring';
+import { openLocalData } from '../../src/infrastructure/persistence/storage';
+import type { AttackCode } from '../../src/contracts/events';
+import type { TeamSide } from '../../src/contracts/lineup';
 import { attack, makeGame, point } from '../fixtures/game';
 
 const options = {

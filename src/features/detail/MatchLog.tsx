@@ -1,6 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
-import type { LogEntry } from '../../analysis';
-import { t } from '../../i18n';
+import type { LogEntry } from '../../application/analysis/analysis';
+import { t } from '../../shared/i18n/i18n';
 import { withOccurrenceKeys } from '../../shared/ui/listKeys';
 
 const DOT = { own: 'bg-primary', opponent: 'bg-secondary', none: 'bg-transparent' } as const;

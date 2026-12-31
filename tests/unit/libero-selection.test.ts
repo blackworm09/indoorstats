@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Player, Role, SetLineup } from '../../src/types';
+import type { Player, Role, SetLineup } from '../../src/contracts/lineup';
 import {
   hasCustomLiberoReplaces,
   reconcileLiberoReplaces,
   toggleLiberoReplaceByRow,
   toggleReplacedSlotByRow,
-} from '../../src/liberoSelection';
+} from '../../src/domain/lineup/liberoSelection';
 
 const player = (id: string, role: Role): Player => ({ id, name: id, number: '', role });
 const players = [

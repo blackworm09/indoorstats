@@ -1,10 +1,11 @@
 import { createElement, type SetStateAction } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { useLiveMatchActions } from '../../src/useLiveMatchActions';
-import { courtState } from '../../src/court';
-import { scoreForSet } from '../../src/scoring';
-import type { GameState, PendingRally } from '../../src/types';
+import { useLiveMatchActions } from '../../src/application/match/useLiveMatchActions';
+import { courtState } from '../../src/domain/lineup/court';
+import { scoreForSet } from '../../src/domain/match/scoring';
+import type { GameState } from '../../src/contracts/match';
+import type { PendingRally } from '../../src/contracts/events';
 import { makeGame, point } from '../fixtures/game';
 
 function renderActions(state: GameState) {

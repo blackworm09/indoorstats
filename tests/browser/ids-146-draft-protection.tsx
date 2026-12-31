@@ -1,4 +1,3 @@
-import { flushSync } from 'react-dom';
 import {
   MATCH,
   memory,
@@ -30,10 +29,10 @@ async function main() {
     resumeLocation,
     checkReview,
     check,
-    rosterDialog,
-    rosterHome,
-    openRoster,
-    leaveRoster,
+
+    confirmButton,
+    noTeamInAnalysis,
+
     requireCleanLive,
     changeOpponent,
     resumeArchive,
@@ -57,12 +56,12 @@ async function main() {
     }
 
     for (const lang of ['en', 'de'] as const) {
-      await check(`${lang} saved roster -> Analysis -> Team -> Home`, true, async () => {
+      await check(`${lang} saved roster -> Analysis -> Home and archive`, true, async () => {
         const { before, snapshot } = await seedPausedRoster(lang);
 
         await openSavedAnalysis();
-        await openRoster();
-        await leaveRoster();
+        noTeamInAnalysis();
+        await analysisHome();
 
         assertPreserved(snapshot);
         checkReview(analysis('quick', null));
@@ -80,16 +79,15 @@ async function main() {
         sameCanonical(before);
       });
 
-      await check(`${lang} saved roster -> Analysis -> Team -> Done`, true, async () => {
+      await check(`${lang} saved roster stays unchanged during review`, true, async () => {
         const { before, snapshot } = await seedPausedRoster(lang);
 
         await openSavedAnalysis();
-        await openRoster();
+        noTeamInAnalysis();
 
         const original = memory.get(MATCH);
 
-        await closeRoster();
-
+        await tick();
         assertPreserved(snapshot);
 
         expect(memory.get(MATCH) === original, 'Read-only close wrote match data');
@@ -104,7 +102,7 @@ async function main() {
         sameCanonical(before);
       });
 
-      await check(`${lang} other editor and selection survive Team Home`, true, async () => {
+      await check(`${lang} other editor and selection survive analysis Home`, true, async () => {
         const before = otherEditorState();
 
         await start(lang, before);
@@ -113,8 +111,8 @@ async function main() {
         expect(snapshot?.page === 'live' && snapshot.editor?.kind === 'own', 'Own editor fixture missing');
 
         await openSavedAnalysis();
-        await openRoster();
-        await leaveRoster();
+        noTeamInAnalysis();
+        await analysisHome();
 
         assertPreserved(snapshot);
         checkReview(analysis('quick', null));
@@ -132,23 +130,15 @@ async function main() {
         const { before, snapshot } = await seedPausedRoster(lang);
 
         await openSavedAnalysis();
-        await openRoster();
+        noTeamInAnalysis();
 
         const original = memory.get(MATCH);
 
-        const plus = visible(rosterDialog + ' button[aria-label="+"]');
-        expect(plus instanceof HTMLButtonElement, 'Substitution control missing');
-
-        flushSync(() => plus.click());
+        expect(!visible('[data-roster-add]') && !visible('[data-setup-opp]'), 'Competing editor visible');
         await tick();
-
         assertPreserved(snapshot);
-
-        expect(plus.matches(':disabled'), 'Competing input is not protected');
-
         expect(memory.get(MATCH) === original, 'Competing autosave modified stored match');
-
-        await leaveRoster();
+        await analysisHome();
         assertPreserved(snapshot);
 
         await resume();
@@ -162,23 +152,23 @@ async function main() {
         const { before, snapshot } = await seedPausedRoster(lang);
 
         await openSavedAnalysis();
-        await openRoster();
+        noTeamInAnalysis();
 
         const original = memory.get(MATCH);
 
         try {
           setFailWrites(true);
 
-          click(rosterHome);
+          click('[data-nav="home"]');
           await tick();
 
           expect(memory.get(MATCH) === original, 'Failed pause modified storage');
           expect(!visible('[data-home]'), 'Failed pause navigated Home');
-          expect(visible(rosterDialog), 'Failed pause removed editor');
+          noTeamInAnalysis();
 
           setFailWrites(false);
 
-          click('[aria-labelledby="app-confirm-message"] button:last-child');
+          click(confirmButton);
           await tick();
           await settle();
 
@@ -197,7 +187,7 @@ async function main() {
         sameCanonical(before);
       });
 
-      await check(`${lang} saved rally editor survives Team Home`, true, async () => {
+      await check(`${lang} saved rally editor survives analysis Home`, true, async () => {
         const before = withResume(running(), {
           page: 'live',
           selection: {
@@ -217,25 +207,23 @@ async function main() {
         );
 
         await openSavedAnalysis();
-        await openRoster();
-        await leaveRoster();
+        noTeamInAnalysis();
+        await analysisHome();
 
         assertPreserved(snapshot);
         checkReview(analysis('quick', null));
         sameCanonical(before);
       });
 
-      await check(`${lang} CONTROL clean explicit analysis -> Team -> Live`, false, async () => {
+      await check(`${lang} CONTROL clean explicit analysis -> Home -> Live`, false, async () => {
         const before = running();
 
         await start(lang, before);
         await openSavedAnalysis();
-        await openRoster();
+        noTeamInAnalysis();
 
-        const plus = visible(rosterDialog + ' button[aria-label="+"]');
-        expect(plus instanceof HTMLButtonElement && !plus.matches(':disabled'), 'Clean roster incorrectly protected');
-
-        await leaveRoster();
+        expect(visible('[data-nav="track"]'), 'Live return missing');
+        await analysisHome();
         await resume();
 
         requireCleanLive();
@@ -306,7 +294,7 @@ async function main() {
       await check(`${lang} CONTROL stale storage remains protected`, false, async () => {
         await seedPausedRoster(lang);
         await openSavedAnalysis();
-        await openRoster();
+        noTeamInAnalysis();
 
         const external = JSON.stringify({
           ...stored(),
@@ -315,15 +303,15 @@ async function main() {
 
         memory.set(MATCH, external);
 
-        click(rosterHome);
+        click('[data-nav="home"]');
         await tick();
 
         expect(memory.get(MATCH) === external, 'Stale pause overwrote external update');
         expect(!visible('[data-home]'), 'Stale pause navigated Home');
-        expect(visible(rosterDialog), 'Stale pause removed editor');
+        noTeamInAnalysis();
       });
 
-      await check(`${lang} CONTROL other editor survives Team Done`, false, async () => {
+      await check(`${lang} CONTROL other editor survives direct return to Live`, false, async () => {
         const before = otherEditorState();
 
         await start(lang, before);
@@ -332,17 +320,9 @@ async function main() {
         expect(snapshot, 'Other editor fixture missing');
 
         await openSavedAnalysis();
-        await openRoster();
-
-        await closeRoster();
-
+        noTeamInAnalysis();
         assertPreserved(snapshot);
-
-        await analysisHome();
-        assertPreserved(snapshot);
-
-        await resume();
-
+        await resume('[data-nav="track"]');
         requireLive();
         expect(visible('[data-own-lineup]'), 'Other editor no longer restored');
 

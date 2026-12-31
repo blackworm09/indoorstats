@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react';
-import PointsDistribution from '../../PointsDistribution';
-import { PlayerTable } from '../../QuickPlayerTable';
-import type { GameState, TeamSide } from '../../types';
+import PointsDistribution from './PointsDistribution';
+import { PlayerTable } from './QuickPlayerTable';
+import type { GameState } from '../../contracts/match';
+import type { TeamSide } from '../../contracts/lineup';
 import { detailTarget, type OpenDetail } from '../detail/detailTarget';
 import {
   Block,

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useRosterSort } from '../../src/rosterSort';
+import { useRosterSort } from '../../src/features/roster/rosterSort';
 
 const hooks = vi.hoisted(() => ({
   effects: [] as Array<() => void | (() => void)>,

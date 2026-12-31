@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { opponentAttackRows, opponentRotationRows, opponentServeRows } from '../../domain/analysis/opponentReport';
-import { t } from '../../i18n';
-import { oppPassRows } from '../../opp';
-import { compareJerseys } from '../../roster';
-import { SetChips } from '../../SetTactics';
+import { t } from '../../shared/i18n/i18n';
+import { oppPassRows } from '../../domain/lineup/opponentCourt';
+import { compareJerseys } from '../../domain/roster/roster';
+import { SetChips } from './SetTactics';
 import { formatPercent as pct } from '../../shared/ui/formatPercent';
-import type { GameState } from '../../types';
+import type { GameState } from '../../contracts/match';
 import { NumberTable } from '../analysis/AnalysisBlocks';
-import { catRole } from '../analysis/quickData';
+import { catRole } from '../../domain/analysis/analysisRules';
 
 const share = (part: number, total: number) => (total ? part / total : null);
 

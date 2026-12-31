@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ScaleCode, StatEvent } from '../../src/types';
+import type { ScaleCode, StatEvent } from '../../src/contracts/events';
 import {
   oppCourt,
   oppPassAttribution,
@@ -8,7 +8,7 @@ import {
   oppReceptionStepKey,
   reconcileOppPick,
   type OppPick,
-} from '../../src/opp';
+} from '../../src/domain/lineup/opponentCourt';
 import { makeGame } from '../fixtures/game';
 
 function setup() {

@@ -1,24 +1,25 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { MatchFields } from '../../src/MatchFields';
-import { Setup } from '../../src/Setup';
-import { LiveMatchEditor } from '../../src/LiveMatchEditor';
-import { LineupPlayerCard } from '../../src/LineupPlayerCard';
-import { LineupSheet } from '../../src/Lineup';
-import { emptyStartingLineup } from '../../src/court';
-import { emptyOppLineup, emptyOppLibero } from '../../src/opp';
-import { OppLineupSheet } from '../../src/OppViews';
+import { MatchFields } from '../../src/features/roster/MatchFields';
+import { Setup } from '../../src/features/setup/Setup';
+import { LiveMatchEditor } from '../../src/features/roster/LiveMatchEditor';
+import { LineupPlayerCard } from '../../src/features/lineup/LineupPlayerCard';
+import { LineupSheet } from '../../src/features/lineup/Lineup';
+import { emptyStartingLineup } from '../../src/domain/lineup/court';
+import { emptyOppLineup, emptyOppLibero } from '../../src/domain/lineup/opponentCourt';
+import { OppLineupSheet } from '../../src/features/lineup/OppViews';
 import {
   emptyOpponentDraft,
   newMatchOpponentDraft,
   OpponentMatchRoster,
   OpponentSetupFlow,
   selectedOpponentRoster,
-} from '../../src/OpponentRosterEditor';
-import { TeamManagement } from '../../src/TeamManagement';
-import { validOpponentRoster } from '../../src/opponentRoster';
-import type { OpponentSetupResume, SetupDraft, Team, Player } from '../../src/types';
+} from '../../src/features/roster/OpponentRosterEditor';
+import { TeamManagement } from '../../src/features/teams/TeamManagement';
+import { validOpponentRoster } from '../../src/domain/roster/opponentRoster';
+import type { OpponentSetupResume, SetupDraft } from '../../src/contracts/resume';
+import type { Team, Player } from '../../src/contracts/lineup';
 import { makeGame } from '../fixtures/game';
 
 const pool: Player[] = Array.from({ length: 18 }, (_, i) => ({

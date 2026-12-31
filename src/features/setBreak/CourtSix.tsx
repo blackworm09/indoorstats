@@ -1,7 +1,7 @@
 import { courtRow, tileBase, positionLabel } from '../../shared/ui/courtStyles';
 import type { ReactNode } from 'react';
-import { t } from '../../i18n';
-import { COURT_LAYOUT, type TeamSide } from '../../types';
+import { t } from '../../shared/i18n/i18n';
+import { COURT_LAYOUT, type TeamSide } from '../../contracts/lineup';
 import { ACCENT } from './lineupStyles';
 import type { Candidate, Six } from './six';
 

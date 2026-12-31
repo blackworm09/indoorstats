@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { GameState } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
 import { syntheticMatch } from '../fixtures/syntheticMatch';
 import { reachSetEnd, expect, openApp, resume, savedMatch, test } from './fixtures';
 

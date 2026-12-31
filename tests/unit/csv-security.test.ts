@@ -2,10 +2,10 @@
 // Expected cells are written out by hand and read back with an independent
 // RFC-4180-style parser, so the tests do not check the helpers against themselves.
 import { describe, expect, it } from 'vitest';
-import { historyLog } from '../../src/analysis';
+import { historyLog } from '../../src/application/analysis/analysis';
 import { createMatchCsv } from '../../src/features/export/matchCsv';
 import { CSV_TEXT_PREFIX, csvRow, csvText, csvValue } from '../../src/features/export/csvCell';
-import type { GameState } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
 import { attack, makeGame, point } from '../fixtures/game';
 
 /** Minimal independent CSV reader: quoted fields, doubled quotes, LF row ends. */

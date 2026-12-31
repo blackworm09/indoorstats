@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { calculateStats, countedSetIds } from '../../src/matchStats';
+import { calculateStats, countedSetIds } from '../../src/domain/analysis/matchStats';
 import { attack, attackSample, makeGame, point } from '../fixtures/game';
-import type { OppAttackEvent, StatEvent } from '../../src/types';
+import type { OppAttackEvent, StatEvent } from '../../src/contracts/events';
 
 // IDS-41 T04: 5 kills, 2 negative, 3 neutral attempts.
 describe('attack statistics', () => {
@@ -25,7 +25,7 @@ describe('attack statistics', () => {
     });
 
     try {
-      const { effOf } = await import('../../src/alerts');
+      const { effOf } = await import('../../src/application/analysis/alerts');
       const result = effOf(attackSample());
 
       expect(result.att).toBe(10);

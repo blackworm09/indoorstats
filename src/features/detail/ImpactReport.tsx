@@ -1,7 +1,7 @@
 import { metric, tableRow } from '../../shared/ui/statisticsStyles';
 import { TrendingDown, TrendingUp } from 'lucide-react';
-import type { impactReport, Rating } from '../../analysis';
-import { t } from '../../i18n';
+import type { impactReport, Rating } from '../../application/analysis/analysis';
+import { t } from '../../shared/i18n/i18n';
 import { InfoDot } from '../../shared/ui/InfoDot';
 import { type Cell, DetailTable } from './DetailTable';
 

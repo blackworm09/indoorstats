@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { courtState, pointLog } from '../../src/court';
-import { historyLog } from '../../src/analysis';
+import { courtState, pointLog } from '../../src/domain/lineup/court';
+import { historyLog } from '../../src/application/analysis/analysis';
 import { correctScore, redoCandidate, undo } from '../../src/domain/match/matchEngine';
-import { emptyOppLineup, oppCourt } from '../../src/opp';
-import { lightRotationTrack } from '../../src/opponentRotation';
-import { pointDistribution } from '../../src/pointDistribution';
-import { quickPoints } from '../../src/quickAnalysis';
-import { scoreForSet } from '../../src/scoring';
+import { emptyOppLineup, oppCourt } from '../../src/domain/lineup/opponentCourt';
+import { lightRotationTrack } from '../../src/domain/lineup/opponentRotation';
+import { pointDistribution } from '../../src/domain/analysis/pointDistribution';
+import { quickPoints } from '../../src/domain/analysis/quickAnalysis';
+import { scoreForSet } from '../../src/domain/match/scoring';
 import { makeGame, attack, point } from '../fixtures/game';
 
 const source = (id: string) => ({ id, timestamp: 2000 });

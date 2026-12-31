@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createRosterDraft, removeUnconfirmedRosterPlayer } from '../../src/rosterAutosave';
-import type { Player } from '../../src/types';
+import { createRosterDraft, removeUnconfirmedRosterPlayer } from '../../src/application/roster/rosterAutosave';
+import type { Player } from '../../src/contracts/lineup';
 import { makeGame } from '../fixtures/game';
 
 const added: Player = { id: 'draft-only', name: '', number: '', role: 'outside', slot: 7 };

@@ -1,21 +1,20 @@
-import { positionOf, type CourtState } from '../../court';
-import { catAt, oppPassAttribution, type OppCourt, type OppSelection } from '../../opp';
-import { setterFor } from '../../setterLineup';
+import { positionOf, type CourtState } from '../lineup/court';
+import { catAt, oppPassAttribution, type OppCourt, type OppSelection } from '../lineup/opponentCourt';
+import { setterFor } from '../lineup/setterLineup';
 import type {
   AttackCode,
-  GameState,
   MatchEvent,
   OppAttackEvent,
   PendingRally,
-  Player,
   PointReason,
   RallyStep,
   RatingCode,
   ScaleCode,
   Skill,
   StatEvent,
-  TeamSide,
-} from '../../types';
+} from '../../contracts/events';
+import type { GameState } from '../../contracts/match';
+import type { Player, TeamSide } from '../../contracts/lineup';
 import { gradeFor, THEIR_PASS_TO_SERVE } from '../ratings/ratings';
 
 type Fault = 'theirFault' | 'theirServiceError' | 'ourFault';
@@ -73,6 +72,14 @@ export function isEligible(step: RallyStep, player: Player, court: CourtState): 
     player.role !== 'libero' &&
     !(player.role === 'setter' && [5, 6, 1].includes(court.display.indexOf(player.id) + 1))
   );
+}
+
+// A kill awards the attacking side the point. A block or error awards it to the other side.
+// Keep event attribution separate: our attack is a stat, theirs ends in a point event.
+function attackWinner(code: AttackCode, attacking: TeamSide): TeamSide | null {
+  if (code === 'kill') return attacking;
+  if (code === 'err' || code === 'blk') return attacking === 'own' ? 'opponent' : 'own';
+  return null;
 }
 
 // R3a preserves the live event stream and the original snapshot used by Back.
@@ -185,7 +192,7 @@ export function transitionRally(
       // The setter gets an attempt on a teammate's attack and an assist on a kill.
       const setterId = setterFor(gameState, selected);
       const setterEvents = setterId ? [stat(setterId, 'set', code, null)] : [];
-      const point = code === 'kill' ? 'own' : code === 'err' || code === 'blk' ? 'opponent' : null;
+      const point = attackWinner(code, 'own');
       const events = [...setterEvents, { ...stat(selected, 'attack', code, point), ...laterBall(rally) }];
       const message = { kind: 'attack', code, playerId: selected, setterId } as const;
       if (point) return commit(events, message);
@@ -196,9 +203,11 @@ export function transitionRally(
       const event = opponent && oppAttackEv(rally, code, set, opponent, values);
       const events = event ? [event] : [];
       const message = { kind: 'oppAttack', code, number: event?.num ?? '' } as const;
-      if (code === 'err') return endWithPoint('own', 'opp_attack_error', events, message);
-      if (code === 'blk') return endWithPoint('own', 'opp_blocked', events, message);
-      if (code === 'kill') return endWithPoint('opponent', 'opp_attack_point', events, message);
+      const winner = attackWinner(code, 'opponent');
+      if (winner) {
+        const reason = code === 'kill' ? 'opp_attack_point' : code === 'blk' ? 'opp_blocked' : 'opp_attack_error';
+        return endWithPoint(winner, reason, events, message);
+      }
       return advance(code === 'rec' ? 'opp_attack' : 'our_attack', [...rally.actions, ...events], message);
     }
     case 'freeball':

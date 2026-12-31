@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courtState } from '../../src/court';
+import { courtState } from '../../src/domain/lineup/court';
 import {
   freshRally,
   isEligible,
@@ -7,8 +7,8 @@ import {
   type RallyAction,
   type RallyContext,
 } from '../../src/domain/rally/rallyEngine';
-import type { OppCourt } from '../../src/opp';
-import type { MatchEvent, PendingRally } from '../../src/types';
+import type { OppCourt } from '../../src/domain/lineup/opponentCourt';
+import type { MatchEvent, PendingRally } from '../../src/contracts/events';
 import { makeGame } from '../fixtures/game';
 
 const gameState = makeGame();

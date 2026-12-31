@@ -1,9 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
-import { OppLineupSheet } from '../../src/OppViews';
-import { emptyOppLineup } from '../../src/opp';
-import type { OpponentRosterPlayer } from '../../src/types';
+import { OppLineupSheet } from '../../src/features/lineup/OppViews';
+import { emptyOppLineup } from '../../src/domain/lineup/opponentCourt';
+import type { OpponentRosterPlayer } from '../../src/contracts/lineup';
 
 const roster: OpponentRosterPlayer[] = [{ id: 'synthetic-17', number: '17', name: '', role: 'setter' }];
 

@@ -1,14 +1,16 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { attackLayout } from '../../src/attackOrder';
-import { courtState } from '../../src/court';
+import { attackLayout } from '../../src/domain/rally/attackOrder';
+import { courtState } from '../../src/domain/lineup/court';
 import { freshRally } from '../../src/domain/rally/rallyEngine';
-import { OppCourtTiles } from '../../src/OpponentLiveViews';
-import type { OppCourt } from '../../src/opp';
-import { CourtBar, courtChipClass, courtTileClass, CourtTileText } from '../../src/LiveCourtParts';
-import RallyView from '../../src/RallyView';
-import type { GameState, RallyStep, Role, TeamSide } from '../../src/types';
+import { OppCourtTiles } from '../../src/features/live/OpponentLiveViews';
+import type { OppCourt } from '../../src/domain/lineup/opponentCourt';
+import { CourtBar, courtChipClass, courtTileClass, CourtTileText } from '../../src/features/live/LiveCourtParts';
+import RallyView from '../../src/features/live/RallyView';
+import type { GameState } from '../../src/contracts/match';
+import type { RallyStep } from '../../src/contracts/events';
+import type { Role, TeamSide } from '../../src/contracts/lineup';
 import { makeGame } from '../fixtures/game';
 
 // Expected pictures are written out by hand from IDS-132 (ATTACK-ORDER-R1 V1), not derived from the code.

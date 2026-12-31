@@ -1,5 +1,5 @@
-import { t } from '../../i18n';
-import { SetupActionBar, SetupLink } from '../../SetupActionBar';
+import { t } from '../../shared/i18n/i18n';
+import { SetupActionBar, SetupLink } from '../../shared/ui/SetupActionBar';
 import { labeledButton } from '../../shared/ui/buttonStyles';
 
 export type PreparationNavigation = {

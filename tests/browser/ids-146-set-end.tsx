@@ -17,7 +17,7 @@ import {
 } from './ids146ResumeHarness';
 // IDS-146 RV-B03: real React confirmation handlers with synthetic storage.
 import { flushSync } from 'react-dom';
-import type { GameState } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
 import { makeGame, pointsForSetScores, setsFromHistory } from '../fixtures/game';
 
 type Score = GameState['sets'];

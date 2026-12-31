@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courtState } from '../../src/court';
+import { courtState } from '../../src/domain/lineup/court';
 import {
   appendMatchEvent,
   applyOpponentEvent,
@@ -13,7 +13,9 @@ import {
   substitution,
   updatePending,
 } from '../../src/domain/match/matchEngine';
-import type { GameState, OppAttackEvent, OppSubEvent, PendingRally, Player, TimeoutEvent } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
+import type { OppAttackEvent, OppSubEvent, PendingRally, TimeoutEvent } from '../../src/contracts/events';
+import type { Player } from '../../src/contracts/lineup';
 import { attack, makeGame, point } from '../fixtures/game';
 
 // IDS-156: characterize the App transitions with explicit synthetic inputs.

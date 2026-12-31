@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { attackByPhase, setterRows } from '../../src/analysis';
+import { attackByPhase, setterRows } from '../../src/application/analysis/analysis';
 import {
   captureOpponentLineup,
   emptyOppLineup,
   oppCourt,
   opponentLineupForCapture,
   rewindOpponentCapture,
-} from '../../src/opp';
-import { pointDistribution } from '../../src/pointDistribution';
-import { analysisScore, quickPoints, rotationExtremes, type QuickRotation } from '../../src/quickAnalysis';
-import type { AttackCode, MatchEvent, OppLineup, OppRole, ScaleCode, StatEvent, TeamSide } from '../../src/types';
-import { calculateStats } from '../../src/matchStats';
+} from '../../src/domain/lineup/opponentCourt';
+import { pointDistribution } from '../../src/domain/analysis/pointDistribution';
+import {
+  analysisScore,
+  quickPoints,
+  rotationExtremes,
+  type QuickRotation,
+} from '../../src/domain/analysis/quickAnalysis';
+import type { AttackCode, MatchEvent, ScaleCode, StatEvent } from '../../src/contracts/events';
+import type { OppLineup, OppRole, TeamSide } from '../../src/contracts/lineup';
+import { calculateStats } from '../../src/domain/analysis/matchStats';
 import { attack, makeGame, point } from '../fixtures/game';
 
 const correction = (id: string, set: number, kind: 'rotate' | 'oppRotate', delta: number): MatchEvent => ({

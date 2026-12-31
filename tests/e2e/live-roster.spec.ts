@@ -1,5 +1,30 @@
 import { expect, openApp, resume, savedMatch, startedMatch, test } from './fixtures';
 
+for (const lang of ['en', 'de'] as const) {
+  test(`clean roster returns to live after Home and reload (${lang})`, async ({ isolatedPage: page }) => {
+    const state = startedMatch();
+    await openApp(page, state, lang);
+    await resume(page);
+    await page.locator('[data-open-team="own"]').click();
+    await page.locator('[data-live-team="own"] [data-team-roster]').click();
+    const roster = page.locator('[aria-labelledby="live-roster-title"]');
+    await roster.getByRole('button', { name: lang === 'en' ? 'Done' : 'Fertig', exact: true }).click();
+    await expect(roster).toBeHidden();
+    const sheet = page.locator('[data-live-team="own"]');
+    if (await sheet.isVisible())
+      await sheet.getByRole('button', { name: lang === 'en' ? 'Close' : 'Schließen' }).click();
+    await page.locator('[data-nav="home"]').click();
+    await expect(page.locator('[data-home]')).toBeVisible();
+    await page.reload();
+    await resume(page);
+    await expect(roster).toBeHidden();
+    const saved = await savedMatch(page);
+    expect(saved).toMatchObject({ players: state.players, events: state.events });
+    expect(saved.resume?.location).toMatchObject({ page: 'live' });
+    expect(saved.resume?.location).not.toHaveProperty('editor.kind', 'roster');
+  });
+}
+
 test('live roster editors show only roster fields and add players below the list', async ({ isolatedPage: page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const state = startedMatch();

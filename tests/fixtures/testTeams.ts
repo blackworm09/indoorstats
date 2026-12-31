@@ -1,5 +1,5 @@
-import { createTestTeams } from '../../src/testTeams';
-import type { Player } from '../../src/types';
+import { createTestTeams } from '../../src/infrastructure/persistence/testTeams';
+import type { Player } from '../../src/contracts/lineup';
 
 export function negativeTestRosters(): Record<string, Player[]> {
   const players = createTestTeams()[0].players;

@@ -1,8 +1,9 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { makeGame, point } from '../fixtures/game';
-import type { GameState, OppLineup } from '../../src/types';
-import '../../src/index.css';
+import type { GameState } from '../../src/contracts/match';
+import type { OppLineup } from '../../src/contracts/lineup';
+import '../../src/app/index.css';
 
 const mount = document.getElementById('mount')!;
 const result = document.getElementById('result')!;
@@ -82,9 +83,9 @@ async function main() {
   };
   Object.defineProperty(window, 'localStorage', { configurable: true, value: storage });
   const [{ default: App }, { openLocalData }, { setLang }] = await Promise.all([
-    import('../../src/App'),
-    import('../../src/storage'),
-    import('../../src/i18n'),
+    import('../../src/app/App'),
+    import('../../src/infrastructure/persistence/storage'),
+    import('../../src/shared/i18n/i18n'),
   ]);
   setLang('en');
   const roles = ['setter', 'outside', 'middle', 'opposite', 'outside', 'middle', 'outside', 'libero'] as const;

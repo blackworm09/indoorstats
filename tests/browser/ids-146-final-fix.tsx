@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom';
-import type { GameState } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
 import {
   MATCH,
   memory,
@@ -21,6 +21,104 @@ import {
 
 class FinalDefect extends Error {}
 
+// FINAL-FIX: assertions use synthetic confirmed values, not the save planner.
+function confirmedState(): GameState {
+  const base = running();
+  return {
+    ...base,
+    teamName: 'Synthetic team',
+    players: base.players.map((p, i) => ({ ...p, slot: i + 1 })),
+    activeRosterIds: base.players.map((p) => p.id),
+    templateLineup: base.lineups[1],
+    lastRally: null,
+    alertLog: [],
+  };
+}
+
+function sameConfirmed(before: GameState) {
+  const after = stored();
+  const fields: (keyof GameState)[] = [
+    'matchId',
+    'teamId',
+    'teamName',
+    'players',
+    'activeRosterIds',
+    'opponentName',
+    'matchDate',
+    'subLimit',
+    'autoScore',
+    'mode',
+    'events',
+    'sets',
+    'setHistory',
+    'lineups',
+    'templateLineup',
+    'pending',
+    'lastRally',
+    'oppScout',
+    'oppRoster',
+    'oppLineups',
+    'alertLog',
+  ];
+  for (const field of fields) equal(after[field], before[field], 'Confirmed field changed: ' + field);
+}
+
+function pausedQuick(before: GameState, fromAnalysis = false): GameState {
+  const selection = {
+    own: { key: 'standby-1-1-opp_serve-0-0', id: 'A' },
+    opponent: null,
+    editor: { kind: 'quick' as const, playerId: 'A' },
+  };
+  return withResume(
+    before,
+    fromAnalysis
+      ? { ...analysis('detail', 1), selection }
+      : { page: 'live', selection, analysis: analysis('detail', 1) },
+  );
+}
+
+function opponentFixture(kind: 'opponent-sub' | 'opponent-libero' | 'opponent-change') {
+  const base = confirmedState();
+  const roles = ['setter', 'outside', 'middle', 'opposite', 'outside', 'middle'] as const;
+  const lineup: NonNullable<GameState['oppLineups']>[number] = {
+    nums: ['1', '2', '3', '4', '5', '6'],
+    roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
+    libero: { mode: 'none', rec: '', def: '', replaces: [] },
+  };
+  const before: GameState = {
+    ...base,
+    oppScout: true,
+    oppLineups: { 1: lineup },
+    ...(kind === 'opponent-change'
+      ? {
+          oppRoster: roles.map((role, i) => ({
+            id: 'opp-' + i,
+            number: String(i + 1),
+            name: 'Synthetic opponent ' + i,
+            role,
+          })),
+        }
+      : {}),
+  };
+  const editor: import('../../src/contracts/resume').RallyEditor =
+    kind === 'opponent-sub'
+      ? { kind, slot: 0, number: '99', role: 'S' }
+      : kind === 'opponent-libero'
+        ? { kind, libero: lineup.libero, field: 'rec', number: '99' }
+        : { kind, target: 0, adding: { id: 'opp-draft', number: '', name: '', role: 'outside' } };
+  return {
+    before,
+    paused: withResume(before, {
+      page: 'live',
+      selection: {
+        own: { key: 'synthetic', id: 'A' },
+        opponent: null,
+        editor,
+      },
+    }),
+  };
+}
+
 async function main() {
   const harness = await createResumeHarness((error) => error instanceof FinalDefect);
   const {
@@ -35,58 +133,16 @@ async function main() {
     leaveRoster,
     requireCleanLive,
     requireDraft,
-    changeOpponent,
+    confirmButton,
     resumeArchive,
     openSavedAnalysis,
-    closeRoster,
+    noTeamInAnalysis,
     analysisHome,
     assertPreserved,
     requireRosterValue,
     seedPausedRoster,
   } = harness;
   try {
-    // FINAL-FIX: assertions use synthetic confirmed values, not the save planner.
-    function confirmedState(): GameState {
-      const base = running();
-      return {
-        ...base,
-        teamName: 'Synthetic team',
-        players: base.players.map((p, i) => ({ ...p, slot: i + 1 })),
-        activeRosterIds: base.players.map((p) => p.id),
-        templateLineup: base.lineups[1],
-        lastRally: null,
-        alertLog: [],
-      };
-    }
-
-    function sameConfirmed(before: GameState) {
-      const after = stored();
-      const fields: (keyof GameState)[] = [
-        'matchId',
-        'teamId',
-        'teamName',
-        'players',
-        'activeRosterIds',
-        'opponentName',
-        'matchDate',
-        'subLimit',
-        'autoScore',
-        'mode',
-        'events',
-        'sets',
-        'setHistory',
-        'lineups',
-        'templateLineup',
-        'pending',
-        'lastRally',
-        'oppScout',
-        'oppRoster',
-        'oppLineups',
-        'alertLog',
-      ];
-      for (const field of fields) equal(after[field], before[field], 'Confirmed field changed: ' + field);
-    }
-
     function rowFor(id: string) {
       return rosterDialog + ' [data-roster-row="' + CSS.escape(id) + '"]';
     }
@@ -110,7 +166,7 @@ async function main() {
       expect(visible(decision('revert-inputs')), 'Missing targeted completion confirmation');
     }
     async function chooseDecision(kind: string, accept: boolean) {
-      click(decision(kind) + ' button:' + (accept ? 'last-child' : 'first-child'));
+      click(decision(kind) + ' [data-action-slot="' + (accept ? 'primary' : 'secondary') + '"] button');
       await tick();
       await settle();
     }
@@ -153,21 +209,14 @@ async function main() {
           'Confirmed identity exposed to draft removal: ' + p.id,
         );
     }
-    function quickClose(lang: 'en' | 'de') {
-      return 'div[class~="z-150"] button[aria-label="' + (lang === 'de' ? 'Schließen' : 'Close') + '"]';
-    }
-    function pausedQuick(before: GameState, fromAnalysis = false): GameState {
-      const selection = {
-        own: { key: 'standby-1-1-opp_serve-0-0', id: 'A' },
-        opponent: null,
-        editor: { kind: 'quick' as const, playerId: 'A' },
-      };
-      return withResume(
-        before,
-        fromAnalysis
-          ? { ...analysis('detail', 1), selection }
-          : { page: 'live', selection, analysis: analysis('detail', 1) },
-      );
+    function expectMigratedSelection() {
+      const closed = resumeLocation(stored());
+      expect(closed, 'Missing resume state');
+      expect(closed.page === 'live' || closed.page === 'analysis', 'Resume context lost on close');
+      expect(closed.selection, 'Missing rally selection after migration');
+      equal(closed.selection.own, { key: 'standby-1-1-opp_serve-0-0', id: 'A' }, 'Own selection changed on close');
+      equal(closed.selection.opponent, null, 'Opponent selection changed on close');
+      checkReview(analysis('detail', 1));
     }
     function savedRallyEditor() {
       const saved = resumeLocation(stored());
@@ -176,66 +225,27 @@ async function main() {
     function expectConsumed() {
       if (savedRallyEditor()) throw new FinalDefect('Explicitly closed rally editor is still persisted');
     }
-    async function closeQuick(lang: 'en' | 'de') {
-      click(quickClose(lang));
+    const subClose = '[data-opp-sub] button[aria-label]';
+    async function closeSub() {
+      click(subClose);
       await tick();
       await settle();
     }
     function expectEditableRoster() {
-      const plus = visible(rosterDialog + ' button[aria-label="+"]');
-      expect(plus instanceof HTMLButtonElement, 'Roster control missing');
-      expect(!plus.matches(':disabled'), 'A consumed editor still protects Team');
+      const add = visible(rosterDialog + ' [data-roster-add]');
+      expect(add instanceof HTMLButtonElement, 'Roster control missing');
+      expect(!add.matches(':disabled'), 'A consumed editor still protects Team');
     }
-    function opponentFixture(kind: 'opponent-sub' | 'opponent-libero' | 'opponent-change') {
-      const base = confirmedState();
-      const roles = ['setter', 'outside', 'middle', 'opposite', 'outside', 'middle'] as const;
-      const lineup: NonNullable<GameState['oppLineups']>[number] = {
-        nums: ['1', '2', '3', '4', '5', '6'],
-        roles: ['S', 'OH', 'MB', 'OPP', 'OH', 'MB'],
-        libero: { mode: 'none', rec: '', def: '', replaces: [] },
-      };
-      const before: GameState = {
-        ...base,
-        oppScout: true,
-        oppLineups: { 1: lineup },
-        ...(kind === 'opponent-change'
-          ? {
-              oppRoster: roles.map((role, i) => ({
-                id: 'opp-' + i,
-                number: String(i + 1),
-                name: 'Synthetic opponent ' + i,
-                role,
-              })),
-            }
-          : {}),
-      };
-      const editor: import('../../src/types').RallyEditor =
-        kind === 'opponent-sub'
-          ? { kind, slot: 0, number: '99', role: 'S' }
-          : kind === 'opponent-libero'
-            ? { kind, libero: lineup.libero, field: 'rec', number: '99' }
-            : { kind, target: 0, adding: { id: 'opp-draft', number: '', name: '', role: 'outside' } };
-      return {
-        before,
-        paused: withResume(before, {
-          page: 'live',
-          selection: {
-            own: { key: 'synthetic', id: 'A' },
-            opponent: null,
-            editor,
-          },
-        }),
-      };
-    }
-
     for (const lang of ['en', 'de'] as const) {
-      await check(`${lang} B08 deselected draft player -> Home/Reload/Archive -> Done`, true, async () => {
+      await check(`${lang} B08 deselected legacy draft -> Reload/Archive -> Done`, true, async () => {
         const before = confirmedState();
         await start(lang, before);
         await resume();
         await openRoster();
         const id = await addDraftPlayer(before, false);
-        await leaveRoster();
+        const player = { id, number: '', name: 'Draft player', role: 'outside' as const };
+        sameConfirmed(before);
+        await seedPausedRoster(lang, before, before.opponentName, [...before.players, player]);
         const saved = requireDraft();
         expect(
           saved.players.some((p) => p.id === id && p.number === '') && !saved.selected.includes(id),
@@ -248,7 +258,6 @@ async function main() {
         await expectRevertPrompt();
         await chooseDecision('revert-inputs', false);
         expect(visible(rowFor(id)), 'Cancel lost the draft row');
-        await leaveRoster();
         const archived = stored();
         await resumeArchive(lang, archived);
         expect(visible(rowFor(id)), 'Archived draft row not restored');
@@ -267,7 +276,7 @@ async function main() {
         } finally {
           setFailWrites(false);
         }
-        click('[aria-labelledby="app-confirm-message"] button:last-child');
+        click(confirmButton);
         await tick();
         rosterDone();
         await tick();
@@ -286,11 +295,7 @@ async function main() {
 
       await check(`${lang} B08 raw opponent whitespace can be consciously abandoned`, true, async () => {
         const before = confirmedState();
-        await start(lang, before);
-        await resume();
-        await openRoster();
-        changeOpponent(before.opponentName + ' ');
-        await leaveRoster();
+        await seedPausedRoster(lang, before, before.opponentName + ' ');
         equal(requireDraft().opponent, before.opponentName + ' ', 'Raw input was not paused');
         await reload();
         await resume();
@@ -342,7 +347,13 @@ async function main() {
         await resume();
         await openRoster();
         const id = await addDraftPlayer(before, true);
-        await leaveRoster();
+        await seedPausedRoster(
+          lang,
+          before,
+          before.opponentName,
+          [...before.players, { id, number: '', name: 'Draft player', role: 'outside' }],
+          [...before.players.map((p) => p.id), id],
+        );
         await resume();
         expect(requireDraft().selected.includes(id), 'Selected invalid draft lost');
         assertNoRemovalForConfirmed(before);
@@ -360,25 +371,15 @@ async function main() {
 
       for (const fromAnalysis of [false, true]) {
         await check(
-          `${lang} N03 close restored quick editor (${fromAnalysis ? 'analysis' : 'live'}) -> Team -> Home/Reload`,
+          `${lang} N03 migrate legacy quick editor (${fromAnalysis ? 'analysis' : 'live'}) -> Team -> Home/Reload`,
           true,
           async () => {
             const before = confirmedState();
             await start(lang, pausedQuick(before, fromAnalysis));
             await resume();
-            expect(visible(quickClose(lang)), 'Quick editor fixture did not restore');
-            await closeQuick(lang);
+            requireCleanLive();
             expectConsumed();
-            expect(!visible(quickClose(lang)), 'Closed quick editor still visible');
-            const closed = resumeLocation(stored());
-            expect(closed?.page === 'live' || closed?.page === 'analysis', 'Resume context lost on close');
-            equal(
-              closed.selection?.own,
-              { key: 'standby-1-1-opp_serve-0-0', id: 'A' },
-              'Own selection changed on close',
-            );
-            equal(closed.selection?.opponent, null, 'Opponent selection changed on close');
-            checkReview(analysis('detail', 1));
+            expectMigratedSelection();
             await openRoster();
             expectEditableRoster();
             assertNoRemovalForConfirmed(before);
@@ -386,7 +387,7 @@ async function main() {
             await reload();
             await resume();
             requireCleanLive();
-            expect(!visible(quickClose(lang)), 'Closed editor resurrected');
+            expectConsumed();
             checkReview(analysis('detail', 1));
             sameConfirmed(before);
           },
@@ -394,60 +395,61 @@ async function main() {
       }
 
       await check(`${lang} N03 quota close preserves actual editor and retry`, true, async () => {
-        const before = confirmedState();
-        await start(lang, pausedQuick(before));
+        const { before, paused } = opponentFixture('opponent-sub');
+        await start(lang, paused);
         await resume();
         const bytes = memory.get(MATCH);
         try {
           setFailWrites(true);
-          await closeQuick(lang);
-          if (!visible(quickClose(lang)) && savedRallyEditor()?.kind === 'quick')
-            throw new FinalDefect('Quick editor closed without consuming persisted draft');
-          expect(visible(quickClose(lang)), 'Editor not retained after failed close');
+          await closeSub();
+          expect(
+            visible(subClose) && savedRallyEditor()?.kind === 'opponent-sub',
+            'Saved substitution lost on failed dismissal',
+          );
           equal(memory.get(MATCH), bytes, 'Failed close changed confirmed storage');
         } finally {
           setFailWrites(false);
         }
-        click('[aria-labelledby="app-confirm-message"] button:last-child');
+        click(confirmButton);
         await tick();
-        await closeQuick(lang);
+        await closeSub();
         expectConsumed();
-        expect(!visible(quickClose(lang)), 'Close retry did not close quick editor');
+        expect(!visible(subClose), 'Close retry did not close substitution editor');
         await analysisHome();
         await reload();
         await resume();
         requireCleanLive();
-        expect(!visible(quickClose(lang)), 'Editor resurrected after successful retry');
+        expect(!visible(subClose), 'Editor resurrected after successful retry');
         sameConfirmed(before);
       });
 
       await check(`${lang} N03 stale close fails closed`, true, async () => {
-        const before = confirmedState();
-        await start(lang, pausedQuick(before));
+        await start(lang, opponentFixture('opponent-sub').paused);
         await resume();
         const external = JSON.stringify({ ...stored(), opponentName: 'Synthetic external change' });
         memory.set(MATCH, external);
-        await closeQuick(lang);
-        if (!visible(quickClose(lang))) throw new FinalDefect('Stale close dismissed a persisted editor');
+        await closeSub();
+        if (!visible(subClose)) throw new FinalDefect('Stale close dismissed a persisted editor');
         equal(memory.get(MATCH), external, 'Stale dismissal overwrote external storage');
       });
 
       for (const kind of ['opponent-sub', 'opponent-libero', 'opponent-change'] as const) {
-        await check(`${lang} N03 close restored ${kind} -> Team`, true, async () => {
+        await check(`${lang} N03 resolve restored ${kind} -> Team`, true, async () => {
           const { before, paused } = opponentFixture(kind);
           await start(lang, paused);
           await resume();
           const selector =
-            kind === 'opponent-change'
-              ? '[data-opp-roster-change] > div:first-child button:last-child'
-              : (kind === 'opponent-sub' ? '[data-opp-sub]' : '[data-opp-libero]') +
-                ' button[aria-label="' +
-                (lang === 'de' ? 'Schließen' : 'Close') +
-                '"]';
-          expect(visible(selector), 'Opponent editor fixture not restored: ' + kind);
-          click(selector);
-          await tick();
-          await settle();
+            kind === 'opponent-sub'
+              ? subClose
+              : kind === 'opponent-libero'
+                ? '[data-opp-libero] button[aria-label]'
+                : '[data-opp-roster-change]';
+          if (kind !== 'opponent-change') {
+            expect(visible(selector), 'Opponent editor fixture not restored: ' + kind);
+            click(selector);
+            await tick();
+            await settle();
+          }
           expectConsumed();
           expect(!visible(selector), 'Opponent editor still visible');
           await openRoster();
@@ -461,19 +463,22 @@ async function main() {
         });
       }
 
-      await check(`${lang} CONTROL actual quick pause is still resumable`, false, async () => {
+      await check(`${lang} CONTROL legacy quick survives failed migration and can resume again`, false, async () => {
         const before = confirmedState();
         await start(lang, pausedQuick(before));
-        await resume();
-        expect(visible(quickClose(lang)), 'Quick fixture missing');
-        click('div[class~="z-150"] [data-pause-home]');
-        await tick();
-        await settle();
-        expect(visible('[data-home]'), 'Quick Home failed');
-        expect(savedRallyEditor()?.kind === 'quick', 'Actual paused editor lost');
+        const bytes = memory.get(MATCH);
+        try {
+          setFailWrites(true);
+          await resume();
+          expect(savedRallyEditor()?.kind === 'quick', 'Legacy editor lost after failed write');
+          equal(memory.get(MATCH), bytes, 'Failed migration wrote storage');
+        } finally {
+          setFailWrites(false);
+        }
         await reload();
         await resume();
-        expect(visible(quickClose(lang)), 'Actual paused editor not restored');
+        requireCleanLive();
+        expectConsumed();
         sameConfirmed(before);
       });
 
@@ -497,12 +502,11 @@ async function main() {
       await check(`${lang} CONTROL competing stored roster remains protected`, false, async () => {
         const { snapshot } = await seedPausedRoster(lang);
         await openSavedAnalysis();
-        await openRoster();
-        await closeRoster();
-        assertPreserved(snapshot);
-        await analysisHome();
-        assertPreserved(snapshot);
+        noTeamInAnalysis();
+        await harness.resume('[data-nav="track"]');
+        requireRosterValue('');
         await reload();
+        assertPreserved(snapshot);
         await resume();
         requireRosterValue('');
       });

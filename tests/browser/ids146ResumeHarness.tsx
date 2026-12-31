@@ -2,7 +2,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { makeGame, point } from '../fixtures/game';
-import type { GameState, ResumeLocation, OwnLineupDraft, SavedMatch } from '../../src/types';
+import type { GameState, SavedMatch } from '../../src/contracts/match';
+import type { ResumeLocation, OwnLineupDraft } from '../../src/contracts/resume';
 
 export type Analysis = Extract<ResumeLocation, { page: 'analysis' }>;
 
@@ -229,7 +230,7 @@ export function createChecks(unmount: () => void, isExpectedRed: (error: unknown
 }
 
 export function seedMatch(
-  setLang: typeof import('../../src/i18n').setLang,
+  setLang: typeof import('../../src/shared/i18n/i18n').setLang,
   lang: 'de' | 'en',
   state: GameState,
   archives: SavedMatch[] = [],
@@ -241,8 +242,8 @@ export function seedMatch(
 
 export function renderMatch(
   render: (element: ReactNode) => void,
-  App: typeof import('../../src/App').default,
-  openLocalData: typeof import('../../src/storage').openLocalData,
+  App: typeof import('../../src/app/App').default,
+  openLocalData: typeof import('../../src/infrastructure/persistence/storage').openLocalData,
 ) {
   const local = openLocalData();
   expect(!local.invalid && local.isLifecycleCurrent(), 'Synthetic fixture rejected');
@@ -253,9 +254,9 @@ export async function createMatchHarness() {
   const harness = createBrowserHarness();
   try {
     const [{ default: App }, { openLocalData }, { setLang }] = await Promise.all([
-      import('../../src/App'),
-      import('../../src/storage'),
-      import('../../src/i18n'),
+      import('../../src/app/App'),
+      import('../../src/infrastructure/persistence/storage'),
+      import('../../src/shared/i18n/i18n'),
     ]);
     return { ...harness, App, openLocalData, setLang };
   } catch (error) {
@@ -267,7 +268,7 @@ export async function createMatchHarness() {
 export async function createResumeHarness(isExpectedRed: (error: unknown) => boolean) {
   const { render, unmount, dispose, App, openLocalData, setLang } = await createMatchHarness();
   try {
-    const { resumeLocation, analysisResumeLocation } = await import('../../src/resumeContext');
+    const { resumeLocation, analysisResumeLocation } = await import('../../src/application/resume/resumeContext');
 
     async function reload() {
       unmount();
@@ -301,19 +302,25 @@ export async function createResumeHarness(isExpectedRed: (error: unknown) => boo
     const { check, finish } = createChecks(unmount, isExpectedRed);
 
     const rosterDialog = '[aria-labelledby="live-roster-title"]';
-    const rosterHome = rosterDialog + ' [data-pause-home]';
-
+    const confirmButton = '[aria-labelledby="app-confirm-message"] [data-action-slot="primary"] button';
+    const teamSheet = '[data-live-team="own"]';
     async function openRoster() {
-      click('[data-nav="team"]');
+      click('[data-open-team="own"]');
+      await tick();
+      click(teamSheet + ' [data-team-roster]');
       await tick();
       expect(visible(rosterDialog), 'Own match roster missing');
+      expect(!visible(rosterDialog + ' [data-setup-opp]'), 'Match fields leaked into live roster');
     }
 
     async function leaveRoster() {
-      click(rosterHome);
-      await tick();
-      await settle();
-      expect(visible('[data-home]'), 'Home unavailable');
+      await closeRoster();
+      await analysisHome();
+    }
+
+    function noTeamInAnalysis() {
+      expect(visible('[data-nav="quick"][aria-current="page"]'), 'Quick analysis missing');
+      expect(!visible('[data-open-team]') && !visible(rosterDialog), 'Analysis exposed a competing roster');
     }
 
     function requireCleanLive() {
@@ -333,8 +340,11 @@ export async function createResumeHarness(isExpectedRed: (error: unknown) => boo
     }
 
     function changeOpponent(value: string) {
-      const input = visible(rosterDialog + ' [data-setup-opp]');
-      expect(input instanceof HTMLInputElement, 'Opponent field missing');
+      changeInput('[data-setup-opp]', value);
+    }
+    function changeInput(selector: string, value: string) {
+      const input = visible(rosterDialog + ' ' + selector);
+      expect(input instanceof HTMLInputElement, 'Roster input missing: ' + selector);
 
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
 
@@ -361,7 +371,7 @@ export async function createResumeHarness(isExpectedRed: (error: unknown) => boo
 
       click('[data-recent]:not([data-current]) [data-recent-resume]');
       await tick();
-      click('[aria-labelledby="app-confirm-message"] button:last-child');
+      click(confirmButton);
       await tick();
       await settle();
 
@@ -382,13 +392,22 @@ export async function createResumeHarness(isExpectedRed: (error: unknown) => boo
     }
 
     async function closeRoster() {
-      click(rosterDialog + ' footer button:last-child');
+      click(rosterDialog + ' footer [data-action-slot="primary"] button:last-child');
       await tick();
       await settle();
+      if (visible('[data-roster-decision="revert-inputs"]')) {
+        click('[data-roster-decision="revert-inputs"] [data-action-slot="primary"] button');
+        await tick();
+        await settle();
+      }
       expect(!visible(rosterDialog), 'Roster did not close');
     }
 
     async function analysisHome() {
+      if (visible(teamSheet)) {
+        click(teamSheet + ' [data-team-roster] + button[aria-label]');
+        await tick();
+      }
       click('[data-nav="home"]');
       await tick();
       await settle();
@@ -414,14 +433,16 @@ export async function createResumeHarness(isExpectedRed: (error: unknown) => boo
       equal(input.value, value, 'Roster input changed');
     }
 
-    async function seedPausedRoster(lang: 'en' | 'de') {
-      const before = running();
-
-      await start(lang, before);
-      await resume();
-      await openRoster();
-      changeOpponent('');
-      await leaveRoster();
+    // IDS-217: match fields only exist in previously saved Resume V1 drafts.
+    async function seedPausedRoster(
+      lang: 'en' | 'de',
+      before = running(),
+      opponent = '',
+      players = before.players,
+      selected = before.players.map((p) => p.id),
+    ) {
+      const draft = { players, selected, opponent, date: before.matchDate, subLimit: before.subLimit };
+      await start(lang, withResume(before, { page: 'live', editor: { kind: 'roster', draft } }));
 
       const snapshot = resumeLocation(stored());
 
@@ -430,7 +451,7 @@ export async function createResumeHarness(isExpectedRed: (error: unknown) => boo
         'Initial roster pause did not save its draft',
       );
 
-      equal(snapshot.editor.draft.opponent, '', 'Initial invalid input not preserved');
+      equal(snapshot.editor.draft.opponent, opponent, 'Initial invalid input not preserved');
 
       sameCanonical(before);
 
@@ -447,12 +468,14 @@ export async function createResumeHarness(isExpectedRed: (error: unknown) => boo
       check,
       finish,
       rosterDialog,
-      rosterHome,
+      confirmButton,
+      noTeamInAnalysis,
       openRoster,
       leaveRoster,
       requireCleanLive,
       requireDraft,
       changeOpponent,
+      changeInput,
       resumeArchive,
       openSavedAnalysis,
       closeRoster,

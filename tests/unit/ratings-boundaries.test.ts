@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gradeFor, THEIR_PASS_TO_SERVE } from '../../src/domain/ratings/ratings';
-import type { Grade, RatingCode } from '../../src/types';
+import type { Grade, RatingCode } from '../../src/contracts/events';
 
 // IDS-156 R1a: characterize the existing coarse grades across all rating codes.
 const grades: [code: RatingCode, serve: Grade, pass: Grade, attackOrSet: Grade][] = [

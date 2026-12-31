@@ -1,7 +1,8 @@
-import PointsDistribution from '../../PointsDistribution';
-import { pointDistribution } from '../../pointDistribution';
-import { t } from '../../i18n';
-import type { GameState, TeamSide } from '../../types';
+import PointsDistribution from '../analysis/PointsDistribution';
+import { pointDistribution } from '../../domain/analysis/pointDistribution';
+import { t } from '../../shared/i18n/i18n';
+import type { GameState } from '../../contracts/match';
+import type { TeamSide } from '../../contracts/lineup';
 import type { DetailData } from './detailData';
 import { setRows } from './detailRallies';
 import { type Cell, DetailTable } from './DetailTable';

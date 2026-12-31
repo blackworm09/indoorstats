@@ -1,6 +1,6 @@
 import { labeledButton } from './buttonStyles';
 import { ChevronLeft } from 'lucide-react';
-import { t } from '../../i18n';
+import { t } from '../i18n/i18n';
 
 /** Go back one screen. Workflows place this in the secondary slot, standalone views in the header. */
 export const BackButton = ({ onBack, target }: { target: string; onBack: () => void }) => (

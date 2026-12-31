@@ -1,8 +1,8 @@
 import { TeamSwitch } from '../../shared/ui/TeamSwitch';
 import { labeledButton } from '../../shared/ui/buttonStyles';
 import { X } from 'lucide-react';
-import { t } from '../../i18n';
-import type { TeamSide } from '../../types';
+import { t } from '../../shared/i18n/i18n';
+import type { TeamSide } from '../../contracts/lineup';
 import { POSITIONS, SECTIONS, type SectionId } from './detailTarget';
 
 const button = `${labeledButton} shrink-0 whitespace-nowrap`;

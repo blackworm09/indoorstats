@@ -1,4 +1,6 @@
-import type { GameState, MatchEvent, PointEvent, StatEvent, TeamSide, AttackCode } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
+import type { MatchEvent, PointEvent, StatEvent, AttackCode } from '../../src/contracts/events';
+import type { TeamSide } from '../../src/contracts/lineup';
 
 export function makeGame(events: MatchEvent[] = []): GameState {
   return {

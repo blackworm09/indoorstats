@@ -2,12 +2,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { it, expect } from 'vitest';
 import { makeGame, attack, point } from '../fixtures/game';
-import { ownLiberoTap, opponentLiberoTap } from '../../src/liberoPhase';
-import { isMatchDialogOpen, liveHeaderActions } from '../../src/App';
-import { attackTone } from '../../src/LiveScoutingSidebar';
-import { previewPosition, opponentErrorLabel } from '../../src/RallyView';
-import { eligibleCorrection, replacementSlot } from '../../src/LiveTeamSheet';
-import PointHistory from '../../src/PointHistory';
+import { ownLiberoTap, opponentLiberoTap } from '../../src/domain/lineup/liberoPhase';
+import { isMatchDialogOpen, liveHeaderActions } from '../../src/app/App';
+import { attackTone, Dots } from '../../src/features/live/LiveScoutingSidebar';
+import { previewPosition, opponentErrorLabel } from '../../src/features/live/RallyView';
+import { eligibleCorrection, replacementSlot } from '../../src/features/live/LiveTeamSheet';
+import PointHistory from '../../src/features/live/PointHistory';
 
 it('keeps header controls inactive behind dialogs or during preparation', () => {
   const state = {
@@ -99,6 +99,22 @@ it('shows the active libero in the rotation preview and targets the covered play
   expect(eligibleCorrection({ role: 'libero', number: '8' }, 'libero', used)).toBe(true);
   expect(eligibleCorrection({ role: 'setter', number: '4' }, 'libero', used, '4')).toBe(false);
   expect(eligibleCorrection({ role: 'outside', number: '3' }, 1, used)).toBe(true);
+});
+
+it('keeps form dot colors and the lighter neutral on the dark panel', () => {
+  const event = attack('play', 'play');
+  const html = renderToStaticMarkup(
+    createElement(Dots, {
+      list: [
+        event,
+        { ...event, id: 'pass', skill: 'pass', code: '+' },
+        { ...event, id: 'serve', skill: 'serve', code: '=' },
+        { ...event, id: 'legacy', skill: 'serve', code: undefined, grade: 'plus' },
+      ],
+    }),
+  );
+  expect(html).toContain('data-dots="neu,good,poor,top"');
+  for (const color of ['#4A515C', '#6EE7B7', '#9F1239', '#047857']) expect(html).toContain(`bg-[${color}]`);
 });
 
 it('keeps attack colors and history visibility for points and timeouts in both layouts', () => {

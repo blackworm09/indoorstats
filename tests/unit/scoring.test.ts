@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { getSetLimit, isSetWon, pointWinner, SETS_TO_WIN, scoreForSet, suggestedServer } from '../../src/scoring';
-import { courtState, pointLog } from '../../src/court';
-import { emptyOppLineup, oppCourt } from '../../src/opp';
-import { pointWinner as distributionPointWinner, terminalPoints } from '../../src/pointDistribution';
-import type { MatchEvent, TeamSide } from '../../src/types';
+import {
+  getSetLimit,
+  isSetWon,
+  pointWinner,
+  SETS_TO_WIN,
+  scoreForSet,
+  suggestedServer,
+} from '../../src/domain/match/scoring';
+import { courtState, pointLog } from '../../src/domain/lineup/court';
+import { emptyOppLineup, oppCourt } from '../../src/domain/lineup/opponentCourt';
+import { pointWinner as distributionPointWinner, terminalPoints } from '../../src/domain/analysis/pointDistribution';
+import type { MatchEvent } from '../../src/contracts/events';
+import type { TeamSide } from '../../src/contracts/lineup';
 import { attack, makeGame, point } from '../fixtures/game';
 
 // IDS-41 T01-T02: approved scoring rules.

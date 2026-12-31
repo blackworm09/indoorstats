@@ -5,7 +5,6 @@ import {
   visible,
   click,
   tick,
-  settle,
   analysis,
   running,
   stored,
@@ -26,12 +25,13 @@ async function main() {
     checkReview,
     check,
     rosterDialog,
-    rosterHome,
+    seedPausedRoster,
+    analysisHome,
     openRoster,
     leaveRoster,
     requireCleanLive,
     requireDraft,
-    changeOpponent,
+    changeInput,
     resumeArchive,
   } = harness;
   try {
@@ -54,29 +54,33 @@ async function main() {
         await resume();
         await openRoster();
 
-        click(rosterDialog + ' button[aria-label="+"]');
+        const input = '[data-roster-name]';
+        changeInput(input, 'Synthetic edit');
+        visible(rosterDialog + ' ' + input)?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
         await tick();
-
-        expect(stored().subLimit === before.subLimit + 1, 'Autosave failed');
+        expect(stored().players[0].name === 'Synthetic edit', 'Autosave failed');
 
         await leaveRoster();
         await reload();
         await resume();
 
         requireCleanLive();
-        expect(stored().subLimit === before.subLimit + 1, 'Confirmed change lost');
+        expect(stored().players[0].name === 'Synthetic edit', 'Confirmed change lost');
         sameCanonical(before);
       });
 
-      await check(`${lang} clean roster from analysis -> Live`, true, async () => {
+      await check(`${lang} Detail review -> Home -> Live`, true, async () => {
         const before = running();
         await start(lang, before);
         await resume();
 
         click('[data-nav="detail"]');
         await tick();
-        await openRoster();
-        await leaveRoster();
+        expect(
+          visible('[data-nav="detail"][aria-current="page"]') && !visible('[data-open-team]'),
+          'Detail navigation invalid',
+        );
+        await analysisHome();
         await resume();
 
         requireCleanLive();
@@ -99,14 +103,7 @@ async function main() {
       });
 
       await check(`${lang} CONTROL incomplete draft survives reload and archive`, false, async () => {
-        const before = running();
-        await start(lang, before);
-        await resume();
-        await openRoster();
-
-        changeOpponent('');
-        await leaveRoster();
-
+        const { before } = await seedPausedRoster(lang);
         expect(requireDraft().opponent === '', 'Incomplete opponent input lost');
         const paused = stored();
 
@@ -117,7 +114,6 @@ async function main() {
         expect(visible(rosterDialog), 'Draft editor not resumed');
         expect((visible(rosterDialog + ' [data-setup-opp]') as HTMLInputElement).value === '', 'Draft input lost');
 
-        await leaveRoster();
         await resumeArchive(lang, paused);
 
         expect(visible(rosterDialog), 'Archived draft not resumed');
@@ -130,34 +126,29 @@ async function main() {
         await start(lang, before);
         await resume();
         await openRoster();
-
-        changeOpponent('');
         const original = memory.get(MATCH);
-
+        const selector = '[data-roster-name]';
+        changeInput(selector, 'Retry player');
         try {
           setFailWrites(true);
-          click(rosterHome);
+          click(rosterDialog + ' footer [data-action-slot="primary"] button:last-child');
           await tick();
-
-          expect(memory.get(MATCH) === original, 'Failed pause changed storage');
-          expect(!visible('[data-home]'), 'Failed pause navigated Home');
-          expect(visible(rosterDialog), 'Editor lost on failure');
-
-          setFailWrites(false);
-          click('[aria-labelledby="app-confirm-message"] button:last-child');
-          await tick();
-          await settle();
-
-          expect(visible('[data-home]'), 'Retry did not reach Home');
-          expect(requireDraft().opponent === '', 'Retry lost draft');
-
-          await reload();
-          await resume();
-          expect(visible(rosterDialog), 'Retry draft missing');
+          expect(memory.get(MATCH) === original, 'Failed save changed storage');
+          expect(
+            (visible(rosterDialog + ' ' + selector) as HTMLInputElement)?.value === 'Retry player',
+            'Unsaved name lost',
+          );
         } finally {
           setFailWrites(false);
         }
-
+        click(rosterDialog + ' footer [data-action-slot="primary"] button:first-child:not(:last-child)');
+        await tick();
+        expect(stored().players[0].name === 'Retry player', 'Retry did not save roster');
+        await leaveRoster();
+        await reload();
+        await resume();
+        requireCleanLive();
+        expect(stored().players[0].name === 'Retry player', 'Retried change lost after reload');
         sameCanonical(before);
       });
 
@@ -172,12 +163,13 @@ async function main() {
         });
 
         memory.set(MATCH, external);
-        click(rosterHome);
+        changeInput('[data-roster-name]', 'Stale update');
+        click(rosterDialog + ' footer [data-action-slot="primary"] button:last-child');
         await tick();
 
         expect(memory.get(MATCH) === external, 'External update overwritten');
         expect(!visible('[data-home]'), 'Stale pause navigated Home');
-        expect(visible(rosterDialog), 'Stale editor lost');
+        expect(visible(rosterDialog), 'Stale save closed editor');
       });
     }
     harness.finish('MANUAL-B06.1', 14, 6, 8);

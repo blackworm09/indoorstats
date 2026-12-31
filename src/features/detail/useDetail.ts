@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { TeamSide } from '../../types';
+import type { TeamSide } from '../../contracts/lineup';
 import { type DetailTarget, isPosition, type SectionId } from './detailTarget';
 
 const OUTLINE_MS = 1600;

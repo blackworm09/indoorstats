@@ -1,8 +1,8 @@
 ﻿import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { makeGame, point } from '../fixtures/game';
-import type { GameState } from '../../src/types';
-import '../../src/index.css';
+import type { GameState } from '../../src/contracts/match';
+import '../../src/app/index.css';
 
 // IDS-146 B04 synthetic storage and opponent roster, with the B03 set-end path.
 const memory = new Map<string, string>();
@@ -63,9 +63,9 @@ async function main() {
   Object.defineProperty(window, 'localStorage', { configurable: true, value: storage });
   expect(window.localStorage === storage, 'Synthetic storage isolation failed');
   const [{ default: App }, { openLocalData }, { setLang }] = await Promise.all([
-    import('../../src/App'),
-    import('../../src/storage'),
-    import('../../src/i18n'),
+    import('../../src/app/App'),
+    import('../../src/infrastructure/persistence/storage'),
+    import('../../src/shared/i18n/i18n'),
   ]);
   setLang('en');
   const events = [

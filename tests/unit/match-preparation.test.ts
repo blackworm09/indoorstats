@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { GameState, OppLineup, SetLineup } from '../../src/types';
-import { openLocalData } from '../../src/storage';
+import type { GameState } from '../../src/contracts/match';
+import type { OppLineup, SetLineup } from '../../src/contracts/lineup';
+import { openLocalData } from '../../src/infrastructure/persistence/storage';
 import {
   initialPreparationStep,
   reconfirmPreparation,
@@ -12,8 +13,8 @@ import {
   canEditSetPreparation,
   confirmSetOwnPreparation,
   confirmSetOpponentPreparation,
-} from '../../src/matchPreparation';
-import { Home } from '../../src/Home';
+} from '../../src/domain/match/setup';
+import { Home } from '../../src/features/home/Home';
 import { FirstLineup } from '../../src/features/setBreak/FirstLineup';
 import { makeGame, point, attack } from '../fixtures/game';
 

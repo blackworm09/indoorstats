@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { courtState } from '../../src/court';
-import { emptyOppLineup } from '../../src/opp';
+import { courtState } from '../../src/domain/lineup/court';
+import { emptyOppLineup } from '../../src/domain/lineup/opponentCourt';
 import {
   correctScore,
   observeOpponentRotation,
@@ -10,13 +10,13 @@ import {
   applyOpponentEvent,
   updatePending,
 } from '../../src/domain/match/matchEngine';
-import { MatchHeader } from '../../src/MatchHeader';
-import RallyView from '../../src/RallyView';
-import { scoreForSet } from '../../src/scoring';
+import { MatchHeader } from '../../src/features/live/MatchHeader';
+import RallyView from '../../src/features/live/RallyView';
+import { scoreForSet } from '../../src/domain/match/scoring';
 import { makeGame } from '../fixtures/game';
-import type { GameState } from '../../src/types';
-import { setLang } from '../../src/i18n';
-import '../../src/index.css';
+import type { GameState } from '../../src/contracts/match';
+import { setLang } from '../../src/shared/i18n/i18n';
+import '../../src/app/index.css';
 
 const noop = () => {};
 let sequence = 0;

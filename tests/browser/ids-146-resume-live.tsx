@@ -1,5 +1,5 @@
 import { makeGame, pointsForSetScores } from '../fixtures/game';
-import type { GameState } from '../../src/types';
+import type { GameState } from '../../src/contracts/match';
 import {
   mount,
   red,

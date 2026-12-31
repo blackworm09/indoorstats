@@ -1,4 +1,4 @@
-import type { AttackCode, RatingCode, ScaleCode } from '../../types';
+import type { AttackCode, RatingCode, ScaleCode } from '../../contracts/events';
 
 // Colour = quality of the action being rated: dark red worst … dark green best
 export type Tone = 'poor' | 'rose' | 'low' | 'neu' | 'good' | 'mid' | 'top';
@@ -11,6 +11,10 @@ export const TONE_CLASS: Record<Tone, string> = {
   mid: 'bg-[#10B981] text-background',
   top: 'bg-[#047857] text-white',
 };
+// Neutral dots need more contrast on the dark scouting panel.
+export function dotClass(tone: Tone) {
+  return tone === 'neu' ? 'bg-[#4A515C]' : TONE_CLASS[tone];
+}
 // Only tappable buttons get a border (lighter shade of the fill).
 export const TONE_BORDER: Record<Tone, string> = {
   poor: 'border-2 border-[#C81E4E]',

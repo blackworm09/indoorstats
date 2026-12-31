@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { AttackCode, Grade, ScaleCode, StatEvent } from '../../src/types';
+import type { AttackCode, Grade, ScaleCode, StatEvent } from '../../src/contracts/events';
 import { attack, makeGame, point } from '../fixtures/game';
 
-let alerts: typeof import('../../src/alerts');
+let alerts: typeof import('../../src/application/analysis/alerts');
 
 beforeAll(async () => {
   vi.stubGlobal('localStorage', { getItem: () => null });
-  alerts = await import('../../src/alerts');
+  alerts = await import('../../src/application/analysis/alerts');
 });
 
 afterAll(() => vi.unstubAllGlobals());

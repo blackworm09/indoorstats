@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countRosterPlayers } from '../../src/roster';
+import { countRosterPlayers } from '../../src/domain/roster/roster';
 
 const empty = () => ({ name: '', number: '' });
 

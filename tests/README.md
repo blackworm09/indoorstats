@@ -11,6 +11,7 @@ The R5b2 regression baseline was validated with the existing Node.js 26.13.1, np
 | `npm test`                           | Run the configured Vitest suite once.                           |
 | `npm run test:coverage`              | Run the same suite once with V8 coverage and global thresholds. |
 | `npm run test:watch`                 | Run Vitest in watch mode.                                       |
+| `npm run test:resume`                | Run all 66 IDS-146 roster and resume cases in Chromium.         |
 | `npm run typecheck`                  | TypeScript check (`tsc --noEmit`).                              |
 | `npm run lint`                       | ESLint static checks (zero unsuppressed warnings or errors).    |
 | `npm run build`                      | Vite production build.                                          |
@@ -66,7 +67,7 @@ Fallow 3.59.1 is pinned as a local MIT-licensed dev dependency with platform-spe
 
 Run `npm run analyze` for the full dead-code, dependency, duplicate and complexity inventory. For CSS and Tailwind-token analysis run `npm run analyze -- health --css`. Full analyses can exit 1 because the inherited backlog is still present. JSON reports can be generated with `--format json --fail-on-issues`. Exit 2 indicates execution or configuration failure; other unusual exits also require investigation. No fix is applied.
 
-The PR gate runs `npm run analyze:ci` with the pull request base SHA from GitHub Actions and full Git history, comparing findings against that commit. Inherited findings are excluded, worsened complexity and counted new warnings/errors fail. CSS token drift is configured as an error; other styling findings remain advisory according to Fallow severity. The domain boundary rule allows neutral legacy helpers and forbids dependencies on UI, concrete storage/infrastructure and features. The rule pack also bans direct UI-library imports from domain files. The browser fixture scripts are support entries because existing HTML harnesses load them directly; this explains two advisory scope-risk warnings on initial adoption. No tests were removed. Fallow does not prove domain behavior, indirect dependency purity, or semantic color assignments; it only detects statically represented imports and style candidates.
+The PR gate runs `npm run analyze:ci` with the pull request base SHA from GitHub Actions and full Git history, comparing findings against that commit. Inherited findings are excluded, worsened complexity and counted new warnings/errors fail. CSS token drift is configured as an error; other styling findings remain advisory according to Fallow severity. Domain modules may import other domain modules and neutral contracts. Contracts may only depend on other contracts within the application. The rule pack also bans direct UI-library imports from domain files. The browser fixture scripts are support entries because existing HTML harnesses load them directly; this explains two advisory scope-risk warnings on initial adoption. No tests were removed. Fallow does not prove domain behavior, indirect dependency purity, or semantic color assignments; it only detects statically represented imports and style candidates.
 
 Initial baseline (main `d39222f6796f0fccf9c34e1201ba4e2ef04a1f24`): [Fallow inventory](fallow-inventory.json). IDS-205 owns validation and removal of candidates. There are 57 dead-code candidates (31 exports, 24 types, 2 duplicate exports), zero cycles/architecture-policy violations, 38 clone groups (19 of 114 scanned files; 10.59% duplication by lines), 146 complexity candidates (43 critical, 38 high, 65 moderate; coverage estimated), and 122 styling candidates (115 token drift, 6 dead surface, 1 selector complexity). Overlap with existing ESLint findings is possible. Review actual consumers and intentional test duplication before cleanup. Static-estimated coverage is not measured Vitest coverage.
 
@@ -117,6 +118,24 @@ The suite includes focused regression and characterization cases for:
 Use synthetic fixtures and independently established expected results. Preserve existing regression evidence and negative cases. Never use customer data or credentials in fixtures.
 
 Historical foundation: [IDS-41](https://indoorstats.atlassian.net/browse/IDS-41), including confirmed oracle cases T01-T04, T06 and MC01-MC13 (RF02). MC14 characterizes an existing transition and does not by itself establish a normative rule.
+
+### Team parity and regression paths (IDS-167)
+
+Use the same rally and roster facts when comparing sides. Preserve missing opponent history, player IDs, jersey numbers and capture boundaries. This map describes the implementation and points to checks, with product decisions tracked separately.
+
+| Path                   | Shared rule or intentional difference                                                                                                                                                                         | Regression tests in `tests/unit/`                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Roster and lineup      | `activePlayers` uses own IDs. `knownOpponents` uses the match roster or reconstructs known numbers for legacy matches.                                                                                        | match-roster, opponent-roster, ids-213-set-break                    |
+| Court and rotation     | `rotateSlots` serves both sides. `courtState` replays IDs and `oppCourt` respects the capture anchor and slot mapping.                                                                                        | rotation, rotation-capture-regression                               |
+| Bench and returns      | `subStatusOf` and `substitutionRule` bind the return to the original starter. `legalOpponentSubs` uses bank eligibility alone when the start is unknown.                                                      | lineup-fix, live-team-view                                          |
+| Event acceptance       | `substitution` checks own eligibility with an active roster. `validOpponentRosterEvent` checks bank and role for roster substitutions. Stronger opponent validation and limit display remain open in IDS-166. | match-engine, live-team-view                                        |
+| Libero and corrections | Team-specific replacement identities and rest events survive rotation. A lineup correction is distinct from a substitution.                                                                                   | libero-phase, libero-selection, lineup-fix                          |
+| Rally and score        | `attackWinner` uses the attacking side. Own stats and opponent point events stay distinct. `pointWinner` excludes manual adjustments from rotation and the point strip.                                       | rally-engine, scoring, point-history, ids-138-score-correction      |
+| Analysis               | Quick and detail use shared sample and scouting rules. `terminalPoints` handles duplicates and winner conflicts separately from the strip.                                                                    | ids-213-analysis, ids-213-quick, ids-213-detail, point-distribution |
+| Resume and storage     | A saved draft belongs to its snapshot. A failed save must preserve the prior state. Match existence, play and completion are separate checks.                                                                 | resume-context, match-lifecycle, storage                            |
+| Export                 | One CSV builder handles both sides with optional opponent sections.                                                                                                                                           | csv-export, csv-security                                            |
+
+For browser flows use the Playwright first-lineup, set-break, live-roster, point-history and responsive specs. Runtime performance comparisons remain under IDS-152.
 
 ## Risk-based regression extension (IDS-114)
 
@@ -252,9 +271,9 @@ Fallow 3.59.1 (MIT) is already pinned and its local mutation runner supports Vit
 From a clean worktree, use an explicit pilot file:
 
 ```powershell
-npm run test:mutation -- src/rotation.ts
-npm run test:mutation -- src/scoring.ts
-npm run test:mutation -- src/matchStats.ts
+npm run test:mutation -- src/domain/lineup/rotation.ts
+npm run test:mutation -- src/domain/match/scoring.ts
+npm run test:mutation -- src/domain/analysis/matchStats.ts
 ```
 
 The command uses the existing telemetry-disabled Fallow wrapper. It tests at most 12 covered mutants, runs one mutation worker, stops scheduling new mutants within a 90-second budget, caps measured test time per mutant at 20 seconds and disables result caching. Runner setup, dry runs and in-flight work can extend wall time. The dedicated Vitest configuration shares the regular configuration and selects the five existing scoring, rotation, statistics, domain property and rally-state regression test files. The full regular test and coverage commands retain their existing scope. The local .fallow/ directory contains generated runner code and cache files; Git, ESLint and Prettier exclude that directory. The explicit mutation Vitest config is registered as a Fallow support entry. Avoid running unrelated mutations with this focused configuration.
@@ -263,7 +282,7 @@ To inspect the candidate plan without executing tests, append `--plan`. To save 
 
 ```powershell
 New-Item -ItemType Directory -Force local-exports/mutation | Out-Null
-npm run test:mutation -- src/scoring.ts --format json --output-file local-exports/mutation/scoring.json
+npm run test:mutation -- src/domain/match/scoring.ts --format json --output-file local-exports/mutation/scoring.json
 node scripts/fallow.mjs mutation tasks --report local-exports/mutation/scoring.json
 ```
 
@@ -318,6 +337,38 @@ Verify the current workflow and actual check results for each delivery. CI is no
 [IDS-156 R5b2 closure](https://indoorstats.atlassian.net/browse/IDS-156?focusedCommentId=11164) records the accepted regression evidence at main commit `74d18c5714fb8b18860d9ba75e7a886340d13a7f`, including 455 passing unit tests in 35 files, typecheck/build results and selected browser checks, with documented limitations.
 
 These are historical, source-bound results, not a new test execution. R6 is a documentation-only delivery; do not report reused results as newly executed checks.
+
+### Remaining findings and historical roster checks (IDS-167, phase 6)
+
+Local inventory on 2026-12-31, working tree based on `9a0289a5`, Fallow 3.59.1 with Istanbul input. Reproduce with `npm run test:coverage -- --maxWorkers=1`, `npm run analyze -- --format json` and `npm run analyze -- health --css --format json`. The full health gate remains red. The base audit checks regressions separately.
+
+- No dead-code or boundary issues reported. Of 123 complexity findings, 38 were critical, 29 high and 56 moderate. Prioritize rally transitions, lineup editing and resume restoration by failure impact and branches. The top three cyclomatic scores were RallyView 113, LineupSheet 99 and OppLineupSheet 98. These scores do not measure runtime. Preserve transition and draft tests before splitting state ownership. IDS-152 is required before changing replay or caching.
+- Nine clone groups remain. Five involve test fixtures or runners. Keep independent scenarios and expected results. Two mirror controller or dialog wiring, where a shared mutable object could obscure ownership. The other two involve live UI and court replay. Check team-specific actions and late opponent capture before extracting further shared logic.
+- The standard 3 px border utility replaced arbitrary values without changing the compiled width. Styling findings fell from 66 to 65, including 52 remaining token findings, eight complex selectors and five potentially unused styles. Check actual responsive states before changing dimensions or deleting conditional styles.
+
+### Resume regression suite (IDS-146, updated in IDS-167)
+
+Run `npm run test:resume` separately from the production-build Playwright suite. The runner starts local Vite on 127.0.0.1 port 41731, uses the installed Chromium and synthetic memory storage, blocks off-origin requests and checks each suite's exact pass count and browser errors. Leave the port free. Reload cases remount the app with the same storage. For full browser reload and modern roster layout see `tests/e2e/live-roster.spec.ts`.
+
+All 66 original cases failed before migration. Keep that result as historical evidence. The following three pages now exercise the supported paths in both languages.
+
+| Page under `tests/browser/` | Cases | Current behavior and retained coverage                                                                                                                                                                                                                               |
+| --------------------------- | ----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ids-146-team-resume         |    14 | Open the team through the score, edit a player name, finish the roster, close the team sheet and go Home. Verify autosave, failed writes, retry, stale storage, archive and resume.                                                                                  |
+| ids-146-draft-protection    |    24 | Analysis has no competing team editor. Check protected snapshots, return to Live, analysis preferences, quota and stale writes, selection, archive and successful draft completion.                                                                                  |
+| ids-146-final-fix           |    28 | Seed legacy drafts directly. Check removal and confirmation controls, identity and history. Legacy quick and opponent-change editors are consumed on mount. Test explicit dismissal, quota failure and stale writes with the supported opponent substitution editor. |
+
+[IDS-180](https://indoorstats.atlassian.net/browse/IDS-180) replaces the old Team tab. [IDS-217](https://indoorstats.atlassian.net/browse/IDS-217) removes match details from regular live roster editing. Earlier Resume V1 drafts still need those fields. The legacy editor migration follows `src/features/live/RallyView.tsx` and `src/application/resume/useMatchResume.ts`. Preserve the original point and lineup data throughout.
+
+### Source layout verification (IDS-167, phase 6b)
+
+The 55 former root files now live under the owners in the [module map](../README.md#module-map). The source layout test rejects new files directly under `src/`. Keep imports, HTML entry points, lint overrides and architecture patterns aligned when moving a module.
+
+The local comparison with phase 6 used the same Fallow version and fresh Istanbul data. All 123 complexity findings matched by filename, function, cyclomatic and cognitive complexity and CRAP score. Nine clone groups and 65 styling findings remained. The reported example for `max-w-[300px]` switched between LiveTeamSheet and OppViews, where both uses already existed. The raw audit against `9a0289a5` failed after relocation. The inventory comparison is diagnostic only.
+
+Run `npm run analyze:ci -- --base <sha>` to check the original base first. For the flat-to-folder migration only, a failed audit can trigger one additional comparison when Git detects same-name moves from the root of `src/` and all introduced or worsened complexity and new styling findings map to those moves. New dead code, duplication, diff risk, other failing gates or incomplete counts block this retry. Formatting and relocation retries are separate.
+
+The wrapper logs the paths and both revisions. A temporary index places the original Git blobs at the affected destinations. Only the paths change. The second audit applies the same thresholds and determines the exit status. No working files, branch refs or staged changes are updated. An isolated synthetic probe kept a moved function at cyclomatic complexity 27 green and failed an increase to 36 after the retry.
 
 ## Evidence and limitations
 

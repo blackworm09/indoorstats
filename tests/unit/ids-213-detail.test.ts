@@ -5,8 +5,9 @@ import { quickData } from '../../src/features/analysis/quickData';
 import { detailData } from '../../src/features/detail/detailData';
 import { decidedBy, setRows } from '../../src/features/detail/detailRallies';
 import { detailTarget } from '../../src/features/detail/detailTarget';
-import ReportView from '../../src/ReportView';
-import type { AttackCode, GameState, MatchEvent, OppAttackEvent, ScaleCode, StatEvent } from '../../src/types';
+import ReportView from '../../src/features/analysis/ReportView';
+import type { AttackCode, MatchEvent, OppAttackEvent, ScaleCode, StatEvent } from '../../src/contracts/events';
+import type { GameState } from '../../src/contracts/match';
 import { attack, makeGame, point } from '../fixtures/game';
 import { syntheticMatch } from '../fixtures/syntheticMatch';
 
