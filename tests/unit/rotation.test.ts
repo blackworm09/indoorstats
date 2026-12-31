@@ -4,6 +4,35 @@ import { emptyOppLineup, oppAtRotation, oppCourt } from '../../src/domain/lineup
 import { rotateSlots } from '../../src/domain/lineup/rotation';
 import { rotateOppLineup } from '../../src/domain/lineup/opponentCourt';
 import { makeGame, point, attack } from '../fixtures/game';
+import { liberoPosition, needsLiberoRest } from '../../src/domain/lineup/liberoCoverage';
+
+describe('IDS-167 shared court rules', () => {
+  it('keeps slot zero and distinguishes an empty identity from the server at P1', () => {
+    const slots = [0, 1, 2, 3, 4, 5];
+    expect(liberoPosition(slots, [4, 5, 0], false)).toBe(1);
+    expect(liberoPosition(slots, [4, 5, 0], true)).toBe(6);
+    expect(liberoPosition(slots, [0, 2], true)).toBeNull();
+    expect(liberoPosition(['', 'B', 'C', 'D', 'E', null], ['', 'E'], false)).toBe(5);
+  });
+
+  it('requires two different known players for a libero rest', () => {
+    expect(needsLiberoRest('A', 'B')).toBe(true);
+    expect(needsLiberoRest('11', '11')).toBe(false);
+    expect(needsLiberoRest(null, '1')).toBe(false);
+    expect(needsLiberoRest('2', '')).toBe(false);
+  });
+
+  it('does not infer a side-out from unknown service on either court', () => {
+    for (const winner of ['own', 'opponent'] as const) {
+      const state = makeGame([point('first', winner)]);
+      state.lineups[1].firstServe = null;
+      state.oppLineups = { 1: { ...emptyOppLineup(), capture: { kind: 'start' } } };
+      expect(courtState(state, 1).positions).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+      expect(oppCourt(state, 1).posSlot).toEqual([0, 1, 2, 3, 4, 5]);
+      expect(pointLog(state)[0]).toMatchObject({ serving: null, winner, rotation: 1 });
+    }
+  });
+});
 
 // IDS-41 T03: rotation on gaining service.
 describe('court rotation', () => {

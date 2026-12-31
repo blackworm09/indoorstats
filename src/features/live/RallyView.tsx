@@ -1,9 +1,10 @@
+import { useCourtPress } from './useCourtPress';
 import { courtRow } from '../../shared/ui/courtStyles';
 import { liveLayout, contentPadding } from '../../shared/ui/layoutStyles';
 import { standardChoice, buttonBase, tightButton } from '../../shared/ui/buttonStyles';
 import { withOccurrenceKeys } from '../../shared/ui/listKeys';
 import { t } from '../../shared/i18n/i18n';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { currentSetNumber } from '../../domain/match/scoring';
 import { legalSubsIn, returnFor, subsUsed } from '../../domain/lineup/substitutions';
@@ -977,48 +978,13 @@ function CourtSlot({
   onTap: () => void;
   onLong: () => void;
 }) {
-  const timer = useRef<number | undefined>(undefined);
-  const longFired = useRef(false);
-  const origin = useRef<{ x: number; y: number } | null>(null);
-  const fireLong = () => {
-    if (longFired.current) return;
-    longFired.current = true;
-    window.clearTimeout(timer.current);
-    onLong();
-  };
-  // Touch browsers cancel the pointer during a hold (pointercancel/pointerleave), so only movement or lifting the finger stops it
-  const start = (e: React.PointerEvent) => {
-    longFired.current = false;
-    origin.current = { x: e.clientX, y: e.clientY };
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(fireLong, 450);
-  };
-  const move = (e: React.PointerEvent) => {
-    const o = origin.current;
-    if (o && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 12) {
-      window.clearTimeout(timer.current);
-      origin.current = null;
-    }
-  };
-  const end = () => {
-    window.clearTimeout(timer.current);
-    origin.current = null;
-  };
+  const { handlers, onPressedContextMenu } = useCourtPress(onTap, onLong);
   const libero = player?.role === 'libero';
   const expected = isExpectedReceiver(receiving, player?.role, !!player);
   return (
     <button
-      onPointerDown={start}
-      onPointerMove={move}
-      onPointerUp={end}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        if (origin.current || timer.current) fireLong();
-      }}
-      onClick={() => {
-        if (!longFired.current) onTap();
-        longFired.current = false;
-      }}
+      {...handlers}
+      onContextMenu={onPressedContextMenu}
       style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
       data-slot={label}
       data-expected-receiver={expected ? '1' : '0'}

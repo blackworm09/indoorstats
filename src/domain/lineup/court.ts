@@ -3,7 +3,8 @@ import { SetLineup, TeamSide } from '../../contracts/lineup';
 import { type LiberoEvent, type SubEvent } from '../../contracts/events';
 import { activePlayers, usableLineup } from '../roster/roster';
 import { pointWinner } from '../match/scoring';
-import { rotateSlots } from './rotation';
+import { rotateSlots, wonSideOut } from './rotation';
+import { liberoPosition, needsLiberoRest } from './liberoCoverage';
 
 export interface CourtState {
   hasLineup: boolean;
@@ -21,18 +22,8 @@ export interface CourtState {
 
 function applyLibero(base: (string | null)[], liberoId: string | null, replaces: string[], serving: TeamSide | null) {
   const display = [...base];
-  let liberoSlot: number | null = null;
-  if (liberoId) {
-    // Back row = P1 (idx 0), P6 (idx 5), P5 (idx 4). The replaced player serves herself from P1.
-    for (const idx of [0, 5, 4]) {
-      const id = base[idx];
-      if (!id || !replaces.includes(id)) continue;
-      if (idx === 0 && serving === 'own') continue;
-      display[idx] = liberoId;
-      liberoSlot = idx + 1;
-      break;
-    }
-  }
+  const liberoSlot = liberoId ? liberoPosition(base, replaces, serving === 'own') : null;
+  if (liberoSlot !== null) display[liberoSlot - 1] = liberoId;
   return { display, liberoSlot };
 }
 
@@ -98,7 +89,7 @@ export function courtState(state: GameState, set: number, uptoExclusive?: number
     }
     const winner = pointWinner(e);
     if (winner) {
-      if (serving === 'opponent' && winner === 'own') positions = rotateSlots(positions, 1); // side-out
+      if (wonSideOut('own', serving, winner)) positions = rotateSlots(positions, 1);
       serving = winner;
       rests = false;
     }
@@ -138,7 +129,7 @@ export function appendWithLiberoRest(state: GameState, event: SubEvent | LiberoE
   const next = { ...state, events: [...state.events, event] };
   const before = last?.liberoSlot ? last.covered : null;
   const after = courtState(next, event.set).covered;
-  return before && after && before !== after
+  return needsLiberoRest(before, after)
     ? { ...next, events: [...state.events, { ...event, liberoRests: true }] }
     : next;
 }
@@ -186,7 +177,7 @@ export function pointLog(state: GameState): PointLog[] {
       const winner = pointWinner(e);
       if (!winner) continue;
       out.push({ set, rotation: rotationOf(state, positions), serving, winner });
-      if (serving === 'opponent' && winner === 'own') positions = rotateSlots(positions, 1);
+      if (wonSideOut('own', serving, winner)) positions = rotateSlots(positions, 1);
       serving = winner;
     }
   }

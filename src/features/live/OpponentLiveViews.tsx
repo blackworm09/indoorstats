@@ -1,7 +1,8 @@
+import { useCourtPress } from './useCourtPress';
 import { courtRow } from '../../shared/ui/courtStyles';
 import { segmentButton } from '../../shared/ui/buttonStyles';
 import { formatPercent as pct } from '../../shared/ui/formatPercent';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { t } from '../../shared/i18n/i18n';
 import {
   catAt,
@@ -140,46 +141,15 @@ function OppTile({
   disabled?: boolean;
   data: Record<string, string>;
 }) {
-  const timer = useRef<number | undefined>(undefined);
-  const fired = useRef(false);
-  const origin = useRef<{ x: number; y: number } | null>(null);
-  const fire = () => {
-    if (fired.current) return;
-    fired.current = true;
-    window.clearTimeout(timer.current);
-    onLong();
-  };
+  const { handlers, onContextMenu } = useCourtPress(onTap, onLong);
   return (
     <button
       {...data}
       disabled={disabled}
       className={className}
       style={{ ...style, WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
-      onPointerDown={(e) => {
-        fired.current = false;
-        origin.current = { x: e.clientX, y: e.clientY };
-        window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(fire, 450);
-      }}
-      onPointerMove={(e) => {
-        const o = origin.current;
-        if (o && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 12) {
-          window.clearTimeout(timer.current);
-          origin.current = null;
-        }
-      }}
-      onPointerUp={() => {
-        window.clearTimeout(timer.current);
-        origin.current = null;
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        fire();
-      }}
-      onClick={() => {
-        if (!fired.current) onTap();
-        fired.current = false;
-      }}
+      {...handlers}
+      onContextMenu={onContextMenu}
     >
       {children}
     </button>

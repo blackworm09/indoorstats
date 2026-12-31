@@ -5,7 +5,8 @@ import { OppCat, OppLibero, OppLineup, OppRole, OPP_DEFAULT_ROLES, TeamSide } fr
 import { terminalPoints } from '../analysis/pointDistribution';
 import { pointWinner } from '../match/scoring';
 import { lastPointIndex } from './court';
-import { rotateSlots } from './rotation';
+import { rotateSlots, wonSideOut } from './rotation';
+import { liberoPosition, needsLiberoRest } from './liberoCoverage';
 
 export const emptyOppLibero = (): OppLibero => ({ mode: 'none', rec: '', def: '', replaces: [] });
 export const emptyOppLineup = (): OppLineup => ({
@@ -321,7 +322,7 @@ export function appendOpponentWithLiberoRest(state: GameState, event: OppSubEven
   const now = oppCourt(next, event.set);
   const before = last.liberoPos === null ? null : player(last, last.covered);
   const after = player(now, now.covered);
-  return before && after && before !== after
+  return needsLiberoRest(before, after)
     ? { ...next, events: [...state.events, { ...event, liberoRests: true }] }
     : next;
 }
@@ -380,23 +381,14 @@ export function oppCourt(
     }
     const w = pointWinner(e);
     if (w) {
-      if (serving === 'own' && w === 'opponent') posSlot = rotateSlots(posSlot, 1); // their side-out
+      if (wonSideOut('opponent', serving, w)) posSlot = rotateSlots(posSlot, 1);
       serving = w;
       rests = false;
     }
   }
   const liberoNum =
     libero.mode === 'none' ? '' : libero.mode === 'two' && serving === 'opponent' ? libero.def : libero.rec;
-  let liberoPos: number | null = null;
-  if (libero.mode !== 'none') {
-    for (const idx of [0, 5, 4]) {
-      // back row P1, P6, P5; the replaced player serves herself
-      if (!libero.replaces.includes(posSlot[idx])) continue;
-      if (idx === 0 && serving === 'opponent') continue;
-      liberoPos = idx + 1;
-      break;
-    }
-  }
+  let liberoPos = libero.mode === 'none' ? null : liberoPosition(posSlot, libero.replaces, serving === 'opponent');
   // covered = who their libero stands in for, also while she rests (see LiberoEvent)
   const covered = liberoPos === null ? null : posSlot[liberoPos - 1];
   if (rests) liberoPos = null;

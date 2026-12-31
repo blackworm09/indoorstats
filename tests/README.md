@@ -346,6 +346,16 @@ Local inventory on 2026-12-31, working tree based on `9a0289a5`, Fallow 3.59.1 w
 - Nine clone groups remain. Five involve test fixtures or runners. Keep independent scenarios and expected results. Two mirror controller or dialog wiring, where a shared mutable object could obscure ownership. The other two involve live UI and court replay. Check team-specific actions and late opponent capture before extracting further shared logic.
 - The standard 3 px border utility replaced arbitrary values without changing the compiled width. Styling findings fell from 66 to 65, including 52 remaining token findings, eight complex selectors and five potentially unused styles. Check actual responsive states before changing dimensions or deleting conditional styles.
 
+### AK03 follow-up after the resume migration (IDS-167)
+
+The full inventory on 2026-12-31 reported seven remaining clone groups. None requires a second owner of a match rule.
+
+- Four test groups cover isolated storage and DOM setup in IDS-136/139 and separate failed-write assertions in IDS-156. Keep fixture state local and verify each failure independently.
+- Two groups mirror a data contract at its producer and consumer. Setup reads the setup controller result. App passes values and actions to LiveMatchDialogs. Neither pair stores a second active match. App creates one useMatchController. Its lastSaved and latestGame references distinguish successful persistence from the latest UI state, including failed saves and undo.
+- One group initializes and walks the set event range in both court projections. Own substitutions follow player IDs. Opponent replay uses slots and a capture boundary. Before that boundary only service history applies. Keep those loops separate so the original event index remains available. A shared replay engine would require a separate performance and compatibility assessment.
+
+The shared rules live in `src/domain/lineup/rotation.ts` (side-out) and `liberoCoverage.ts` (P1/P6/P5 and change of covered player). See `tests/unit/rotation.test.ts` and `rotation-capture-regression.test.ts`. Light opponent scouting has no six-slot projection and can lose its rotation when service is unknown. The two live courts share `src/features/live/useCourtPress.ts`. Their context-menu entry conditions and error targets remain distinct. See `tests/e2e/court-press.spec.ts`.
+
 ### Resume regression suite (IDS-146, updated in IDS-167)
 
 Run `npm run test:resume` separately from the production-build Playwright suite. The runner starts local Vite on 127.0.0.1 port 41731, uses the installed Chromium and synthetic memory storage, blocks off-origin requests and checks each suite's exact pass count and browser errors. Leave the port free. Reload cases remount the app with the same storage. For full browser reload and modern roster layout see `tests/e2e/live-roster.spec.ts`.
